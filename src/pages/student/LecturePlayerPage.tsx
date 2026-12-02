@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowRight,
@@ -19,7 +19,7 @@ import { fetchCourseBundle, getCourseBundle, getLectureSecret } from '@/services
 import { getCourseLectureProgress, saveWatchProgress } from '@/services/progress';
 import { getExamByLecture, getExamProgress } from '@/services/exams';
 import { getMySubscriptions, isSubscriptionActive } from '@/services/subscriptions';
-import { LECTURE_COMPLETE_PERCENT } from '@/lib/constants';
+import { FIRST_SAVE_MAX_SECONDS, LECTURE_COMPLETE_PERCENT } from '@/lib/constants';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { YouTubePlayer, type WatchProgressPayload } from '@/components/player/YouTubePlayer';
@@ -47,6 +47,14 @@ export default function LecturePlayerPage() {
   const { profile } = useAuth();
   const toast = useToast();
   const [livePercent, setLivePercent] = useState<number | null>(null);
+  /** أول حفظ للمحاضرة الحالية لم ينجح بعد (قاعدته في Firestore لا تتجاوز 10 دقائق) */
+  const firstSavePending = useRef(false);
+  /** آخر مرة ظهر فيها تنبيه فشل الحفظ — لتفادي تكرار التنبيه كل 10 ثوانٍ */
+  const lastSaveErrorAt = useRef(0);
+
+  useEffect(() => {
+    firstSavePending.current = false;
+  }, [lectureId]);
 
   const { data, loading, error, reload } = useAsync<PlayerData>(async () => {
     if (!profile) throw new Error('سجّل الدخول لمشاهدة المحاضرات.');
@@ -95,7 +103,9 @@ export default function LecturePlayerPage() {
       // تقدّم المشاهدة يُحفظ للمشتركين فقط (المعاينة المجانية لا تُحتسب)
       if (!profile || !data || !data.enrolled) return;
       const saved = data.progress[lectureId];
-      const watchedSeconds = Math.max(payload.watchedSeconds, saved?.watchedSeconds ?? 0);
+      const isFirstSave = !saved && !firstSavePending.current;
+      const current = isFirstSave ? Math.min(payload.watchedSeconds, FIRST_SAVE_MAX_SECONDS) : payload.watchedSeconds;
+      const watchedSeconds = Math.max(current, saved?.watchedSeconds ?? 0);
       const percent = payload.duration > 0 ? Math.min(100, Math.round((watchedSeconds / payload.duration) * 100)) : 0;
       setLivePercent(percent);
 
@@ -111,9 +121,15 @@ export default function LecturePlayerPage() {
         duration: payload.duration,
         completedLectures: othersCompleted + (thisCompleted ? 1 : 0),
         totalLectures: data.lectures.length,
-      }).catch((err: unknown) => {
-        toast.error(getErrorMessage(err, 'تعذّر حفظ موضع المشاهدة. تحقق من اتصالك بالإنترنت.'));
-      });
+      })
+        .then(() => {
+          firstSavePending.current = true;
+        })
+        .catch((err: unknown) => {
+          if (Date.now() - lastSaveErrorAt.current < 60_000) return;
+          lastSaveErrorAt.current = Date.now();
+          toast.error(getErrorMessage(err, 'تعذّر حفظ موضع المشاهدة. تحقق من اتصالك بالإنترنت.'));
+        });
     },
     [profile, data, courseId, lectureId, toast],
   );

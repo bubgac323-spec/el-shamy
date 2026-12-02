@@ -1,4 +1,4 @@
-import type { AppUser, Course, PaymentMethod, PaymentStatus, SiteSettings } from '@/types/models';
+import type { AppUser, Course, PaymentMethod, PaymentSettings, PaymentStatus } from '@/types/models';
 
 export interface PaymentInstructions {
   method: PaymentMethod;
@@ -15,8 +15,8 @@ export interface CreatePaymentInput {
   method: PaymentMethod;
   senderNumber: string;
   transactionRef: string;
-  /** مسار صورة الإيصال داخل Firebase Storage */
-  receiptPath: string;
+  /** رابط صورة الإيصال (data URL مضغوط أو رابط خارجي) */
+  receiptUrl: string;
 }
 
 export interface PaymentSubmission {
@@ -37,6 +37,6 @@ export interface PaymentProvider {
   readonly name: string;
   readonly requiresManualReview: boolean;
   getMethods(): PaymentMethod[];
-  getInstructions(course: Course, settings: SiteSettings, method: PaymentMethod): PaymentInstructions;
+  getInstructions(course: Course, settings: PaymentSettings, method: PaymentMethod): PaymentInstructions;
   submit(input: CreatePaymentInput): Promise<PaymentSubmission>;
 }

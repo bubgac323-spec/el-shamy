@@ -1,8 +1,5 @@
-import { useRef, useState } from 'react';
-import { ImagePlus, Loader2, Plus, Trash2 } from 'lucide-react';
-import { uploadPublicImage } from '@/services/files';
-import { useToast } from '@/contexts/ToastContext';
-import { getErrorMessage } from '@/lib/errors';
+import { ImagePlus, Plus, Trash2 } from 'lucide-react';
+import { normalizeImageUrl } from '@/services/files';
 import { Button, Field, Input } from '@/components/ui';
 
 /** قائمة نصوص قابلة للإضافة والحذف (مميزات الكورس، نبذة المستر…) */
@@ -62,12 +59,14 @@ export function StringListField({
   );
 }
 
-/** رفع صورة مع معاينة — يرجع رابط الصورة */
+/**
+ * صورة عبر رابط URL — لا يوجد رفع ملفات (بدون Firebase Storage).
+ * يقبل رابطاً مباشراً (https) أو صورة داخل الموقع (/images/...) أو رابط مشاركة Google Drive.
+ */
 export function ImageField({
   label,
   value,
   onChange,
-  folder,
   error,
   hint,
   aspect = 'aspect-[16/9]',
@@ -75,51 +74,33 @@ export function ImageField({
   label: string;
   value: string;
   onChange: (url: string) => void;
-  folder: 'courses' | 'site';
   error?: string;
   hint?: string;
   aspect?: string;
 }) {
-  const toast = useToast();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
-
-  const handleFile = async (file: File | undefined) => {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      toast.error('يُرجى اختيار ملف صورة.');
-      return;
-    }
-    setUploading(true);
-    try {
-      const url = await uploadPublicImage(file, folder);
-      onChange(url);
-      toast.success('تم رفع الصورة.');
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'تعذّر رفع الصورة.'));
-    } finally {
-      setUploading(false);
-      if (inputRef.current) inputRef.current.value = '';
-    }
-  };
+  const preview = normalizeImageUrl(value);
 
   return (
-    <Field label={label} error={error} hint={hint}>
+    <Field label={label} error={error} hint={hint ?? 'ضع رابط الصورة المباشر (https://) أو رابط Google Drive'}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        {value ? (
-          <img src={value} alt={label} className={`${aspect} w-full max-w-[220px] rounded-xl border border-line object-cover`} loading="lazy" />
+        {preview ? (
+          <img src={preview} alt={label} className={`${aspect} w-full max-w-[220px] rounded-xl border border-line object-cover`} loading="lazy" />
         ) : (
           <div className={`${aspect} grid w-full max-w-[220px] place-items-center rounded-xl border-2 border-dashed border-line text-muted`}>
             <ImagePlus className="h-6 w-6" aria-hidden />
           </div>
         )}
-        <div className="flex flex-col gap-2">
-          <input ref={inputRef} type="file" accept="image/*" className="sr-only" onChange={(event) => void handleFile(event.target.files?.[0])} />
-          <Button type="button" variant="outline" size="sm" onClick={() => inputRef.current?.click()} disabled={uploading} icon={uploading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <ImagePlus className="h-4 w-4" aria-hidden />}>
-            {uploading ? 'جاري الرفع...' : value ? 'تغيير الصورة' : 'رفع صورة'}
-          </Button>
+        <div className="flex w-full flex-col gap-2">
+          <Input
+            value={value}
+            dir="ltr"
+            className="text-start"
+            placeholder="https://example.com/image.jpg"
+            onChange={(event) => onChange(event.target.value)}
+            aria-label={label}
+          />
           {value && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => onChange('')} className="text-red-500">
+            <Button type="button" variant="ghost" size="sm" onClick={() => onChange('')} className="self-start text-red-500">
               إزالة
             </Button>
           )}

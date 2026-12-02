@@ -171,9 +171,8 @@ function CourseFormModal({
           label="صورة الكورس"
           value={imageUrl}
           onChange={(url) => setValue('imageUrl', url, { shouldValidate: true })}
-          folder="courses"
           error={errors.imageUrl?.message}
-          hint="يفضل مقاس 16:9 — تُحوَّل تلقائياً إلى WebP"
+          hint="يفضل مقاس 16:9 — ضع رابط الصورة المباشر (https://) أو رابط Google Drive"
         />
 
         <StringListField

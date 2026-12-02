@@ -5,13 +5,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowRight, CheckCircle2, Copy, CreditCard, ImagePlus, Info, ShieldCheck, Smartphone, Upload, Wallet } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
-import { useSiteSettings } from '@/hooks/useSiteSettings';
+import { usePaymentSettings } from '@/hooks/usePaymentSettings';
 import { getCourseBundle } from '@/services/courses';
 import { getMySubscriptions, isSubscriptionActive, subscriptionDurationLabel } from '@/services/subscriptions';
 import { hasPendingRequest, paymentService, submitPayment } from '@/services/payments';
-import { uploadReceipt } from '@/services/files';
+import { prepareReceipt } from '@/services/files';
 import { MAX_RECEIPT_BYTES, PAYMENT_METHOD_LABEL } from '@/lib/constants';
-import { checkoutSchema, type CheckoutValues } from '@/lib/validation';
+import { checkoutSchema, isImageUrl, type CheckoutValues } from '@/lib/validation';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Alert, Badge, Button, ButtonLink, Card, ErrorState, Field, Input, PageLoader } from '@/components/ui';
@@ -39,11 +39,12 @@ export default function CheckoutPage() {
   const { profile } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
-  const { data: settings } = useSiteSettings();
+  const { data: settings } = usePaymentSettings();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
+  const [receiptLink, setReceiptLink] = useState('');
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
@@ -100,20 +101,27 @@ export default function CheckoutPage() {
 
   const onSubmit = async (values: CheckoutValues) => {
     if (!data || !profile) return;
-    if (!receiptFile) {
-      setReceiptError('ارفع صورة إيصال التحويل.');
+    const link = receiptLink.trim();
+    if (!link && !receiptFile) {
+      setReceiptError('اختر صورة إيصال التحويل أو الصق رابطها.');
       return;
     }
+    if (link && !isImageUrl(link)) {
+      setReceiptError('رابط الإيصال غير صحيح. يجب أن يبدأ بـ https://');
+      return;
+    }
+    setReceiptError(null);
     setUploading(true);
     try {
-      const receiptPath = await uploadReceipt(profile.uid, receiptFile);
+      // بدون Firebase Storage: الإيصال إما رابط خارجي أو صورة مضغوطة تُحفظ داخل الطلب نفسه
+      const receiptUrl = link || (await prepareReceipt(receiptFile as File));
       const submission = await submitPayment({
         user: profile,
         course: data.course,
         method: values.method,
         senderNumber: values.senderNumber,
         transactionRef: values.transactionRef,
-        receiptPath,
+        receiptUrl,
       });
       setSubmittedId(submission.requestId);
       toast.success('تم إرسال طلب الاشتراك بنجاح. سيتم مراجعته قريباً.');
@@ -296,7 +304,7 @@ export default function CheckoutPage() {
 
             {/* 3) الإيصال */}
             <Card className="p-5 sm:p-6">
-              <h2 className="text-base font-extrabold">3. ارفع صورة الإيصال</h2>
+              <h2 className="text-base font-extrabold">3. أرفق صورة الإيصال</h2>
               <p className="mt-1 text-xs text-muted">صورة واضحة لرسالة التحويل أو لقطة شاشة من تطبيق إنستاباي.</p>
 
               <input
@@ -329,6 +337,21 @@ export default function CheckoutPage() {
                   <span className="text-xs text-muted">JPG أو PNG — بحد أقصى 3 ميجابايت</span>
                 </button>
               )}
+              <Field
+                className="mt-4"
+                label="أو الصق رابط صورة الإيصال (اختياري)"
+                htmlFor="receiptLink"
+                hint="لو كتبت رابطاً سيتم استخدامه بدل الصورة المختارة — يُقبل رابط مباشر أو رابط Google Drive."
+              >
+                <Input
+                  id="receiptLink"
+                  dir="ltr"
+                  className="text-start"
+                  placeholder="https://drive.google.com/file/d/.../view"
+                  value={receiptLink}
+                  onChange={(event) => setReceiptLink(event.target.value)}
+                />
+              </Field>
               {receiptError && <p className="mt-2 text-xs font-medium text-red-600 dark:text-red-400">{receiptError}</p>}
             </Card>
 

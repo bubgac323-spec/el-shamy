@@ -1,6 +1,6 @@
 import type { DemoStore } from './engine';
 import { DemoTimestamp } from './timestamp';
-import { DEFAULT_SETTINGS } from '@/lib/defaults';
+import { DEFAULT_PAYMENT_SETTINGS, DEFAULT_SETTINGS } from '@/lib/defaults';
 import { ATTENDANCE_POINTS, gradeAttempt, type GradableKey, type GradableQuestion } from '@shared/examGrading';
 import type {
   AppUser,
@@ -96,7 +96,7 @@ interface SeedLecture {
   videoId: string;
   preview?: boolean;
   examId?: string;
-  attachments?: Array<{ name: string; path: string; type: 'pdf' | 'image'; size: number }>;
+  attachments?: Array<{ name: string; url: string; type: 'pdf' | 'image'; size?: number }>;
 }
 
 interface SeedSection {
@@ -149,8 +149,8 @@ const COURSES: SeedCourse[] = [
             videoId: 'K07Zu9omSVc',
             examId: 'exam-3-1',
             attachments: [
-              { name: 'ملزمة المحاضرة الأولى.pdf', path: 'demo/lecture-notes.pdf', type: 'pdf', size: 248_000 },
-              { name: 'ملخص قوانين الباب الأول.webp', path: 'demo/formulas.webp', type: 'image', size: 84_000 },
+              { name: 'ملزمة المحاضرة الأولى.pdf', url: 'https://example.com/demo/lecture-notes.pdf', type: 'pdf', size: 248_000 },
+              { name: 'ملخص قوانين الباب الأول.webp', url: 'https://example.com/demo/formulas.webp', type: 'image', size: 84_000 },
             ],
           },
           {
@@ -159,7 +159,7 @@ const COURSES: SeedCourse[] = [
             description: 'التوصيل على التوالي والتوازي، وحل مسائل كيرشوف خطوة بخطوة.',
             duration: 55,
             videoId: 'LMz3GQndrsA',
-            attachments: [{ name: 'ملزمة المحاضرة الثانية.pdf', path: 'demo/lecture-notes.pdf', type: 'pdf', size: 312_000 }],
+            attachments: [{ name: 'ملزمة المحاضرة الثانية.pdf', url: 'https://example.com/demo/lecture-notes.pdf', type: 'pdf', size: 312_000 }],
           },
           {
             id: 'lec-3-1-3',
@@ -219,7 +219,7 @@ const COURSES: SeedCourse[] = [
             duration: 45,
             videoId: 'H-wHQyjdaOQ',
             examId: 'exam-2-1',
-            attachments: [{ name: 'ملزمة الحركة الاهتزازية.pdf', path: 'demo/lecture-notes.pdf', type: 'pdf', size: 220_000 }],
+            attachments: [{ name: 'ملزمة الحركة الاهتزازية.pdf', url: 'https://example.com/demo/lecture-notes.pdf', type: 'pdf', size: 220_000 }],
           },
           {
             id: 'lec-2-1-2',
@@ -280,7 +280,7 @@ const COURSES: SeedCourse[] = [
             videoId: 'ZZHw3DXz8Ho',
             preview: true,
             examId: 'exam-1-1',
-            attachments: [{ name: 'ملزمة القياس الفيزيائي.pdf', path: 'demo/lecture-notes.pdf', type: 'pdf', size: 205_000 }],
+            attachments: [{ name: 'ملزمة القياس الفيزيائي.pdf', url: 'https://example.com/demo/lecture-notes.pdf', type: 'pdf', size: 205_000 }],
           },
           {
             id: 'lec-1-1-2',
@@ -579,6 +579,7 @@ export function seedDemoData(store: DemoStore): void {
 
   /* الإعدادات */
   store.put('settings/site', { ...DEFAULT_SETTINGS, updatedAt: ts(-30) });
+  store.put('settings/payment', { ...DEFAULT_PAYMENT_SETTINGS, updatedAt: ts(-30) });
 
   /* المستخدمون */
   store.put('users/admin-ramy', {
@@ -689,7 +690,7 @@ export function seedDemoData(store: DemoStore): void {
           attachments: (lecture.attachments ?? []).map((file, index) => ({
             id: `${lecture.id}-att-${index + 1}`,
             name: file.name,
-            path: file.path,
+            url: file.url,
             type: file.type,
             size: file.size,
           })),
@@ -1011,7 +1012,7 @@ export function seedDemoData(store: DemoStore): void {
       method,
       senderNumber: student.phone,
       transactionRef: `TX${String(100000 + Math.abs(daysAgo) * 731 + id.length * 97)}`,
-      receiptPath: 'demo/receipt-sample.webp',
+      receiptUrl: 'https://example.com/demo/receipt-sample.webp',
       status,
       rejectionReason,
       createdAt: ts(-daysAgo),

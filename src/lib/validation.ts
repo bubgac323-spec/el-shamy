@@ -104,7 +104,10 @@ export const courseSchema = z.object({
   description: z.string().trim().min(20, 'اكتب وصفاً للكورس (20 حرفاً على الأقل)'),
   grade: z.enum(['first', 'second', 'third', 'all'], { errorMap: () => ({ message: 'اختر الصف الدراسي' }) }),
   price: z.coerce.number({ invalid_type_error: 'أدخل سعراً صحيحاً' }).min(0, 'السعر لا يمكن أن يكون سالباً').max(100000, 'السعر كبير جداً'),
-  imageUrl: z.string().trim().min(1, 'ارفع صورة للكورس'),
+  imageUrl: z
+    .string()
+    .trim()
+    .refine((value) => isImageUrl(value), 'أدخل رابط صورة صحيح يبدأ بـ https:// أو مساراً يبدأ بـ /images/'),
   subscriptionType: z.enum(['monthly', 'term', 'year'], { errorMap: () => ({ message: 'اختر نوع الاشتراك' }) }),
   durationMonths: z.coerce.number({ invalid_type_error: 'أدخل عدد الشهور' }).int('أدخل عدداً صحيحاً').min(1, 'شهر واحد على الأقل').max(24, '24 شهراً كحد أقصى'),
   features: z.array(z.string().trim().min(1, 'لا تترك ميزة فارغة')).min(1, 'أضف ميزة واحدة على الأقل'),
@@ -190,7 +193,10 @@ export const settingsSchema = z.object({
   heroBadge: z.string().trim().min(3, 'الشارة مطلوبة'),
   heroTitle: z.string().trim().min(10, 'العنوان الرئيسي مطلوب'),
   heroSubtitle: z.string().trim().min(20, 'الوصف المختصر مطلوب'),
-  heroImageUrl: z.string().trim().min(1, 'ارفع صورة المستر'),
+  heroImageUrl: z
+    .string()
+    .trim()
+    .refine((value) => isImageUrl(value), 'أدخل رابط صورة صحيح يبدأ بـ https:// أو مساراً يبدأ بـ /images/'),
   aboutTitle: z.string().trim().min(3, 'عنوان النبذة مطلوب'),
   bio: z.string().trim().min(30, 'اكتب نبذة عن المستر'),
   phone: z.string().trim().refine(isValidEgyptianPhone, 'أدخل رقم موبايل مصري صحيح'),
@@ -230,4 +236,22 @@ export function arrayFieldError(error: unknown): string | undefined {
     }
   }
   return undefined;
+}
+
+/** رابط صورة: رابط http(s) أو صورة داخل الموقع (/images/...) */
+export function isImageUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/images/')) return true;
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+/** رابط ملف يفتحه الطالب (PDF أو صورة) */
+export function isFileUrl(value: string): boolean {
+  return isImageUrl(value) && !value.trim().startsWith('/images/');
 }

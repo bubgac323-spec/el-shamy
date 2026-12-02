@@ -3,7 +3,6 @@ import { Check, CreditCard, Eye, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { approvePaymentRequest, getPaymentRequestsPage, rejectPaymentRequest } from '@/services/payments';
-import { getFileUrl } from '@/services/files';
 import { ADMIN_PAGE_SIZE, GRADE_SHORT_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '@/lib/constants';
 import { rejectReasonSchema } from '@/lib/validation';
 import { useCursorPagination } from '@/hooks/useAsync';
@@ -28,13 +27,12 @@ export default function AdminPaymentsPage() {
 
   const page = useCursorPagination<PaymentRequest>((cursor) => getPaymentRequestsPage(status, cursor, ADMIN_PAGE_SIZE), [status]);
 
-  const openReceipt = async (request: PaymentRequest) => {
-    try {
-      const url = await getFileUrl(request.receiptPath);
-      setPreview({ url, request });
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'تعذّر فتح صورة الإيصال.'));
+  const openReceipt = (request: PaymentRequest) => {
+    if (!request.receiptUrl) {
+      toast.error('لا توجد صورة إيصال مرفقة بهذا الطلب.');
+      return;
     }
+    setPreview({ url: request.receiptUrl, request });
   };
 
   const approve = async (request: PaymentRequest) => {
@@ -146,7 +144,7 @@ export default function AdminPaymentsPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="subtle" size="sm" onClick={() => void openReceipt(request)} icon={<Eye className="h-4 w-4" aria-hidden />}>
+                  <Button variant="subtle" size="sm" onClick={() => openReceipt(request)} icon={<Eye className="h-4 w-4" aria-hidden />}>
                     الإيصال
                   </Button>
                   {request.status === 'pending' && (

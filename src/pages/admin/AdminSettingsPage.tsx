@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { HelpCircle, MessageSquareQuote, Plus, Save, Settings, Trash2 } from 'lucide-react';
 import { useToast } from '@/contexts/ToastContext';
-import { getSiteSettings, updateSiteSettings } from '@/services/settings';
+import { getPaymentSettings, getSiteSettings, updatePaymentSettings, updateSiteSettings } from '@/services/settings';
 import { settingsSchema, type SettingsValues, arrayFieldError } from '@/lib/validation';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
@@ -15,7 +15,12 @@ import type { FaqItem, Testimonial } from '@/types/models';
 
 export default function AdminSettingsPage() {
   const toast = useToast();
-  const { data: settings, loading, reload } = useAsync(getSiteSettings, []);
+  const { data, loading, reload } = useAsync(async () => {
+    const [site, payment] = await Promise.all([getSiteSettings(), getPaymentSettings()]);
+    return { site, payment };
+  }, []);
+  const settings = data?.site;
+  const paymentSettings = data?.payment;
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [faqs, setFaqs] = useState<FaqItem[]>([]);
   const [extraError, setExtraError] = useState<string | null>(null);
@@ -32,7 +37,7 @@ export default function AdminSettingsPage() {
   } = useForm<SettingsValues>({ resolver: zodResolver(settingsSchema) });
 
   useEffect(() => {
-    if (!settings) return;
+    if (!settings || !paymentSettings) return;
     reset({
       platformName: settings.platformName,
       teacherName: settings.teacherName,
@@ -49,9 +54,9 @@ export default function AdminSettingsPage() {
       facebook: settings.facebook,
       youtube: settings.youtube,
       telegram: settings.telegram,
-      vodafoneCashNumber: settings.vodafoneCashNumber,
-      instapayAddress: settings.instapayAddress,
-      paymentNotes: settings.paymentNotes,
+      vodafoneCashNumber: paymentSettings.vodafoneCashNumber,
+      instapayAddress: paymentSettings.instapayAddress,
+      paymentNotes: paymentSettings.paymentNotes,
       announcement: settings.announcement,
       students: settings.stats.students,
       years: settings.stats.years,
@@ -61,7 +66,7 @@ export default function AdminSettingsPage() {
     });
     setTestimonials(settings.testimonials);
     setFaqs(settings.faqs);
-  }, [settings, reset]);
+  }, [settings, paymentSettings, reset]);
 
   const heroImageUrl = watch('heroImageUrl') ?? '';
   const bioHighlights = watch('bioHighlights') ?? [];
@@ -76,14 +81,17 @@ export default function AdminSettingsPage() {
       setExtraError('أكمل السؤال والإجابة لكل عنصر في الأسئلة الشائعة أو احذفه.');
       return;
     }
-    const { students, years, successRate, lectures, ...rest } = values;
+    const { students, years, successRate, lectures, vodafoneCashNumber, instapayAddress, paymentNotes, ...rest } = values;
     try {
-      await updateSiteSettings({
-        ...rest,
-        stats: { students, years, successRate, lectures },
-        testimonials,
-        faqs,
-      });
+      await Promise.all([
+        updateSiteSettings({
+          ...rest,
+          stats: { students, years, successRate, lectures },
+          testimonials,
+          faqs,
+        }),
+        updatePaymentSettings({ vodafoneCashNumber, instapayAddress, paymentNotes }),
+      ]);
       toast.success('تم حفظ الإعدادات.');
       reload();
     } catch (error) {
@@ -162,9 +170,8 @@ export default function AdminSettingsPage() {
             label="صورة المستر"
             value={heroImageUrl}
             onChange={(url) => setValue('heroImageUrl', url, { shouldValidate: true, shouldDirty: true })}
-            folder="site"
             error={errors.heroImageUrl?.message}
-            hint="يفضل صورة شخصية طولية — تُحوَّل إلى WebP"
+            hint="يفضل صورة شخصية طولية — ضع رابط الصورة المباشر"
             aspect="aspect-[4/5]"
           />
         </div>
@@ -198,6 +205,7 @@ export default function AdminSettingsPage() {
       {/* الدفع */}
       <Card className="p-5 sm:p-6">
         <h2 className="text-lg font-extrabold">بيانات الدفع</h2>
+        <p className="mt-1 text-xs text-muted">تظهر للطلاب المسجّلين فقط في صفحة الاشتراك.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="رقم فودافون كاش" error={errors.vodafoneCashNumber?.message} required htmlFor="s-vf">
             <Input id="s-vf" dir="ltr" className="text-start" {...register('vodafoneCashNumber')} />
