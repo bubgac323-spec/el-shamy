@@ -1,7 +1,57 @@
-import { backend } from '@/lib/backend';
-import { MAX_ATTACHMENT_BYTES } from '@/lib/constants';
-import { generateId } from '@/lib/utils';
-import type { Attachment } from '@/types/models';
+import { MAX_RECEIPT_BYTES, MAX_RECEIPT_DATA_URL_CHARS } from '@/lib/constants';
+import type { AttachmentType } from '@/types/models';
+
+/**
+ * الملفات في هذه المنصة عبارة عن روابط URL — لا يوجد Firebase Storage ولا Cloud Functions.
+ *  - صور الكورسات وصورة المستر: رابط مباشر يكتبه الأدمن.
+ *  - مرفقات المحاضرات: رابط ملف (PDF أو صورة) يفتحه الطالب في تبويب جديد.
+ *  - إيصال التحويل: يُضغط داخل المتصفح ويُحفظ كـ data URL داخل طلب الدفع نفسه (خاص بالطالب والأدمن).
+ */
+
+/* ───────────────────────────── روابط الصور والملفات ───────────────────────────── */
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function driveFileId(url: string): string | null {
+  const match = url.match(/drive\.google\.com\/file\/d\/([\w-]+)/) ?? url.match(/[?&]id=([\w-]+)/);
+  return match ? match[1] : null;
+}
+
+/**
+ * يحوّل ما يكتبه الأدمن إلى رابط صورة صالح للعرض.
+ * يقبل رابطاً مباشراً (https) أو مساراً داخل الموقع (/images/...)، ويحوّل روابط مشاركة Google Drive.
+ * يُرجع سلسلة فارغة إذا كان الرابط غير صالح.
+ */
+export function normalizeImageUrl(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/images/')) return trimmed;
+  if (!isHttpUrl(trimmed)) return '';
+  const id = driveFileId(trimmed);
+  return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w1600` : trimmed;
+}
+
+/** رابط ملف (PDF أو صورة) لفتحه في تبويب جديد — يحوّل روابط مشاركة Google Drive إلى صفحة العرض */
+export function normalizeFileUrl(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (!isHttpUrl(trimmed)) return '';
+  const id = driveFileId(trimmed);
+  return id ? `https://drive.google.com/file/d/${id}/view` : trimmed;
+}
+
+export function detectAttachmentType(name: string, url: string): AttachmentType {
+  return `${name} ${url}`.toLowerCase().includes('.pdf') ? 'pdf' : 'image';
+}
+
+/* ───────────────────────────── إيصال التحويل ───────────────────────────── */
 
 export interface CompressOptions {
   maxWidth?: number;
@@ -25,7 +75,7 @@ function loadImage(file: Blob): Promise<HTMLImageElement> {
   });
 }
 
-/** ضغط الصورة وتحويلها إلى WebP داخل المتصفح قبل الرفع */
+/** ضغط الصورة وتحويلها إلى WebP داخل المتصفح */
 export async function compressImage(file: Blob, options: CompressOptions = {}): Promise<Blob> {
   const { maxWidth = 1280, maxHeight = 1280, quality = 0.82 } = options;
   const image = await loadImage(file);
@@ -45,56 +95,33 @@ export async function compressImage(file: Blob, options: CompressOptions = {}): 
   return blob;
 }
 
-function assertImage(file: File): void {
-  if (!file.type.startsWith('image/')) throw new Error('يُرجى اختيار ملف صورة.');
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('تعذّر قراءة الصورة.'));
+    reader.readAsDataURL(blob);
+  });
 }
 
-/** صورة عامة (غلاف كورس / صورة المستر) — يُرجع رابط التحميل */
-export async function uploadPublicImage(
-  file: File,
-  folder: 'courses' | 'site',
-  onProgress?: (percent: number) => void,
-): Promise<string> {
-  assertImage(file);
-  const blob = await compressImage(file, folder === 'courses' ? { maxWidth: 1280, maxHeight: 720 } : { maxWidth: 900, maxHeight: 1125 });
-  const path = `public/${folder}/${Date.now()}-${generateId(8)}.webp`;
-  return backend.storage.upload(path, blob, 'image/webp', onProgress);
-}
+/**
+ * يحوّل صورة الإيصال إلى data URL مضغوط يُحفظ داخل طلب الدفع نفسه.
+ * حدّ حجم المستند في Firestore هو 1 ميجابايت، لذلك نضغط الصورة ونتحقق من الطول النهائي.
+ */
+export async function prepareReceipt(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) throw new Error('يُرجى اختيار صورة للإيصال (JPG أو PNG).');
+  if (file.size > MAX_RECEIPT_BYTES) throw new Error('حجم الصورة أكبر من 3 ميجابايت.');
 
-/** صورة إيصال التحويل — ملف خاص يُقرأ للمالك والأدمن فقط */
-export async function uploadReceipt(uid: string, file: File, onProgress?: (percent: number) => void): Promise<string> {
-  assertImage(file);
-  const blob = await compressImage(file, { maxWidth: 1400, maxHeight: 1400, quality: 0.8 });
-  const path = `receipts/${uid}/${Date.now()}-${generateId(8)}.webp`;
-  await backend.storage.upload(path, blob, 'image/webp', onProgress);
-  return path;
-}
+  const attempts: CompressOptions[] = [
+    { maxWidth: 1200, maxHeight: 1200, quality: 0.72 },
+    { maxWidth: 900, maxHeight: 900, quality: 0.55 },
+    { maxWidth: 700, maxHeight: 700, quality: 0.45 },
+  ];
 
-/** مرفق محاضرة (PDF أو صورة) — للمشتركين فقط */
-export async function uploadAttachment(
-  courseId: string,
-  lectureId: string,
-  file: File,
-  onProgress?: (percent: number) => void,
-): Promise<Attachment> {
-  const isPdf = file.type === 'application/pdf';
-  if (!isPdf && !file.type.startsWith('image/')) {
-    throw new Error('يُسمح بملفات PDF أو الصور فقط.');
+  let dataUrl = '';
+  for (const options of attempts) {
+    dataUrl = await blobToDataUrl(await compressImage(file, options));
+    if (dataUrl.length <= MAX_RECEIPT_DATA_URL_CHARS) return dataUrl;
   }
-  if (file.size > MAX_ATTACHMENT_BYTES) {
-    throw new Error('حجم الملف أكبر من 20 ميجابايت.');
-  }
-  const blob = isPdf ? file : await compressImage(file, { maxWidth: 2000, maxHeight: 2000, quality: 0.85 });
-  const safeName = file.name.replace(/[^\w.\u0600-\u06FF-]+/g, '-').slice(-80);
-  const path = `attachments/${courseId}/${lectureId}/${Date.now()}-${safeName}${isPdf ? '' : '.webp'}`;
-  await backend.storage.upload(path, blob, isPdf ? 'application/pdf' : 'image/webp', onProgress);
-  return { id: generateId(12), name: file.name, type: isPdf ? 'pdf' : 'image', path, size: blob.size };
-}
-
-export async function getFileUrl(path: string): Promise<string> {
-  return backend.storage.getUrl(path);
-}
-
-export async function deleteFile(path: string): Promise<void> {
-  await backend.storage.remove(path);
+  throw new Error('الصورة كبيرة جداً حتى بعد الضغط. اختر صورة أصغر أو أعد تصوير الإيصال.');
 }

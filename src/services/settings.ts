@@ -1,7 +1,7 @@
 import { backend } from '@/lib/backend';
 import { cachedFetch, invalidateCache } from '@/lib/cache';
-import { DEFAULT_SETTINGS } from '@/lib/defaults';
-import type { SiteSettings } from '@/types/models';
+import { DEFAULT_PAYMENT_SETTINGS, DEFAULT_SETTINGS } from '@/lib/defaults';
+import type { PaymentSettings, SiteSettings } from '@/types/models';
 
 const { db } = backend;
 
@@ -27,4 +27,21 @@ export async function getSiteSettings(): Promise<SiteSettings> {
 export async function updateSiteSettings(patch: Partial<SiteSettings>): Promise<void> {
   await db.setDoc(db.doc('settings/site'), { ...patch, updatedAt: db.serverTimestamp() }, { merge: true });
   invalidateCache(SETTINGS_KEY);
+}
+
+const PAYMENT_KEY = 'payment-settings';
+
+/** بيانات الدفع (للمستخدمين المسجّلين فقط، يعدّلها الأدمن) */
+export async function getPaymentSettings(): Promise<PaymentSettings> {
+  return cachedFetch<PaymentSettings>(PAYMENT_KEY, SETTINGS_TTL, async () => {
+    const snap = await db.getDoc<PaymentSettings>(db.doc('settings/payment'));
+    const stored = snap.data();
+    if (!stored) return { ...DEFAULT_PAYMENT_SETTINGS };
+    return { ...DEFAULT_PAYMENT_SETTINGS, ...stored };
+  });
+}
+
+export async function updatePaymentSettings(patch: Partial<PaymentSettings>): Promise<void> {
+  await db.setDoc(db.doc('settings/payment'), { ...patch, updatedAt: db.serverTimestamp() }, { merge: true });
+  invalidateCache(PAYMENT_KEY);
 }

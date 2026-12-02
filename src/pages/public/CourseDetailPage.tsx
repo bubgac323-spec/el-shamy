@@ -14,7 +14,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { useSiteSettings } from '@/hooks/useSiteSettings';
 import { fetchCourseBundle, getCourseBundle, getLectureSecret, getLectureSecrets } from '@/services/courses';
 import { getMySubscriptions, isSubscriptionActive, subscriptionDurationLabel } from '@/services/subscriptions';
 import { getPublishedExamsByCourse } from '@/services/exams';
@@ -39,7 +38,6 @@ export default function CourseDetailPage() {
   const { courseId = '' } = useParams();
   const { profile } = useAuth();
   const navigate = useNavigate();
-  const { data: settings } = useSiteSettings();
 
   const { data, loading, error, reload } = useAsync<CourseData>(async () => {
     const isAdmin = profile?.role === 'admin';
@@ -326,7 +324,7 @@ export default function CourseDetailPage() {
             </div>
 
             <p className="mt-4 text-xs leading-relaxed text-muted">
-              {settings?.paymentNotes ?? 'بعد التحويل عبر فودافون كاش أو إنستاباي، ارفع صورة الإيصال وسيتم تفعيل الكورس فور المراجعة.'}
+              بعد التحويل عبر فودافون كاش أو إنستاباي، أرفق صورة الإيصال وسيتم تفعيل الكورس فور المراجعة.
             </p>
           </div>
         </aside>

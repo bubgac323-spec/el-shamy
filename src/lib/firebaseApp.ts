@@ -1,10 +1,12 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
+import { FIREBASE_PROJECT } from './firebaseProject';
 
 export interface FirebaseConfig {
   apiKey: string;
   authDomain: string;
   projectId: string;
-  storageBucket: string;
+  /** غير مستخدم — المنصة لا تعتمد على Firebase Storage (الرفع عبارة عن روابط) */
+  storageBucket?: string;
   messagingSenderId: string;
   appId: string;
 }
@@ -21,7 +23,7 @@ export function initFirebaseApp(config: FirebaseConfig): FirebaseApp {
 
 export function getFirebaseApp(): FirebaseApp {
   if (!app) {
-    throw new Error('Firebase غير مُهيّأ. أضف مفاتيح المشروع في ملف .env');
+    throw new Error('Firebase غير مُهيّأ. تحقق من إعدادات المشروع في src/lib/firebaseProject.ts');
   }
   return app;
 }
@@ -31,7 +33,6 @@ function isComplete(config: Partial<FirebaseConfig>): config is FirebaseConfig {
     config.apiKey &&
       config.authDomain &&
       config.projectId &&
-      config.storageBucket &&
       config.messagingSenderId &&
       config.appId,
   );
@@ -43,7 +44,6 @@ function fromEnv(): FirebaseConfig | null {
     apiKey: env.VITE_FIREBASE_API_KEY,
     authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
     projectId: env.VITE_FIREBASE_PROJECT_ID,
-    storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
     messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
     appId: env.VITE_FIREBASE_APP_ID,
   };
@@ -52,23 +52,11 @@ function fromEnv(): FirebaseConfig | null {
 
 /**
  * ترتيب اكتشاف الإعدادات:
- *  1) متغيرات البيئة VITE_FIREBASE_* (التطوير المحلي والنشر على أي استضافة)
- *  2) الإعدادات التلقائية التي يوفّرها Firebase Hosting على المسار /__/firebase/init.json
- *     (لذلك يكفي `firebase deploy` بدون كتابة أي مفاتيح)
- *  3) null ← يعمل الموقع في وضع المعاينة المحلي
+ *  1) VITE_DEMO_MODE=1 ← وضع المعاينة المحلي ببيانات تجريبية (بدون Firebase)
+ *  2) متغيرات البيئة VITE_FIREBASE_* (تشغيل المشروع على مشروع Firebase آخر)
+ *  3) مشروع المنصة المضمّن في src/lib/firebaseProject.ts
  */
 export async function resolveFirebaseConfig(): Promise<FirebaseConfig | null> {
-  const envConfig = fromEnv();
-  if (envConfig) return envConfig;
-  if (import.meta.env.DEV || typeof window === 'undefined') return null;
-
-  try {
-    const response = await fetch('/__/firebase/init.json', { cache: 'no-store' });
-    const contentType = response.headers.get('content-type') ?? '';
-    if (!response.ok || !contentType.includes('application/json')) return null;
-    const json = (await response.json()) as Partial<FirebaseConfig>;
-    return isComplete(json) ? json : null;
-  } catch {
-    return null;
-  }
+  if (import.meta.env.VITE_DEMO_MODE === '1') return null;
+  return fromEnv() ?? { ...FIREBASE_PROJECT };
 }

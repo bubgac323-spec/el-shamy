@@ -93,12 +93,15 @@ export const EXAM_SUBMIT_GRACE_MINUTES = 10;
 /** نسبة المشاهدة التي تُحتسب عندها المحاضرة مكتملة */
 export const LECTURE_COMPLETE_PERCENT = 90;
 export const PROGRESS_SAVE_INTERVAL_SECONDS = 10;
+/** أقصى وقت مشاهدة في أول حفظ لتقدّم المحاضرة (مطابق لقاعدة Firestore) */
+export const FIRST_SAVE_MAX_SECONDS = 10 * 60;
 export const WATERMARK_MIN_SECONDS = 20;
 export const WATERMARK_MAX_SECONDS = 30;
 
+/** أقصى حجم لصورة الإيصال قبل الضغط */
 export const MAX_RECEIPT_BYTES = 3 * 1024 * 1024;
-export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
-export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+/** أقصى طول لـ data URL الإيصال بعد الضغط (حدّ مستند Firestore 1 ميجابايت) */
+export const MAX_RECEIPT_DATA_URL_CHARS = 450_000;
 
 export const PAGE_SIZE = 12;
 export const ADMIN_PAGE_SIZE = 10;

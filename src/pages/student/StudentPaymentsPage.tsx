@@ -4,7 +4,6 @@ import { CreditCard, Eye, Receipt, Trash2, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { cancelPaymentRequest, subscribeMyPaymentRequests } from '@/services/payments';
-import { getFileUrl } from '@/services/files';
 import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '@/lib/constants';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Alert, Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState, Modal } from '@/components/ui';
@@ -40,13 +39,12 @@ export default function StudentPaymentsPage() {
     );
   }, [uid, toast]);
 
-  const openReceipt = async (request: PaymentRequest) => {
-    try {
-      const url = await getFileUrl(request.receiptPath);
-      setPreview({ url, request });
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'تعذّر فتح صورة الإيصال.'));
+  const openReceipt = (request: PaymentRequest) => {
+    if (!request.receiptUrl) {
+      toast.error('لا توجد صورة إيصال مرفقة بهذا الطلب.');
+      return;
     }
+    setPreview({ url: request.receiptUrl, request });
   };
 
   const handleCancel = async () => {
@@ -119,7 +117,7 @@ export default function StudentPaymentsPage() {
               )}
 
               <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
-                <Button variant="subtle" size="sm" onClick={() => void openReceipt(request)} icon={<Eye className="h-4 w-4" aria-hidden />}>
+                <Button variant="subtle" size="sm" onClick={() => openReceipt(request)} icon={<Eye className="h-4 w-4" aria-hidden />}>
                   عرض الإيصال
                 </Button>
                 {request.status === 'pending' && (

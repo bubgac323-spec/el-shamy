@@ -1,9 +1,16 @@
 rules_version = '2';
 
 // ============================================================================
-//  قواعد أمان Firestore — منصة الشامي
-//  المبدأ: الطالب يرى ويكتب بياناته فقط، ولا يرى محتوى الكورسات إلا إذا كان مشتركاً.
-//  كل الصلاحيات تُفحص هنا على الخادم — الواجهة الأمامية لا تُعدّ حماية.
+//  قواعد أمان Firestore — منصة الشامي (مشروع el-shamy-98fd5)
+//
+//  المبدأ:
+//   • الطالب يقرأ ويكتب بياناته هو فقط (حسابه، محاولاته، تقدّمه، اشتراكاته، طلبات دفعه).
+//   • الطالب لا يرى محتوى الكورس (الفيديوهات والامتحانات) إلا إذا كان مشتركاً.
+//   • الأدمن يقرأ ويكتب كل شيء.
+//   • أي مسار غير مذكور مغلق.
+//
+//  ملاحظة: الكتالوج العام (الكورسات المنشورة وإعدادات الصفحة الرئيسية) متاح للزوار
+//  لأنه لا يحتوي على أي بيانات طلاب. لوحة الشرف استثناء مقصود (الاسم والنقاط فقط).
 // ============================================================================
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -24,6 +31,11 @@ service cloud.firestore {
 
     function isActiveStudent() {
       return isSignedIn() && myUser().role == 'student' && myUser().blocked != true;
+    }
+
+    // المستند المطلوب يخصّ الطالب الحالي (أو غير موجود أصلاً — لا بيانات تُكشف)
+    function isMine() {
+      return resource == null || resource.data.uid == request.auth.uid;
     }
 
     function coursePath(courseId) {
@@ -54,17 +66,26 @@ service cloud.firestore {
     /* ───────────────────────────── الإعدادات ───────────────────────────── */
 
     match /settings/{docId} {
-      allow read: if true;
+      // settings/site: بيانات الصفحة الرئيسية — عامة.
+      // settings/payment: أرقام التحويل — للمستخدمين المسجّلين فقط.
+      allow read: if docId == 'site' || isAdmin() || (docId == 'payment' && isSignedIn());
       allow write: if isAdmin();
     }
 
     /* ───────────────────────────── المستخدمون ───────────────────────────── */
 
     match /users/{userId} {
+      // الطالب يقرأ ملفه هو فقط
       allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
 
-      allow create: if isSignedIn()
+      allow create: if isAdmin() || (
+        isSignedIn()
         && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly([
+          'uid', 'name', 'nameLower', 'email', 'phone', 'parentPhone', 'grade', 'governorate',
+          'role', 'blocked', 'deviceId', 'deviceLabel', 'deviceUpdatedAt', 'deviceResetAt',
+          'points', 'examPoints', 'attendancePoints', 'createdAt', 'updatedAt'
+        ])
         && request.resource.data.uid == userId
         && request.resource.data.role == 'student'
         && request.resource.data.blocked == false
@@ -80,7 +101,8 @@ service cloud.firestore {
         && request.resource.data.governorate is string
         && request.resource.data.deviceId is string
         && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time;
+        && request.resource.data.updatedAt == request.time
+      );
 
       // الطالب يعدّل بياناته الشخصية وجهازه فقط — لا الدور ولا الحظر ولا النقاط
       allow update: if isAdmin() || (
@@ -90,20 +112,20 @@ service cloud.firestore {
           'name', 'nameLower', 'phone', 'parentPhone', 'grade', 'governorate',
           'deviceId', 'deviceLabel', 'deviceUpdatedAt', 'updatedAt'
         ])
-        && request.resource.data.role == resource.data.role
-        && request.resource.data.blocked == resource.data.blocked
-        && request.resource.data.points == resource.data.points
-        && request.resource.data.examPoints == resource.data.examPoints
-        && request.resource.data.attendancePoints == resource.data.attendancePoints
+        && request.resource.data.name is string && request.resource.data.name.size() >= 5
+        && request.resource.data.phone is string && request.resource.data.phone.size() == 11
+        && request.resource.data.parentPhone is string && request.resource.data.parentPhone.size() == 11
+        && request.resource.data.grade in ['first', 'second', 'third']
+        && request.resource.data.governorate is string
       );
 
       allow delete: if isAdmin();
     }
 
-    /* ───────────────────────────── الكورسات ───────────────────────────── */
+    /* ───────────────────────────── الكورسات (كتالوج عام) ───────────────────────────── */
 
     match /courses/{courseId} {
-      allow read: if isAdmin() || (resource.data.published == true);
+      allow read: if isAdmin() || resource.data.published == true;
       allow write: if isAdmin();
 
       match /sections/{sectionId} {
@@ -155,7 +177,7 @@ service cloud.firestore {
 
     // عدّاد المحاولات — يكتبه التصحيح التلقائي (جلسة الأدمن) فقط
     match /examProgress/{progressId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow read: if isAdmin() || (isSignedIn() && isMine());
       allow write: if isAdmin();
     }
 
@@ -166,7 +188,7 @@ service cloud.firestore {
         && d.courseId is string
         && attemptId == request.auth.uid + '_' + d.examId + '_' + string(d.attemptNumber)
         && d.status == 'in_progress'
-        && d.answers is map
+        && d.answers is map && d.answers.size() <= 300
         && d.review == []
         && d.score == null
         && d.correctCount == null
@@ -200,7 +222,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/progress/$(lectureProgressId))
         && get(/databases/$(database)/documents/progress/$(lectureProgressId)).data.percent >= exam.minWatchPercent
         && d.startedAt is timestamp
-        // تسامح دقيقة واحدة مع اختلاف ساعة جهاز الطالب عن ساعة الخادم
+        // تسامح مع اختلاف ساعة جهاز الطالب عن ساعة الخادم
         && d.startedAt <= request.time + duration.value(1, 'minutes')
         && d.startedAt >= request.time - duration.value(2, 'minutes')
         && d.expiresAt is timestamp
@@ -209,20 +231,25 @@ service cloud.firestore {
     }
 
     match /examAttempts/{attemptId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow read: if isAdmin() || (isSignedIn() && isMine());
 
-      allow create: if isActiveStudent() && validNewAttempt(attemptId);
+      allow create: if isAdmin() || (isActiveStudent() && validNewAttempt(attemptId));
 
-      // الطالب: التسليم فقط (الإجابات + الحالة + وقت التسليم).
+      // الطالب: حفظ الإجابات أو التسليم فقط.
       // الدرجات والمراجعة يكتبها الأدمن وحده من التصحيح التلقائي في متصفحه.
       allow update: if isAdmin() || (
         isActiveStudent()
         && resource.data.uid == request.auth.uid
         && resource.data.status == 'in_progress'
-        && request.resource.data.status == 'submitted'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers', 'status', 'submittedAt'])
-        && request.resource.data.submittedAt == request.time
+        && request.resource.data.answers is map && request.resource.data.answers.size() <= 300
         && request.time <= resource.data.expiresAt + duration.value(10, 'minutes')
+        && (
+          (request.resource.data.status == 'in_progress'
+            && request.resource.data.submittedAt == resource.data.submittedAt)
+          || (request.resource.data.status == 'submitted'
+            && request.resource.data.submittedAt == request.time)
+        )
       );
 
       allow delete: if isAdmin();
@@ -242,27 +269,31 @@ service cloud.firestore {
         && d.duration is number && d.duration > 0
         && d.watchedSeconds is number && d.watchedSeconds >= 0 && d.watchedSeconds <= d.duration + 1
         && d.lastPosition is number && d.lastPosition >= 0 && d.lastPosition <= d.duration + 1
-        && d.percent is int && d.percent >= 0 && d.percent <= 100
+        && d.percent is number && d.percent >= 0 && d.percent <= 100
         && d.percent >= ratio.floor() - 1 && d.percent <= ratio.ceil() + 1
         && d.completed == (d.percent >= 90)
         && d.updatedAt == request.time;
     }
 
     match /progress/{progressId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow read: if isAdmin() || (isSignedIn() && isMine());
 
       // أول حفظ لا يتجاوز 10 دقائق مشاهدة (يمنع إنهاء المحاضرة فوراً)
-      allow create: if isActiveStudent()
+      allow create: if isAdmin() || (
+        isActiveStudent()
         && validProgressShape(progressId)
-        && request.resource.data.watchedSeconds <= 600;
+        && request.resource.data.watchedSeconds <= 600
+      );
 
       // لا يمكن زيادة وقت المشاهدة بأكثر من الزمن المنقضي فعلياً منذ آخر حفظ (+15 ثانية تسامحاً)
-      allow update: if isActiveStudent()
+      allow update: if isAdmin() || (
+        isActiveStudent()
         && resource.data.uid == request.auth.uid
         && validProgressShape(progressId)
         && request.resource.data.watchedSeconds >= resource.data.watchedSeconds
         && (request.time - resource.data.updatedAt) + duration.value(15, 'seconds')
-          >= duration.value(request.resource.data.watchedSeconds - resource.data.watchedSeconds, 'seconds');
+          >= duration.value(request.resource.data.watchedSeconds - resource.data.watchedSeconds, 'seconds')
+      );
 
       allow delete: if isAdmin();
     }
@@ -272,30 +303,32 @@ service cloud.firestore {
       return docId == request.auth.uid + '_' + d.courseId
         && d.uid == request.auth.uid
         && isEnrolled(d.courseId)
-        && d.totalLectures is int && d.totalLectures >= 0
-        && d.completedLectures is int && d.completedLectures >= 0 && d.completedLectures <= d.totalLectures
-        && d.percent is int && d.percent >= 0 && d.percent <= 100
+        && d.totalLectures is number && d.totalLectures >= 0
+        && d.completedLectures is number && d.completedLectures >= 0 && d.completedLectures <= d.totalLectures
+        && d.percent is number && d.percent >= 0 && d.percent <= 100
         && d.lastLectureId is string
         && d.lastPosition is number && d.lastPosition >= 0
         && d.updatedAt == request.time;
     }
 
     match /courseProgress/{docId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
-      allow create, update: if isActiveStudent() && validCourseProgress(docId);
+      allow read: if isAdmin() || (isSignedIn() && isMine());
+      allow create, update: if isAdmin() || (isActiveStudent() && validCourseProgress(docId));
       allow delete: if isAdmin();
     }
 
     match /watchState/{userId} {
       allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
-      allow create, update: if isActiveStudent()
+      allow create, update: if isAdmin() || (
+        isActiveStudent()
         && request.auth.uid == userId
         && request.resource.data.uid == userId
         && request.resource.data.courseId is string
         && request.resource.data.lectureId is string
         && isEnrolled(request.resource.data.courseId)
         && request.resource.data.position is number && request.resource.data.position >= 0
-        && request.resource.data.duration is number && request.resource.data.duration >= 0;
+        && request.resource.data.duration is number && request.resource.data.duration >= 0
+      );
       allow delete: if isAdmin();
     }
 
@@ -303,33 +336,41 @@ service cloud.firestore {
 
     // الاشتراكات ينشئها الأدمن فقط (عند قبول طلب دفع أو تفعيل يدوي)
     match /subscriptions/{subscriptionId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow read: if isAdmin() || (isSignedIn() && isMine());
       allow write: if isAdmin();
     }
 
-    match /paymentRequests/{requestId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+    function validNewPaymentRequest() {
+      let d = request.resource.data;
+      let me = myUser();
+      let course = get(coursePath(d.courseId)).data;
+      return d.courseId is string
+        && d.uid == request.auth.uid
+        && d.status == 'pending'
+        && d.rejectionReason == null
+        && d.reviewedAt == null
+        && d.reviewedBy == null
+        && d.amount == course.price
+        && d.userName == me.name
+        && d.userPhone == me.phone
+        && d.userGrade == me.grade
+        && d.method in ['vodafone_cash', 'instapay']
+        && d.senderNumber is string && d.senderNumber.size() >= 8 && d.senderNumber.size() <= 60
+        && d.transactionRef is string && d.transactionRef.size() >= 4 && d.transactionRef.size() <= 40
+        // الإيصال: رابط خارجي أو صورة مضغوطة (data URL) — بحد أقصى ~450 كيلوبايت
+        && d.receiptUrl is string && d.receiptUrl.size() > 0 && d.receiptUrl.size() <= 450000
+        && (d.receiptUrl.matches('https://.*') || d.receiptUrl.matches('data:image/.*'))
+        && d.createdAt == request.time;
+    }
 
-      allow create: if isActiveStudent()
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.status == 'pending'
-        && request.resource.data.rejectionReason == null
-        && request.resource.data.reviewedAt == null
-        && request.resource.data.reviewedBy == null
-        && request.resource.data.courseId is string
-        && request.resource.data.amount == get(coursePath(request.resource.data.courseId)).data.price
-        && request.resource.data.userName == myUser().name
-        && request.resource.data.userPhone == myUser().phone
-        && request.resource.data.userGrade == myUser().grade
-        && request.resource.data.method in ['vodafone_cash', 'instapay']
-        && request.resource.data.senderNumber is string
-        && request.resource.data.transactionRef is string && request.resource.data.transactionRef.size() >= 4
-        && request.resource.data.receiptPath is string
-        && request.resource.data.receiptPath.matches('receipts/' + request.auth.uid + '/.*')
-        && request.resource.data.createdAt == request.time;
+    match /paymentRequests/{requestId} {
+      allow read: if isAdmin() || (isSignedIn() && isMine());
+
+      allow create: if isAdmin() || (isActiveStudent() && validNewPaymentRequest());
 
       allow update: if isAdmin();
 
+      // الطالب يلغي طلبه هو فقط ما دام قيد المراجعة
       allow delete: if isAdmin() || (
         isActiveStudent() && resource.data.uid == request.auth.uid && resource.data.status == 'pending'
       );
@@ -346,7 +387,7 @@ service cloud.firestore {
     }
 
     match /groupMembers/{memberId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow read: if isAdmin() || (isSignedIn() && isMine());
       allow write: if isAdmin();
     }
 
@@ -365,9 +406,10 @@ service cloud.firestore {
     }
 
     match /attendanceRecords/{recordId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow read: if isAdmin() || (isSignedIn() && isMine());
 
-      allow create: if isActiveStudent()
+      allow create: if isAdmin() || (
+        isActiveStudent()
         && request.resource.data.uid == request.auth.uid
         && recordId == request.resource.data.sessionId + '_' + request.auth.uid
         // النقاط تُضاف لاحقاً من التصحيح التلقائي (جلسة الأدمن) فقط
@@ -377,13 +419,17 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/attendanceSessions/$(request.resource.data.sessionId)).data.isOpen == true
         && request.resource.data.groupId == get(/databases/$(database)/documents/attendanceSessions/$(request.resource.data.sessionId)).data.groupId
         && exists(/databases/$(database)/documents/groupMembers/$(request.resource.data.groupId + '_' + request.auth.uid))
-        && get(/databases/$(database)/documents/attendanceSecrets/$(request.resource.data.sessionId)).data.code == request.resource.data.code;
+        && get(/databases/$(database)/documents/attendanceSecrets/$(request.resource.data.sessionId)).data.code == request.resource.data.code
+      );
 
       allow update, delete: if isAdmin();
     }
 
     /* ───────────────────────────── لوحة الشرف والإشعارات ───────────────────────────── */
 
+    // لوحة الشرف: الاسم والنقاط فقط — يراها مشتركو نفس الكورس.
+    // هذا هو الاستثناء الوحيد المقصود من "الطالب يقرأ بياناته فقط".
+    // لإغلاقه: استبدل السطر التالي بـ  allow read: if isAdmin() || studentId == request.auth.uid;
     match /leaderboards/{courseId}/students/{studentId} {
       allow read: if isAdmin() || isEnrolled(courseId);
       allow write: if isAdmin();
@@ -392,15 +438,17 @@ service cloud.firestore {
     match /notifications/{userId}/items/{itemId} {
       allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
       allow create: if isAdmin();
-      allow update: if isSignedIn()
+      allow update: if isAdmin() || (
+        isSignedIn()
         && request.auth.uid == userId
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+      );
       allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
     }
 
-    // أي مسار آخر مغلق افتراضياً
+    // أي مسار آخر: مغلق للجميع — والأدمن فقط يستطيع كل شيء
     match /{document=**} {
-      allow read, write: if false;
+      allow read, write: if isAdmin();
     }
   }
 }

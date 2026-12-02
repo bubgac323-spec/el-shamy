@@ -1,4 +1,4 @@
-import type { SiteSettings } from '@/types/models';
+import type { PaymentSettings, SiteSettings } from '@/types/models';
 
 /**
  * القيم الافتراضية للمنصة. تُستخدم قبل أن يضبطها المستر من لوحة التحكم،
@@ -33,10 +33,6 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   facebook: 'https://www.facebook.com',
   youtube: 'https://www.youtube.com',
   telegram: 'https://t.me',
-  vodafoneCashNumber: '01000000000',
-  instapayAddress: 'elshamy@instapay',
-  paymentNotes:
-    'بعد إتمام التحويل ارفع صورة الإيصال ورقم العملية، وسيتم مراجعة الطلب وتفعيل الكورس في أسرع وقت.',
   announcement: 'التسجيل مفتوح الآن لكورسات الترم الأول — سجّل الآن وابدأ المذاكرة',
   testimonials: [
     {
@@ -106,4 +102,12 @@ export const DEFAULT_SETTINGS: SiteSettings = {
         'حفاظاً على حقك وحق زملائك، يعمل الحساب على جهاز واحد فقط. عند الدخول من جهاز جديد يتم تسجيل خروج الجهاز القديم تلقائياً.',
     },
   ],
+};
+
+/** بيانات الدفع الافتراضية — تظهر للطلاب في صفحة الاشتراك حتى يضبطها المستر */
+export const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
+  vodafoneCashNumber: '01000000000',
+  instapayAddress: 'elshamy@instapay',
+  paymentNotes:
+    'بعد إتمام التحويل ارفع صورة الإيصال ورقم العملية، وسيتم مراجعة الطلب وتفعيل الكورس في أسرع وقت.',
 };

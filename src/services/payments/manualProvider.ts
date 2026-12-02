@@ -47,7 +47,7 @@ export const manualTransferProvider: PaymentProvider = {
       method: input.method,
       senderNumber,
       transactionRef: input.transactionRef.trim(),
-      receiptPath: input.receiptPath,
+      receiptUrl: input.receiptUrl,
       status: 'pending',
       rejectionReason: null,
       createdAt: db.serverTimestamp(),

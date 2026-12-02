@@ -87,10 +87,11 @@ export type AttachmentType = 'pdf' | 'image';
 export interface Attachment {
   id: string;
   name: string;
-  /** المسار داخل Firebase Storage (لا يُخزَّن رابط عام) */
-  path: string;
+  /** رابط مباشر للملف (PDF أو صورة) — يفتحه الطالب في تبويب جديد */
+  url: string;
   type: AttachmentType;
-  size: number;
+  /** الحجم بالبايت — اختياري (غير معروف للروابط الخارجية) */
+  size?: number;
 }
 
 export interface LectureSecret {
@@ -254,7 +255,8 @@ export interface PaymentRequest {
   method: PaymentMethod;
   senderNumber: string;
   transactionRef: string;
-  receiptPath: string;
+  /** رابط صورة الإيصال: data URL مضغوط داخل الطلب (خاص) أو رابط خارجي */
+  receiptUrl: string;
   status: PaymentStatus;
   rejectionReason: string | null;
   createdAt: Timestamp;
@@ -391,12 +393,17 @@ export interface SiteSettings {
   facebook: string;
   youtube: string;
   telegram: string;
-  vodafoneCashNumber: string;
-  instapayAddress: string;
-  paymentNotes: string;
   announcement: string;
   testimonials: Testimonial[];
   faqs: FaqItem[];
+  updatedAt?: Timestamp;
+}
+
+/** بيانات الدفع — تُقرأ للمستخدمين المسجّلين فقط (settings/payment) */
+export interface PaymentSettings {
+  vodafoneCashNumber: string;
+  instapayAddress: string;
+  paymentNotes: string;
   updatedAt?: Timestamp;
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -13,9 +13,9 @@ import {
   Loader2,
   Paperclip,
   PlayCircle,
+  Link2,
   Plus,
   Trash2,
-  Upload,
 } from 'lucide-react';
 import { useToast } from '@/contexts/ToastContext';
 import {
@@ -31,15 +31,16 @@ import {
   updateSection,
   type LectureInput,
 } from '@/services/courses';
-import { deleteFile, getFileUrl, uploadAttachment } from '@/services/files';
-import { MAX_ATTACHMENT_BYTES } from '@/lib/constants';
+import { detectAttachmentType, normalizeFileUrl } from '@/services/files';
+import { isFileUrl } from '@/lib/validation';
+import { generateId } from '@/lib/utils';
 import { extractYouTubeId, youtubeThumbnail } from '@/lib/youtube';
 import { lectureSchema, sectionSchema, type LectureValues, type SectionValues } from '@/lib/validation';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { emitStatsRefresh } from '@/lib/events';
-import { Alert, Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState, ErrorState, Field, Input, LoadingBlock, Modal, ProgressBar, Select, Switch, Textarea } from '@/components/ui';
-import { cn, formatFileSize } from '@/lib/utils';
+import { Alert, Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState, ErrorState, Field, Input, LoadingBlock, Modal, Select, Switch, Textarea } from '@/components/ui';
+import { cn } from '@/lib/utils';
 import { getErrorMessage } from '@/lib/errors';
 import type { Attachment, CourseBundle, CourseSection, Lecture, LectureSecret } from '@/types/models';
 
@@ -295,12 +296,13 @@ function AttachmentsModal({
   onChanged: () => void;
 }) {
   const toast = useToast();
-  const inputRef = useRef<HTMLInputElement>(null);
   const [secret, setSecret] = useState<LectureSecret | null>(null);
   const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [busyPath, setBusyPath] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [url, setUrl] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -333,63 +335,91 @@ function AttachmentsModal({
     onChanged();
   };
 
-  const handleUpload = async (file: File | undefined) => {
-    if (!file || !secret) return;
-    if (file.size > MAX_ATTACHMENT_BYTES) {
-      toast.error('حجم الملف أكبر من 20 ميجابايت.');
+  const handleAdd = async () => {
+    if (!secret || saving) return;
+    const trimmedName = name.trim();
+    const trimmedUrl = url.trim();
+    if (!trimmedName) {
+      setFormError('اكتب اسم الملف كما يظهر للطالب.');
       return;
     }
-    setUploading(true);
-    setProgress(0);
+    if (!isFileUrl(trimmedUrl)) {
+      setFormError('أدخل رابط ملف صحيح يبدأ بـ https://');
+      return;
+    }
+    setFormError(null);
+    setSaving(true);
     try {
-      const attachment = await uploadAttachment(courseId, lecture.id, file, setProgress);
+      const attachment: Attachment = {
+        id: generateId(10),
+        name: trimmedName,
+        url: normalizeFileUrl(trimmedUrl),
+        type: detectAttachmentType(trimmedName, trimmedUrl),
+      };
       await persist([...secret.attachments, attachment]);
-      toast.success('تم رفع المرفق.');
+      setName('');
+      setUrl('');
+      toast.success('تم إضافة المرفق.');
     } catch (error) {
-      toast.error(getErrorMessage(error, 'تعذّر رفع الملف.'));
+      toast.error(getErrorMessage(error, 'تعذّر إضافة المرفق.'));
     } finally {
-      setUploading(false);
-      setProgress(0);
-      if (inputRef.current) inputRef.current.value = '';
+      setSaving(false);
     }
   };
 
   const handleDelete = async (attachment: Attachment) => {
-    if (!secret) return;
-    setBusyPath(attachment.path);
+    if (!secret || busyId) return;
+    setBusyId(attachment.id);
     try {
-      await deleteFile(attachment.path);
       await persist(secret.attachments.filter((item) => item.id !== attachment.id));
       toast.success('تم حذف المرفق.');
     } catch (error) {
       toast.error(getErrorMessage(error, 'تعذّر حذف المرفق.'));
     } finally {
-      setBusyPath(null);
-    }
-  };
-
-  const openFile = async (path: string) => {
-    try {
-      const url = await getFileUrl(path);
-      window.open(url, '_blank', 'noopener,noreferrer');
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'تعذّر فتح الملف.'));
+      setBusyId(null);
     }
   };
 
   return (
-    <Modal open onClose={onClose} title={`مرفقات: ${lecture.title}`} description="ملفات PDF أو صور — تظهر للمشتركين فقط." size="md">
-      <input
-        ref={inputRef}
-        type="file"
-        accept="application/pdf,image/*"
-        className="sr-only"
-        onChange={(event) => void handleUpload(event.target.files?.[0])}
-      />
-      <Button variant="gold" fullWidth onClick={() => inputRef.current?.click()} disabled={uploading || loading} icon={uploading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />}>
-        {uploading ? 'جاري الرفع...' : 'رفع ملف (PDF أو صورة)'}
+    <Modal open onClose={onClose} title={`مرفقات: ${lecture.title}`} description="روابط ملفات PDF أو صور — تظهر للمشتركين فقط." size="md">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="اسم الملف" htmlFor="attachment-name">
+          <Input
+            id="attachment-name"
+            value={name}
+            placeholder="ملزمة المحاضرة.pdf"
+            onChange={(event) => setName(event.target.value)}
+          />
+        </Field>
+        <Field label="رابط الملف" htmlFor="attachment-url">
+          <Input
+            id="attachment-url"
+            value={url}
+            dir="ltr"
+            className="text-start"
+            placeholder="https://drive.google.com/file/d/.../view"
+            onChange={(event) => setUrl(event.target.value)}
+          />
+        </Field>
+      </div>
+      {formError && (
+        <p className="mt-2 text-xs font-medium text-red-600 dark:text-red-400" role="alert">
+          {formError}
+        </p>
+      )}
+      <Button
+        variant="gold"
+        fullWidth
+        className="mt-3"
+        onClick={() => void handleAdd()}
+        disabled={saving || loading}
+        icon={saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Link2 className="h-4 w-4" aria-hidden />}
+      >
+        {saving ? 'جاري الحفظ...' : 'إضافة رابط مرفق'}
       </Button>
-      {uploading && <ProgressBar value={progress} showLabel label="تقدّم الرفع" className="mt-3" />}
+      <p className="mt-2 text-xs text-muted">
+        ارفع الملف على Google Drive أو أي خدمة خارجية، ثم الصق رابط المشاركة هنا. لا يوجد رفع ملفات داخل المنصة.
+      </p>
 
       <div className="mt-5">
         {loading ? (
@@ -400,15 +430,22 @@ function AttachmentsModal({
           <ul className="space-y-2">
             {secret.attachments.map((attachment) => (
               <li key={attachment.id} className="flex items-center justify-between gap-3 rounded-xl border border-line px-3.5 py-2.5">
-                <button type="button" onClick={() => void openFile(attachment.path)} className="flex min-w-0 items-center gap-2 text-start">
+                <a
+                  href={normalizeFileUrl(attachment.url) || attachment.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex min-w-0 items-center gap-2 text-start"
+                >
                   <FileText className="h-4 w-4 shrink-0 text-gold-600 dark:text-gold-300" aria-hidden />
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold">{attachment.name}</span>
-                    <span className="block text-xs text-muted">{formatFileSize(attachment.size)}</span>
+                    <span className="block truncate text-xs text-muted" dir="ltr">
+                      {attachment.url}
+                    </span>
                   </span>
-                </button>
-                <Button variant="ghost" size="sm" className="text-red-500" disabled={busyPath === attachment.path} onClick={() => void handleDelete(attachment)} aria-label="حذف المرفق">
-                  {busyPath === attachment.path ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Trash2 className="h-4 w-4" aria-hidden />}
+                </a>
+                <Button variant="ghost" size="sm" className="text-red-500" disabled={busyId === attachment.id} onClick={() => void handleDelete(attachment)} aria-label="حذف المرفق">
+                  {busyId === attachment.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Trash2 className="h-4 w-4" aria-hidden />}
                 </Button>
               </li>
             ))}
