@@ -1,0 +1,385 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { ArrowRight, CheckCircle2, Copy, CreditCard, ImagePlus, Info, ShieldCheck, Smartphone, Upload, Wallet } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
+import { useSiteSettings } from '@/hooks/useSiteSettings';
+import { getCourseBundle } from '@/services/courses';
+import { getMySubscriptions, isSubscriptionActive, subscriptionDurationLabel } from '@/services/subscriptions';
+import { hasPendingRequest, paymentService, submitPayment } from '@/services/payments';
+import { uploadReceipt } from '@/services/files';
+import { MAX_RECEIPT_BYTES, PAYMENT_METHOD_LABEL } from '@/lib/constants';
+import { checkoutSchema, type CheckoutValues } from '@/lib/validation';
+import { useAsync } from '@/hooks/useAsync';
+import { useDocumentMeta } from '@/hooks/useDocumentMeta';
+import { Alert, Badge, Button, ButtonLink, Card, ErrorState, Field, Input, PageLoader } from '@/components/ui';
+import { cn, formatCurrency, formatFileSize, formatPhone } from '@/lib/utils';
+import { getErrorMessage } from '@/lib/errors';
+import type { Course, PaymentMethod } from '@/types/models';
+
+interface CheckoutData {
+  course: Course;
+  alreadyEnrolled: boolean;
+  pending: boolean;
+}
+
+async function copyText(value: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export default function CheckoutPage() {
+  const { courseId = '' } = useParams();
+  const { profile } = useAuth();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const { data: settings } = useSiteSettings();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [submittedId, setSubmittedId] = useState<string | null>(null);
+
+  const { data, loading, error, reload } = useAsync<CheckoutData>(async () => {
+    if (!profile) throw new Error('سجّل الدخول أولاً.');
+    const [bundle, subscriptions, pending] = await Promise.all([
+      getCourseBundle(courseId),
+      getMySubscriptions(profile.uid),
+      hasPendingRequest(profile.uid, courseId),
+    ]);
+    if (!bundle) throw new Error('الكورس غير متاح حالياً.');
+    const subscription = subscriptions.find((item) => item.courseId === courseId) ?? null;
+    return { course: bundle.course, alreadyEnrolled: isSubscriptionActive(subscription), pending };
+  }, [courseId, profile?.uid]);
+
+  useDocumentMeta({ title: data ? `الاشتراك في ${data.course.title}` : 'الاشتراك', description: 'إتمام الاشتراك في الكورس.', noIndex: true });
+
+  const {
+    register,
+    handleSubmit,
+    watch,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useForm<CheckoutValues>({ resolver: zodResolver(checkoutSchema), defaultValues: { method: 'vodafone_cash', senderNumber: '', transactionRef: '' } });
+
+  const method = watch('method') as PaymentMethod;
+  const instructions = useMemo(() => {
+    if (!data || !settings) return null;
+    return paymentService.active.getInstructions(data.course, settings, method);
+  }, [data, settings, method]);
+
+  useEffect(() => {
+    return () => {
+      if (receiptPreview) URL.revokeObjectURL(receiptPreview);
+    };
+  }, [receiptPreview]);
+
+  const handleFile = (file: File | undefined) => {
+    setReceiptError(null);
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setReceiptError('يُرجى اختيار صورة للإيصال (JPG أو PNG).');
+      return;
+    }
+    if (file.size > MAX_RECEIPT_BYTES) {
+      setReceiptError(`حجم الصورة كبير (${formatFileSize(file.size)}). الحد الأقصى 3 ميجابايت.`);
+      return;
+    }
+    if (receiptPreview) URL.revokeObjectURL(receiptPreview);
+    setReceiptFile(file);
+    setReceiptPreview(URL.createObjectURL(file));
+  };
+
+  const onSubmit = async (values: CheckoutValues) => {
+    if (!data || !profile) return;
+    if (!receiptFile) {
+      setReceiptError('ارفع صورة إيصال التحويل.');
+      return;
+    }
+    setUploading(true);
+    try {
+      const receiptPath = await uploadReceipt(profile.uid, receiptFile);
+      const submission = await submitPayment({
+        user: profile,
+        course: data.course,
+        method: values.method,
+        senderNumber: values.senderNumber,
+        transactionRef: values.transactionRef,
+        receiptPath,
+      });
+      setSubmittedId(submission.requestId);
+      toast.success('تم إرسال طلب الاشتراك بنجاح. سيتم مراجعته قريباً.');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'تعذّر إرسال الطلب. حاول مرة أخرى.'));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  if (loading && !data) return <PageLoader label="جاري تجهيز صفحة الاشتراك..." />;
+  if (error || !data) {
+    return (
+      <div className="container-app py-12">
+        <ErrorState message={error ?? 'الكورس غير متاح.'} onRetry={reload} />
+        <div className="mt-4 text-center">
+          <ButtonLink to="/courses" variant="outline">
+            تصفّح الكورسات
+          </ButtonLink>
+        </div>
+      </div>
+    );
+  }
+
+  const { course, alreadyEnrolled, pending } = data;
+
+  if (alreadyEnrolled && !submittedId) {
+    return (
+      <div className="container-app max-w-2xl py-12">
+        <Card className="p-8 text-center">
+          <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" aria-hidden />
+          <h1 className="mt-4 text-xl font-extrabold">أنت مشترك بالفعل في هذا الكورس</h1>
+          <p className="mt-2 text-sm text-muted">يمكنك متابعة المحاضرات وحل الامتحانات الآن.</p>
+          <ButtonLink to={`/courses/${course.id}`} variant="gold" className="mt-6">
+            الذهاب للكورس
+          </ButtonLink>
+        </Card>
+      </div>
+    );
+  }
+
+  if (submittedId) {
+    return (
+      <div className="container-app max-w-2xl py-12">
+        <Card className="p-8 text-center">
+          <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300">
+            <CheckCircle2 className="h-8 w-8" aria-hidden />
+          </span>
+          <h1 className="mt-4 text-2xl font-black">تم استلام طلبك بنجاح</h1>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
+            طلبك الآن <strong className="text-fg">قيد المراجعة</strong>. بعد التأكد من التحويل سيتم تفعيل الكورس فوراً وسيصلك إشعار.
+          </p>
+          <div className="mt-4 flex justify-center">
+            <Badge variant="warning">قيد المراجعة</Badge>
+          </div>
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
+            <ButtonLink to="/dashboard/payments" variant="gold">
+              متابعة حالة الطلب
+            </ButtonLink>
+            <ButtonLink to="/dashboard" variant="outline">
+              لوحة الطالب
+            </ButtonLink>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pb-20">
+      <div className="border-b border-line bg-surface">
+        <div className="container-app py-3">
+          <Link to={`/courses/${course.id}`} className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-fg">
+            <ArrowRight className="h-4 w-4" aria-hidden />
+            العودة للكورس
+          </Link>
+        </div>
+      </div>
+
+      <div className="container-app mt-8 grid gap-8 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <h1 className="text-2xl font-black sm:text-3xl">الاشتراك في الكورس</h1>
+          <p className="mt-2 text-sm text-muted">اتبع الخطوات بالأسفل لإتمام الاشتراك وتفعيل الكورس.</p>
+
+          {pending && (
+            <Alert variant="warning" className="mt-5" title="لديك طلب قيد المراجعة لهذا الكورس">
+              انتظر مراجعة الطلب الحالي قبل إرسال طلب جديد. يمكنك متابعة حالته من{' '}
+              <Link to="/dashboard/payments" className="font-bold underline">
+                صفحة طلبات الدفع
+              </Link>
+              .
+            </Alert>
+          )}
+
+          <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-6" noValidate>
+            {/* 1) طريقة التحويل */}
+            <Card className="p-5 sm:p-6">
+              <h2 className="flex items-center gap-2 text-base font-extrabold">
+                <Wallet className="h-5 w-5 text-gold-600 dark:text-gold-300" aria-hidden />
+                1. اختر طريقة التحويل
+              </h2>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="طريقة التحويل">
+                {paymentService.active.getMethods().map((item) => {
+                  const selected = method === item;
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setValue('method', item, { shouldValidate: true })}
+                      className={cn(
+                        'flex items-center gap-3 rounded-2xl border p-4 text-start transition-all',
+                        selected ? 'border-accent bg-gold-50 shadow-sm dark:bg-gold-500/10' : 'border-line hover:border-accent/50',
+                      )}
+                    >
+                      <span className={cn('grid h-10 w-10 place-items-center rounded-xl', selected ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted')}>
+                        {item === 'vodafone_cash' ? <Smartphone className="h-5 w-5" aria-hidden /> : <CreditCard className="h-5 w-5" aria-hidden />}
+                      </span>
+                      <span className="text-sm font-bold">{PAYMENT_METHOD_LABEL[item]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {errors.method && <p className="mt-2 text-xs font-medium text-red-600">{errors.method.message}</p>}
+
+              {instructions && (
+                <div className="mt-5 rounded-2xl border border-gold-300/60 bg-gold-50/60 p-4 dark:border-gold-400/30 dark:bg-gold-500/10">
+                  <p className="text-xs font-semibold text-muted">حوّل مبلغ {formatCurrency(instructions.amount)} إلى</p>
+                  <div className="mt-2 flex items-center justify-between gap-3">
+                    <p className="truncate text-lg font-black tabular text-fg" dir="ltr">
+                      {instructions.method === 'vodafone_cash' ? formatPhone(instructions.target) : instructions.target}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      icon={<Copy className="h-4 w-4" aria-hidden />}
+                      onClick={() => {
+                        void copyText(instructions.target).then((ok) =>
+                          ok ? toast.success('تم نسخ الرقم.') : toast.error('تعذّر النسخ. انسخ الرقم يدوياً.'),
+                        );
+                      }}
+                    >
+                      نسخ
+                    </Button>
+                  </div>
+                  <p className="mt-3 flex items-start gap-1.5 text-xs leading-relaxed text-muted">
+                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                    {instructions.notes}
+                  </p>
+                </div>
+              )}
+            </Card>
+
+            {/* 2) بيانات التحويل */}
+            <Card className="p-5 sm:p-6">
+              <h2 className="text-base font-extrabold">2. أدخل بيانات التحويل</h2>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <Field
+                  label={method === 'vodafone_cash' ? 'الرقم المحوَّل منه' : 'عنوان إنستاباي المحوَّل منه'}
+                  error={errors.senderNumber?.message}
+                  required
+                  htmlFor="senderNumber"
+                >
+                  <Input
+                    id="senderNumber"
+                    dir="ltr"
+                    placeholder={method === 'vodafone_cash' ? '01012345678' : 'username@instapay'}
+                    className="text-start"
+                    invalid={Boolean(errors.senderNumber)}
+                    {...register('senderNumber')}
+                  />
+                </Field>
+                <Field label="رقم العملية (Transaction ID)" error={errors.transactionRef?.message} required htmlFor="transactionRef">
+                  <Input id="transactionRef" dir="ltr" placeholder="مثال: 24091855321" className="text-start" invalid={Boolean(errors.transactionRef)} {...register('transactionRef')} />
+                </Field>
+              </div>
+            </Card>
+
+            {/* 3) الإيصال */}
+            <Card className="p-5 sm:p-6">
+              <h2 className="text-base font-extrabold">3. ارفع صورة الإيصال</h2>
+              <p className="mt-1 text-xs text-muted">صورة واضحة لرسالة التحويل أو لقطة شاشة من تطبيق إنستاباي.</p>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={(event) => handleFile(event.target.files?.[0])}
+                aria-label="اختر صورة الإيصال"
+              />
+
+              {receiptPreview ? (
+                <div className="mt-4">
+                  <img src={receiptPreview} alt="معاينة الإيصال" className="max-h-72 w-full rounded-2xl border border-line object-contain" />
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <span className="truncate text-xs text-muted">{receiptFile?.name}</span>
+                    <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+                      تغيير الصورة
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="mt-4 flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line bg-surface-2/40 px-6 py-10 text-center transition-colors hover:border-accent/60 hover:bg-surface-2"
+                >
+                  <ImagePlus className="h-8 w-8 text-muted" aria-hidden />
+                  <span className="text-sm font-bold text-fg">اضغط لاختيار صورة الإيصال</span>
+                  <span className="text-xs text-muted">JPG أو PNG — بحد أقصى 3 ميجابايت</span>
+                </button>
+              )}
+              {receiptError && <p className="mt-2 text-xs font-medium text-red-600 dark:text-red-400">{receiptError}</p>}
+            </Card>
+
+            <Button
+              type="submit"
+              variant="gold"
+              size="lg"
+              fullWidth
+              loading={isSubmitting || uploading}
+              disabled={pending}
+              icon={<Upload className="h-5 w-5" aria-hidden />}
+            >
+              إرسال طلب الاشتراك
+            </Button>
+            {pending && <p className="text-center text-xs text-muted">لا يمكن إرسال طلب جديد أثناء وجود طلب قيد المراجعة.</p>}
+          </form>
+        </div>
+
+        {/* ملخص الكورس */}
+        <aside className="lg:col-span-5">
+          <Card className="overflow-hidden lg:sticky lg:top-24">
+            <img src={course.imageUrl} alt={course.title} className="aspect-[16/9] w-full object-cover" loading="lazy" decoding="async" />
+            <div className="p-5 sm:p-6">
+              <Badge variant="gold">{subscriptionDurationLabel(course)}</Badge>
+              <h2 className="mt-3 text-lg font-extrabold">{course.title}</h2>
+              <p className="mt-1 text-sm text-muted">{course.subtitle}</p>
+              <div className="mt-4 flex items-center justify-between border-t border-line pt-4">
+                <span className="text-sm font-semibold text-muted">الإجمالي</span>
+                <span className="text-2xl font-black tabular text-fg">{formatCurrency(course.price)}</span>
+              </div>
+              <ul className="mt-5 space-y-2.5 text-xs leading-relaxed text-muted">
+                <li className="flex items-start gap-2">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-gold-600 dark:text-gold-300" aria-hidden />
+                  يتم تفعيل الكورس فور مراجعة الطلب من إدارة المنصة.
+                </li>
+                <li className="flex items-start gap-2">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-gold-600 dark:text-gold-300" aria-hidden />
+                  في حالة رفض الطلب يظهر لك السبب ويمكنك إرسال طلب جديد.
+                </li>
+                <li className="flex items-start gap-2">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-gold-600 dark:text-gold-300" aria-hidden />
+                  بيانات الإيصال سرية ولا يطلع عليها سوى إدارة المنصة.
+                </li>
+              </ul>
+              <Button variant="ghost" size="sm" className="mt-4 w-full" onClick={() => navigate('/courses')}>
+                اختيار كورس آخر
+              </Button>
+            </div>
+          </Card>
+        </aside>
+      </div>
+    </div>
+  );
+}

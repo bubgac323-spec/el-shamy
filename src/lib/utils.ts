@@ -1,0 +1,157 @@
+import { clsx, type ClassValue } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+import type { Timestamp } from '@/lib/db/types';
+
+export function cn(...inputs: ClassValue[]): string {
+  return twMerge(clsx(inputs));
+}
+
+export function generateId(length = 20): string {
+  const cryptoObj = typeof crypto !== 'undefined' ? crypto : undefined;
+  if (cryptoObj?.randomUUID) return cryptoObj.randomUUID().replace(/-/g, '').slice(0, length);
+  let out = '';
+  while (out.length < length) out += Math.random().toString(36).slice(2);
+  return out.slice(0, length);
+}
+
+export function toMillis(value: Timestamp | Date | number | null | undefined): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'number') return value;
+  if (value instanceof Date) return value.getTime();
+  return value.toMillis();
+}
+
+export function toDate(value: Timestamp | Date | number | null | undefined): Date | null {
+  const ms = toMillis(value);
+  return ms === null ? null : new Date(ms);
+}
+
+const currencyFormatter = new Intl.NumberFormat('ar-EG', {
+  style: 'currency',
+  currency: 'EGP',
+  maximumFractionDigits: 0,
+});
+
+const numberFormatter = new Intl.NumberFormat('ar-EG');
+
+export function formatCurrency(amount: number): string {
+  return currencyFormatter.format(amount);
+}
+
+export function formatNumber(value: number): string {
+  return numberFormatter.format(value);
+}
+
+export function formatDate(value: Timestamp | Date | number | null | undefined): string {
+  const date = toDate(value);
+  if (!date) return '—';
+  return new Intl.DateTimeFormat('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }).format(date);
+}
+
+export function formatDateTime(value: Timestamp | Date | number | null | undefined): string {
+  const date = toDate(value);
+  if (!date) return '—';
+  return new Intl.DateTimeFormat('ar-EG', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date);
+}
+
+export function formatRelativeTime(value: Timestamp | Date | number | null | undefined): string {
+  const ms = toMillis(value);
+  if (ms === null) return '—';
+  const diff = ms - Date.now();
+  const abs = Math.abs(diff);
+  const rtf = new Intl.RelativeTimeFormat('ar', { numeric: 'auto' });
+  const minute = 60_000;
+  const hour = 60 * minute;
+  const day = 24 * hour;
+  if (abs < minute) return 'الآن';
+  if (abs < hour) return rtf.format(Math.round(diff / minute), 'minute');
+  if (abs < day) return rtf.format(Math.round(diff / hour), 'hour');
+  if (abs < 30 * day) return rtf.format(Math.round(diff / day), 'day');
+  if (abs < 365 * day) return rtf.format(Math.round(diff / (30 * day)), 'month');
+  return rtf.format(Math.round(diff / (365 * day)), 'year');
+}
+
+export function formatDuration(seconds: number): string {
+  const safe = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
+  const h = Math.floor(safe / 3600);
+  const m = Math.floor((safe % 3600) / 60);
+  const s = safe % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+
+export function formatMinutes(minutes: number): string {
+  if (!Number.isFinite(minutes) || minutes <= 0) return '—';
+  if (minutes < 60) return `${Math.round(minutes)} دقيقة`;
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes % 60);
+  return m > 0 ? `${h} س و ${m} د` : `${h} ساعة`;
+}
+
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '—';
+  if (bytes < 1024) return `${bytes} بايت`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} ك.ب`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} م.ب`;
+}
+
+export function formatPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length === 11) return `${digits.slice(0, 3)} ${digits.slice(3, 7)} ${digits.slice(7)}`;
+  return phone;
+}
+
+export function daysRemaining(value: Timestamp | Date | number | null | undefined): number {
+  const ms = toMillis(value);
+  if (ms === null) return 0;
+  return Math.max(0, Math.ceil((ms - Date.now()) / 86_400_000));
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'ط';
+  if (parts.length === 1) return parts[0].slice(0, 1);
+  return `${parts[0].slice(0, 1)}${parts[parts.length - 1].slice(0, 1)}`;
+}
+
+/** تطبيع النص العربي للبحث: إزالة التشكيل وتوحيد الألف والياء والتاء المربوطة */
+export function normalizeArabic(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/\s+/g, ' ');
+}
+
+/** توحيد رقم الموبايل المصري إلى الصيغة 01XXXXXXXXX */
+export function normalizePhone(input: string): string {
+  const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+  let digits = input.replace(/[٠-٩]/g, (d) => String(arabicDigits.indexOf(d))).replace(/\D/g, '');
+  if (digits.startsWith('0020')) digits = `0${digits.slice(4)}`;
+  else if (digits.startsWith('201') && digits.length === 12) digits = `0${digits.slice(2)}`;
+  else if (digits.startsWith('+20')) digits = `0${digits.slice(3)}`;
+  return digits;
+}
+
+export function isValidEgyptianPhone(phone: string): boolean {
+  return /^01[0125]\d{8}$/.test(normalizePhone(phone));
+}
+
+export function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
