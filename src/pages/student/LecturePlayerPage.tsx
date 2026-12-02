@@ -1,0 +1,391 @@
+import { useCallback, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import {
+  ArrowRight,
+  Award,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  FileText,
+  Lock,
+  PlayCircle,
+  ShieldAlert,
+  Sparkles,
+} from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
+import { fetchCourseBundle, getCourseBundle, getLectureSecret } from '@/services/courses';
+import { getCourseLectureProgress, saveWatchProgress } from '@/services/progress';
+import { getExamByLecture, getExamProgress } from '@/services/exams';
+import { getMySubscriptions, isSubscriptionActive } from '@/services/subscriptions';
+import { LECTURE_COMPLETE_PERCENT } from '@/lib/constants';
+import { useAsync } from '@/hooks/useAsync';
+import { useDocumentMeta } from '@/hooks/useDocumentMeta';
+import { YouTubePlayer, type WatchProgressPayload } from '@/components/player/YouTubePlayer';
+import { AttachmentList } from '@/components/common/AttachmentList';
+import { Alert, Badge, ButtonLink, Card, ErrorState, PageLoader, ProgressBar } from '@/components/ui';
+import { cn, formatDuration, formatPhone } from '@/lib/utils';
+import { getErrorMessage } from '@/lib/errors';
+import type { Course, CourseSection, Exam, ExamProgress, Lecture, LectureProgress, LectureSecret } from '@/types/models';
+
+interface PlayerData {
+  course: Course;
+  sections: CourseSection[];
+  lectures: Lecture[];
+  lecture: Lecture;
+  secret: LectureSecret | null;
+  progress: Record<string, LectureProgress>;
+  exam: Exam | null;
+  examProgress: ExamProgress | null;
+  enrolled: boolean;
+  canWatch: boolean;
+}
+
+export default function LecturePlayerPage() {
+  const { courseId = '', lectureId = '' } = useParams();
+  const { profile } = useAuth();
+  const toast = useToast();
+  const [livePercent, setLivePercent] = useState<number | null>(null);
+
+  const { data, loading, error, reload } = useAsync<PlayerData>(async () => {
+    if (!profile) throw new Error('سجّل الدخول لمشاهدة المحاضرات.');
+    const isAdmin = profile.role === 'admin';
+    const [bundle, subscriptions] = await Promise.all([
+      isAdmin ? fetchCourseBundle(courseId) : getCourseBundle(courseId),
+      getMySubscriptions(profile.uid),
+    ]);
+    if (!bundle) throw new Error('الكورس غير متاح حالياً.');
+    const lecture = bundle.lectures.find((item) => item.id === lectureId);
+    if (!lecture) throw new Error('المحاضرة غير موجودة.');
+
+    const subscription = subscriptions.find((item) => item.courseId === courseId) ?? null;
+    const enrolled = isAdmin || isSubscriptionActive(subscription);
+    const canWatch = enrolled || lecture.isPreview;
+
+    const [secret, progress, exam] = await Promise.all([
+      canWatch ? getLectureSecret(lectureId) : Promise.resolve(null),
+      getCourseLectureProgress(profile.uid, courseId),
+      getExamByLecture(lectureId).catch(() => null),
+    ]);
+    const examProgress = exam ? await getExamProgress(profile.uid, exam.id) : null;
+
+    return {
+      course: bundle.course,
+      sections: bundle.sections,
+      lectures: bundle.lectures,
+      lecture,
+      secret,
+      progress,
+      exam,
+      examProgress,
+      enrolled,
+      canWatch,
+    };
+  }, [courseId, lectureId, profile?.uid, profile?.role]);
+
+  useDocumentMeta({
+    title: data ? `${data.lecture.title} — ${data.course.title}` : 'المحاضرة',
+    description: data?.lecture.description || 'مشاهدة المحاضرة على منصة الشامي.',
+    noIndex: true,
+  });
+
+  const handleProgress = useCallback(
+    (payload: WatchProgressPayload) => {
+      // تقدّم المشاهدة يُحفظ للمشتركين فقط (المعاينة المجانية لا تُحتسب)
+      if (!profile || !data || !data.enrolled) return;
+      const saved = data.progress[lectureId];
+      const watchedSeconds = Math.max(payload.watchedSeconds, saved?.watchedSeconds ?? 0);
+      const percent = payload.duration > 0 ? Math.min(100, Math.round((watchedSeconds / payload.duration) * 100)) : 0;
+      setLivePercent(percent);
+
+      const othersCompleted = Object.values(data.progress).filter((item) => item.lectureId !== lectureId && item.completed).length;
+      const thisCompleted = percent >= LECTURE_COMPLETE_PERCENT;
+
+      void saveWatchProgress({
+        uid: profile.uid,
+        courseId,
+        lectureId,
+        watchedSeconds,
+        lastPosition: payload.position,
+        duration: payload.duration,
+        completedLectures: othersCompleted + (thisCompleted ? 1 : 0),
+        totalLectures: data.lectures.length,
+      }).catch((err: unknown) => {
+        toast.error(getErrorMessage(err, 'تعذّر حفظ موضع المشاهدة. تحقق من اتصالك بالإنترنت.'));
+      });
+    },
+    [profile, data, courseId, lectureId, toast],
+  );
+
+  const currentIndex = useMemo(() => data?.lectures.findIndex((item) => item.id === lectureId) ?? -1, [data, lectureId]);
+
+  if (loading && !data) return <PageLoader label="جاري تحميل المحاضرة..." />;
+  if (error || !data) {
+    return (
+      <div className="container-app py-12">
+        <ErrorState message={error ?? 'تعذّر تحميل المحاضرة.'} onRetry={reload} />
+        <div className="mt-4 text-center">
+          <ButtonLink to={`/courses/${courseId}`} variant="outline">
+            العودة للكورس
+          </ButtonLink>
+        </div>
+      </div>
+    );
+  }
+
+  const { course, sections, lectures, lecture, secret, progress, exam, examProgress, enrolled, canWatch } = data;
+  const lectureProgress = progress[lectureId];
+  const savedPercent = lectureProgress?.percent ?? 0;
+  const watchedPercent = Math.max(savedPercent, livePercent ?? 0);
+  const prevLecture = currentIndex > 0 ? lectures[currentIndex - 1] : null;
+  const nextLecture = currentIndex >= 0 && currentIndex < lectures.length - 1 ? lectures[currentIndex + 1] : null;
+  const examUnlocked = exam ? watchedPercent >= exam.minWatchPercent : false;
+  const attemptsLeft = exam ? Math.max(0, exam.attemptsAllowed - (examProgress?.attemptsUsed ?? 0)) : 0;
+
+  return (
+    <div className="pb-16">
+      <div className="border-b border-line bg-surface">
+        <div className="container-app flex flex-wrap items-center justify-between gap-3 py-3">
+          <div className="flex min-w-0 items-center gap-2 text-sm">
+            <Link to={`/courses/${course.id}`} className="inline-flex items-center gap-1 font-semibold text-muted transition-colors hover:text-fg">
+              <ArrowRight className="h-4 w-4" aria-hidden />
+              {course.title}
+            </Link>
+            <span className="text-line" aria-hidden>
+              /
+            </span>
+            <span className="truncate font-bold text-fg">{lecture.title}</span>
+          </div>
+          {enrolled ? (
+            <Badge variant="success">مشترك</Badge>
+          ) : (
+            <Badge variant="warning">معاينة مجانية</Badge>
+          )}
+        </div>
+      </div>
+
+      <div className="container-app mt-6 grid gap-6 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-8">
+          {canWatch && secret?.videoId ? (
+            <YouTubePlayer
+              key={lectureId}
+              videoId={secret.videoId}
+              watermarkText={`${profile?.name ?? ''} — ${formatPhone(profile?.phone ?? '')}`}
+              initialPosition={lectureProgress?.lastPosition ?? 0}
+              initialWatchedSeconds={lectureProgress?.watchedSeconds ?? 0}
+              onProgress={handleProgress}
+            />
+          ) : canWatch ? (
+            <Alert variant="error" title="تعذّر تحميل الفيديو">
+              لم نتمكن من الوصول إلى فيديو هذه المحاضرة. تأكد من أن اشتراكك سارٍ ثم أعد المحاولة.
+              <div className="mt-3">
+                <ButtonLink to={`/courses/${course.id}`} variant="outline" size="sm">
+                  العودة للكورس
+                </ButtonLink>
+              </div>
+            </Alert>
+          ) : (
+            <Card className="p-8 text-center">
+              <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-surface-2 text-muted">
+                <Lock className="h-7 w-7" aria-hidden />
+              </span>
+              <h1 className="mt-4 text-xl font-extrabold">هذه المحاضرة للمشتركين فقط</h1>
+              <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
+                اشترك في الكورس لمشاهدة جميع المحاضرات وحل الامتحانات ومتابعة تقدّمك.
+              </p>
+              <ButtonLink to={`/checkout/${course.id}`} variant="gold" size="lg" className="mt-6" icon={<Sparkles className="h-5 w-5" aria-hidden />}>
+                اشترك الآن
+              </ButtonLink>
+            </Card>
+          )}
+
+          {/* عنوان المحاضرة والوصف */}
+          <Card className="p-5 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="text-xl font-extrabold sm:text-2xl">{lecture.title}</h1>
+                <p className="mt-1 text-xs text-muted">
+                  المحاضرة {currentIndex + 1} من {lectures.length} • {lecture.durationMinutes} دقيقة
+                </p>
+              </div>
+              <div className="w-full sm:w-52">
+                <ProgressBar value={watchedPercent} showLabel label="نسبة المشاهدة" />
+              </div>
+            </div>
+            {lecture.description && (
+              <p className="mt-4 whitespace-pre-line border-t border-line pt-4 text-sm leading-loose text-muted">{lecture.description}</p>
+            )}
+          </Card>
+
+          {/* الامتحان */}
+          {exam && (
+            <Card className="p-5 sm:p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold-100 text-gold-700 dark:bg-gold-500/15 dark:text-gold-300">
+                    <ClipboardList className="h-5 w-5" aria-hidden />
+                  </span>
+                  <div>
+                    <h2 className="text-base font-extrabold">{exam.title}</h2>
+                    <p className="mt-1 text-xs leading-relaxed text-muted">
+                      {exam.questionCount} سؤال • {exam.durationMinutes} دقيقة • {exam.totalMarks} درجة
+                      {examProgress && examProgress.attemptsUsed > 0 && ` • أفضل نتيجة ${Math.round(examProgress.bestScore)}%`}
+                    </p>
+                  </div>
+                </div>
+
+                {enrolled ? (
+                  examUnlocked ? (
+                    <ButtonLink to={`/exams/${exam.id}`} variant="gold" icon={<Award className="h-4 w-4" aria-hidden />}>
+                      {attemptsLeft > 0 ? 'ابدأ الامتحان' : 'عرض النتيجة'}
+                    </ButtonLink>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-4 py-2.5 text-xs font-bold text-muted">
+                      <Lock className="h-4 w-4" aria-hidden />
+                      يُفتح بعد مشاهدة {exam.minWatchPercent}%
+                    </span>
+                  )
+                ) : (
+                  <Badge variant="neutral">للمشتركين</Badge>
+                )}
+              </div>
+
+              {enrolled && !examUnlocked && (
+                <div className="mt-4 border-t border-line pt-4">
+                  <ProgressBar value={watchedPercent} showLabel label={`شاهد ${exam.minWatchPercent}% من المحاضرة لفتح الامتحان`} tone="navy" />
+                </div>
+              )}
+            </Card>
+          )}
+
+          {/* المرفقات */}
+          {canWatch && (
+            <Card className="p-5 sm:p-6">
+              <h2 className="mb-4 flex items-center gap-2 text-base font-extrabold">
+                <FileText className="h-5 w-5 text-gold-600 dark:text-gold-300" aria-hidden />
+                مرفقات المحاضرة
+              </h2>
+              <AttachmentList attachments={secret?.attachments ?? []} />
+            </Card>
+          )}
+
+          {/* التنقل بين المحاضرات */}
+          <div className="flex items-center justify-between gap-3">
+            {prevLecture ? (
+              <ButtonLink
+                to={`/courses/${course.id}/lectures/${prevLecture.id}`}
+                variant="outline"
+                icon={<ChevronRight className="h-4 w-4" aria-hidden />}
+              >
+                السابقة
+              </ButtonLink>
+            ) : (
+              <span />
+            )}
+            {nextLecture ? (
+              <ButtonLink to={`/courses/${course.id}/lectures/${nextLecture.id}`} variant="primary">
+                التالية
+                <ChevronLeft className="h-4 w-4" aria-hidden />
+              </ButtonLink>
+            ) : (
+              <ButtonLink to={`/courses/${course.id}`} variant="subtle">
+                العودة للكورس
+              </ButtonLink>
+            )}
+          </div>
+        </div>
+
+        {/* قائمة المحاضرات */}
+        <aside className="lg:col-span-4">
+          <Card className="overflow-hidden lg:sticky lg:top-24">
+            <div className="border-b border-line bg-surface-2/60 px-4 py-3">
+              <h2 className="text-sm font-extrabold">قائمة المحاضرات</h2>
+              <p className="mt-0.5 text-xs text-muted">
+                {lectures.length} محاضرة • {Object.values(progress).filter((item) => item.completed).length} مكتملة
+              </p>
+            </div>
+            <div className="max-h-[60vh] overflow-y-auto">
+              {sections.map((section) => {
+                const sectionLectures = lectures.filter((item) => item.sectionId === section.id);
+                if (sectionLectures.length === 0) return null;
+                return (
+                  <div key={section.id}>
+                    <p className="border-b border-line bg-surface px-4 py-2 text-xs font-bold text-muted">{section.title}</p>
+                    <ul className="divide-y divide-line">
+                      {sectionLectures.map((item) => {
+                        const index = lectures.findIndex((lectureItem) => lectureItem.id === item.id);
+                        const active = item.id === lectureId;
+                        const itemProgress = progress[item.id];
+                        const locked = !enrolled && !item.isPreview;
+                        return (
+                          <li key={item.id}>
+                            <Link
+                              to={`/courses/${course.id}/lectures/${item.id}`}
+                              className={cn(
+                                'flex items-center gap-3 px-4 py-3 transition-colors',
+                                active ? 'bg-gold-50 dark:bg-gold-500/10' : 'hover:bg-surface-2',
+                              )}
+                              aria-current={active ? 'page' : undefined}
+                            >
+                              <span
+                                className={cn(
+                                  'grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-bold',
+                                  active
+                                    ? 'bg-accent text-accent-fg'
+                                    : itemProgress?.completed
+                                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                                      : 'bg-surface-2 text-muted',
+                                )}
+                              >
+                                {itemProgress?.completed ? (
+                                  <CheckCircle2 className="h-4 w-4" aria-hidden />
+                                ) : locked ? (
+                                  <Lock className="h-3.5 w-3.5" aria-hidden />
+                                ) : (
+                                  index + 1
+                                )}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className={cn('block truncate text-sm', active ? 'font-extrabold text-fg' : 'font-semibold text-fg/90')}>
+                                  {item.title}
+                                </span>
+                                <span className="mt-0.5 flex items-center gap-2 text-[11px] text-muted">
+                                  <span>{item.durationMinutes} د</span>
+                                  {itemProgress && !itemProgress.completed && itemProgress.lastPosition > 0 && (
+                                    <span className="inline-flex items-center gap-1 text-gold-700 dark:text-gold-300">
+                                      <PlayCircle className="h-3 w-3" aria-hidden />
+                                      {formatDuration(itemProgress.lastPosition)}
+                                    </span>
+                                  )}
+                                  {item.hasExam && <span>• امتحان</span>}
+                                </span>
+                              </span>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+            {!enrolled && (
+              <div className="border-t border-line p-4">
+                <Alert variant="warning" className="p-3">
+                  <span className="flex items-start gap-2 text-xs">
+                    <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                    أنت تشاهد معاينة مجانية. اشترك لفتح جميع المحاضرات.
+                  </span>
+                </Alert>
+                <ButtonLink to={`/checkout/${course.id}`} variant="gold" size="sm" fullWidth className="mt-3">
+                  اشترك في الكورس
+                </ButtonLink>
+              </div>
+            )}
+          </Card>
+        </aside>
+      </div>
+    </div>
+  );
+}

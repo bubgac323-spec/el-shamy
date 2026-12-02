@@ -1,0 +1,54 @@
+{
+  "name": "el-shamy",
+  "private": true,
+  "version": "1.0.0",
+  "description": "الشامي — منصة تعليمية متكاملة لطلاب الثانوية العامة",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "assets": "node scripts/generate-assets.mjs",
+    "functions:build": "npm --prefix functions run build",
+    "deploy:hosting": "npm run build && firebase deploy --only hosting",
+    "deploy": "npm run build && npm --prefix functions run build && firebase deploy",
+    "admin:set": "node scripts/set-admin.mjs"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^5.9.2",
+    "clsx": "^2.1.1",
+    "firebase": "^12.19.0",
+    "lucide-react": "^1.86.0",
+    "react": "^19.1.10",
+    "react-dom": "^19.1.10",
+    "react-hook-form": "^7.92.0",
+    "react-router-dom": "^7.18.7",
+    "tailwind-merge": "^3.7.3",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@expo-google-fonts/cairo": "^0.4.2",
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "autoprefixer": "^10.7.1",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.20",
+    "globals": "^17.15.0",
+    "postcss": "^8.5.34",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^3.4.19",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vite": "^7.3.8",
+    "vite-plugin-pwa": "^1.3.0"
+  }
+}

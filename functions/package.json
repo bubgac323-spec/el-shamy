@@ -1,0 +1,21 @@
+{
+  "name": "el-shamy-functions",
+  "private": true,
+  "description": "Cloud Functions لمنصة الشامي — التصحيح التلقائي للامتحانات ونقاط الحضور",
+  "main": "lib/functions/src/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "deploy": "npm run build && firebase deploy --only functions"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.4.0",
+    "firebase-functions": "^6.4.0"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3"
+  }
+}

@@ -1,0 +1,402 @@
+rules_version = '2';
+
+// ============================================================================
+//  قواعد أمان Firestore — منصة الشامي
+//  المبدأ: الطالب يرى ويكتب بياناته فقط، ولا يرى محتوى الكورسات إلا إذا كان مشتركاً.
+//  كل الصلاحيات تُفحص هنا على الخادم — الواجهة الأمامية لا تُعدّ حماية.
+// ============================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /* ───────────────────────────── دوال مساعدة ───────────────────────────── */
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function myUser() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && myUser().role == 'admin';
+    }
+
+    function isActiveStudent() {
+      return isSignedIn() && myUser().role == 'student' && myUser().blocked != true;
+    }
+
+    function coursePath(courseId) {
+      return /databases/$(database)/documents/courses/$(courseId);
+    }
+
+    function subscriptionPath(courseId) {
+      return /databases/$(database)/documents/subscriptions/$(request.auth.uid + '_' + courseId);
+    }
+
+    // اشتراك نشط وغير منتهي
+    function isEnrolled(courseId) {
+      return isSignedIn()
+        && exists(subscriptionPath(courseId))
+        && get(subscriptionPath(courseId)).data.status == 'active'
+        && get(subscriptionPath(courseId)).data.endAt > request.time;
+    }
+
+    function isPublishedCourse(courseId) {
+      return get(coursePath(courseId)).data.published == true;
+    }
+
+    function isPreviewLecture(courseId, lectureId) {
+      return get(/databases/$(database)/documents/courses/$(courseId)/lectures/$(lectureId)).data.isPreview == true
+        && isPublishedCourse(courseId);
+    }
+
+    /* ───────────────────────────── الإعدادات ───────────────────────────── */
+
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    /* ───────────────────────────── المستخدمون ───────────────────────────── */
+
+    match /users/{userId} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.role == 'student'
+        && request.resource.data.blocked == false
+        && request.resource.data.points == 0
+        && request.resource.data.examPoints == 0
+        && request.resource.data.attendancePoints == 0
+        && request.resource.data.name is string && request.resource.data.name.size() >= 5
+        && request.resource.data.nameLower is string
+        && request.resource.data.email is string
+        && request.resource.data.phone is string && request.resource.data.phone.size() == 11
+        && request.resource.data.parentPhone is string && request.resource.data.parentPhone.size() == 11
+        && request.resource.data.grade in ['first', 'second', 'third']
+        && request.resource.data.governorate is string
+        && request.resource.data.deviceId is string
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      // الطالب يعدّل بياناته الشخصية وجهازه فقط — لا الدور ولا الحظر ولا النقاط
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'nameLower', 'phone', 'parentPhone', 'grade', 'governorate',
+          'deviceId', 'deviceLabel', 'deviceUpdatedAt', 'updatedAt'
+        ])
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.blocked == resource.data.blocked
+        && request.resource.data.points == resource.data.points
+        && request.resource.data.examPoints == resource.data.examPoints
+        && request.resource.data.attendancePoints == resource.data.attendancePoints
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    /* ───────────────────────────── الكورسات ───────────────────────────── */
+
+    match /courses/{courseId} {
+      allow read: if isAdmin() || (resource.data.published == true);
+      allow write: if isAdmin();
+
+      match /sections/{sectionId} {
+        allow read: if isAdmin() || isPublishedCourse(courseId);
+        allow write: if isAdmin();
+      }
+
+      match /lectures/{lectureId} {
+        allow read: if isAdmin() || isPublishedCourse(courseId);
+        allow write: if isAdmin();
+      }
+    }
+
+    // معرّفات فيديو يوتيوب والمرفقات — للمشتركين فقط (أو محاضرة معاينة مجانية)
+    match /lectureSecrets/{lectureId} {
+      allow read: if isAdmin() || (
+        isActiveStudent() && (
+          isEnrolled(resource.data.courseId)
+          || isPreviewLecture(resource.data.courseId, lectureId)
+        )
+      );
+      allow write: if isAdmin();
+    }
+
+    /* ───────────────────────────── الامتحانات ───────────────────────────── */
+
+    match /exams/{examId} {
+      allow read: if isAdmin() || (
+        isActiveStudent()
+        && resource.data.published == true
+        && isEnrolled(resource.data.courseId)
+      );
+      allow write: if isAdmin();
+
+      match /questions/{questionId} {
+        allow read: if isAdmin() || (
+          isActiveStudent()
+          && get(/databases/$(database)/documents/exams/$(examId)).data.published == true
+          && isEnrolled(get(/databases/$(database)/documents/exams/$(examId)).data.courseId)
+        );
+        allow write: if isAdmin();
+      }
+
+      // مفاتيح الإجابات — للأدمن فقط (التصحيح يتم على الخادم)
+      match /answerKeys/{questionId} {
+        allow read, write: if isAdmin();
+      }
+    }
+
+    // عدّاد المحاولات — يكتبه الخادم فقط
+    match /examProgress/{progressId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
+    function validAttemptShape(attemptId) {
+      let d = request.resource.data;
+      return d.uid == request.auth.uid
+        && d.examId is string
+        && d.courseId is string
+        && attemptId == request.auth.uid + '_' + d.examId + '_' + string(d.attemptNumber)
+        && d.status == 'in_progress'
+        && d.answers is map
+        && d.review == []
+        && d.score == null
+        && d.correctCount == null
+        && d.totalQuestions == null
+        && d.earnedMarks == null
+        && d.totalMarks == null
+        && d.scorePercent == null
+        && d.passed == null
+        && d.pointsAwarded == null
+        && d.submittedAt == null
+        && d.gradedAt == null;
+    }
+
+    function validNewAttempt(attemptId) {
+      let d = request.resource.data;
+      let exam = get(/databases/$(database)/documents/exams/$(d.examId)).data;
+      let examProgressId = request.auth.uid + '_' + d.examId;
+      let used = exists(/databases/$(database)/documents/examProgress/$(examProgressId))
+        ? get(/databases/$(database)/documents/examProgress/$(examProgressId)).data.attemptsUsed
+        : 0;
+      let lectureProgressId = request.auth.uid + '_' + exam.lectureId;
+
+      return validAttemptShape(attemptId)
+        && exam.published == true
+        && d.courseId == exam.courseId
+        // الرقم التالي بعد آخر محاولة (المحاولات المنتهية بدون تسليم لا تُحتسب في عدّاد الخادم)
+        && d.attemptNumber > used
+        && d.attemptNumber <= exam.attemptsAllowed
+        && isEnrolled(d.courseId)
+        // الامتحان مقفول حتى يشاهد الطالب النسبة المطلوبة من فيديو المحاضرة
+        && exists(/databases/$(database)/documents/progress/$(lectureProgressId))
+        && get(/databases/$(database)/documents/progress/$(lectureProgressId)).data.percent >= exam.minWatchPercent
+        && d.startedAt is timestamp
+        // تسامح دقيقة واحدة مع اختلاف ساعة جهاز الطالب عن ساعة الخادم
+        && d.startedAt <= request.time + duration.value(1, 'minutes')
+        && d.startedAt >= request.time - duration.value(2, 'minutes')
+        && d.expiresAt is timestamp
+        && d.expiresAt > request.time
+        && d.expiresAt <= request.time + duration.value(exam.durationMinutes, 'minutes') + duration.value(2, 'minutes');
+    }
+
+    match /examAttempts/{attemptId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+
+      allow create: if isActiveStudent() && validNewAttempt(attemptId);
+
+      // التسليم فقط: تعديل الإجابات وتغيير الحالة — الدرجات يكتبها الخادم
+      allow update: if isActiveStudent()
+        && resource.data.uid == request.auth.uid
+        && resource.data.status == 'in_progress'
+        && request.resource.data.status == 'submitted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers', 'status', 'submittedAt'])
+        && request.resource.data.submittedAt == request.time
+        && request.time <= resource.data.expiresAt + duration.value(10, 'minutes');
+
+      allow delete: if isAdmin();
+    }
+
+    /* ───────────────────────────── تقدّم المشاهدة ───────────────────────────── */
+
+    function validProgressShape(progressId) {
+      let d = request.resource.data;
+      let ratio = d.watchedSeconds / d.duration * 100;
+      return progressId == request.auth.uid + '_' + d.lectureId
+        && d.uid == request.auth.uid
+        && d.courseId is string
+        && d.lectureId is string
+        && exists(/databases/$(database)/documents/courses/$(d.courseId)/lectures/$(d.lectureId))
+        && isEnrolled(d.courseId)
+        && d.duration is number && d.duration > 0
+        && d.watchedSeconds is number && d.watchedSeconds >= 0 && d.watchedSeconds <= d.duration + 1
+        && d.lastPosition is number && d.lastPosition >= 0 && d.lastPosition <= d.duration + 1
+        && d.percent is int && d.percent >= 0 && d.percent <= 100
+        && d.percent >= ratio.floor() - 1 && d.percent <= ratio.ceil() + 1
+        && d.completed == (d.percent >= 90)
+        && d.updatedAt == request.time;
+    }
+
+    match /progress/{progressId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+
+      // أول حفظ لا يتجاوز 10 دقائق مشاهدة (يمنع إنهاء المحاضرة فوراً)
+      allow create: if isActiveStudent()
+        && validProgressShape(progressId)
+        && request.resource.data.watchedSeconds <= 600;
+
+      // لا يمكن زيادة وقت المشاهدة بأكثر من الزمن المنقضي فعلياً منذ آخر حفظ (+15 ثانية تسامحاً)
+      allow update: if isActiveStudent()
+        && resource.data.uid == request.auth.uid
+        && validProgressShape(progressId)
+        && request.resource.data.watchedSeconds >= resource.data.watchedSeconds
+        && (request.time - resource.data.updatedAt) + duration.value(15, 'seconds')
+          >= duration.value(request.resource.data.watchedSeconds - resource.data.watchedSeconds, 'seconds');
+
+      allow delete: if isAdmin();
+    }
+
+    function validCourseProgress(docId) {
+      let d = request.resource.data;
+      return docId == request.auth.uid + '_' + d.courseId
+        && d.uid == request.auth.uid
+        && isEnrolled(d.courseId)
+        && d.totalLectures is int && d.totalLectures >= 0
+        && d.completedLectures is int && d.completedLectures >= 0 && d.completedLectures <= d.totalLectures
+        && d.percent is int && d.percent >= 0 && d.percent <= 100
+        && d.lastLectureId is string
+        && d.lastPosition is number && d.lastPosition >= 0
+        && d.updatedAt == request.time;
+    }
+
+    match /courseProgress/{docId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create, update: if isActiveStudent() && validCourseProgress(docId);
+      allow delete: if isAdmin();
+    }
+
+    match /watchState/{userId} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+      allow create, update: if isActiveStudent()
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.courseId is string
+        && request.resource.data.lectureId is string
+        && isEnrolled(request.resource.data.courseId)
+        && request.resource.data.position is number && request.resource.data.position >= 0
+        && request.resource.data.duration is number && request.resource.data.duration >= 0;
+      allow delete: if isAdmin();
+    }
+
+    /* ───────────────────────────── الاشتراكات وطلبات الدفع ───────────────────────────── */
+
+    // الاشتراكات ينشئها الأدمن فقط (عند قبول طلب دفع أو تفعيل يدوي)
+    match /subscriptions/{subscriptionId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow write: if isAdmin();
+    }
+
+    match /paymentRequests/{requestId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+
+      allow create: if isActiveStudent()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.rejectionReason == null
+        && request.resource.data.reviewedAt == null
+        && request.resource.data.reviewedBy == null
+        && request.resource.data.courseId is string
+        && request.resource.data.amount == get(coursePath(request.resource.data.courseId)).data.price
+        && request.resource.data.userName == myUser().name
+        && request.resource.data.userPhone == myUser().phone
+        && request.resource.data.userGrade == myUser().grade
+        && request.resource.data.method in ['vodafone_cash', 'instapay']
+        && request.resource.data.senderNumber is string
+        && request.resource.data.transactionRef is string && request.resource.data.transactionRef.size() >= 4
+        && request.resource.data.receiptPath is string
+        && request.resource.data.receiptPath.matches('receipts/' + request.auth.uid + '/.*')
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isAdmin();
+
+      allow delete: if isAdmin() || (
+        isActiveStudent() && resource.data.uid == request.auth.uid && resource.data.status == 'pending'
+      );
+    }
+
+    /* ───────────────────────────── مجموعات السنتر والحضور ───────────────────────────── */
+
+    match /groups/{groupId} {
+      allow read: if isAdmin() || (
+        isSignedIn()
+        && exists(/databases/$(database)/documents/groupMembers/$(groupId + '_' + request.auth.uid))
+      );
+      allow write: if isAdmin();
+    }
+
+    match /groupMembers/{memberId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow write: if isAdmin();
+    }
+
+    match /attendanceSessions/{sessionId} {
+      allow read: if isAdmin() || (
+        isSignedIn()
+        && resource.data.isOpen == true
+        && exists(/databases/$(database)/documents/groupMembers/$(resource.data.groupId + '_' + request.auth.uid))
+      );
+      allow write: if isAdmin();
+    }
+
+    // كود الحضور — لا يقرأه الطالب؛ تُطابقه القاعدة عند تسجيل الحضور
+    match /attendanceSecrets/{sessionId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /attendanceRecords/{recordId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+
+      allow create: if isActiveStudent()
+        && request.resource.data.uid == request.auth.uid
+        && recordId == request.resource.data.sessionId + '_' + request.auth.uid
+        && request.resource.data.points == 0
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/attendanceSessions/$(request.resource.data.sessionId))
+        && get(/databases/$(database)/documents/attendanceSessions/$(request.resource.data.sessionId)).data.isOpen == true
+        && request.resource.data.groupId == get(/databases/$(database)/documents/attendanceSessions/$(request.resource.data.sessionId)).data.groupId
+        && exists(/databases/$(database)/documents/groupMembers/$(request.resource.data.groupId + '_' + request.auth.uid))
+        && get(/databases/$(database)/documents/attendanceSecrets/$(request.resource.data.sessionId)).data.code == request.resource.data.code;
+
+      allow update, delete: if isAdmin();
+    }
+
+    /* ───────────────────────────── لوحة الشرف والإشعارات ───────────────────────────── */
+
+    match /leaderboards/{courseId}/students/{studentId} {
+      allow read: if isAdmin() || isEnrolled(courseId);
+      allow write: if isAdmin();
+    }
+
+    match /notifications/{userId}/items/{itemId} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+      allow create: if isAdmin();
+      allow update: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+    }
+
+    // أي مسار آخر مغلق افتراضياً
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

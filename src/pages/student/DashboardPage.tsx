@@ -1,0 +1,334 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Award,
+  BookOpen,
+  CalendarClock,
+  CheckCircle2,
+  ClipboardList,
+  CreditCard,
+  PlayCircle,
+  Sparkles,
+  Trophy,
+  UserCheck,
+} from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { getMySubscriptions, isSubscriptionActive } from '@/services/subscriptions';
+import { getMyCourseProgress, getWatchState } from '@/services/progress';
+import { getCourseBundle } from '@/services/courses';
+import { getMyRank } from '@/services/leaderboard';
+import { subscribeMyPaymentRequests } from '@/services/payments';
+import { getMyGroups, getOpenSessions } from '@/services/attendance';
+import { useAsync } from '@/hooks/useAsync';
+import { useDocumentMeta } from '@/hooks/useDocumentMeta';
+import { Alert, Avatar, Badge, ButtonLink, Card, EmptyState, ErrorState, PageLoader, ProgressBar, StatCard } from '@/components/ui';
+import { GRADE_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '@/lib/constants';
+import { daysRemaining, formatDate, formatDuration, formatNumber, formatRelativeTime } from '@/lib/utils';
+import type { AttendanceSession, CourseBundle, CourseProgress, Group, GroupMember, PaymentRequest, Subscription, WatchState } from '@/types/models';
+
+interface CourseCardData {
+  subscription: Subscription;
+  bundle: CourseBundle;
+  progress: CourseProgress | null;
+  rank: number | null;
+  total: number;
+}
+
+interface DashboardData {
+  cards: CourseCardData[];
+  watch: WatchState | null;
+  watchBundle: CourseBundle | null;
+  completedLectures: number;
+  points: number;
+  bestRank: number | null;
+  groups: Array<{ group: Group; membership: GroupMember }>;
+  openSessions: AttendanceSession[];
+}
+
+export default function DashboardPage() {
+  const { profile } = useAuth();
+  const [requests, setRequests] = useState<PaymentRequest[]>([]);
+
+  useDocumentMeta({ title: 'لوحة الطالب', description: 'متابعة كورساتك وتقدّمك على منصة الشامي.', noIndex: true });
+
+  const { data, loading, error, reload } = useAsync<DashboardData>(async () => {
+    if (!profile) throw new Error('سجّل الدخول أولاً.');
+    const [subscriptions, progressList, watch, groups] = await Promise.all([
+      getMySubscriptions(profile.uid),
+      getMyCourseProgress(profile.uid),
+      getWatchState(profile.uid),
+      getMyGroups(profile.uid),
+    ]);
+    const active = subscriptions.filter(isSubscriptionActive);
+    const [bundles, ranks, openSessions] = await Promise.all([
+      Promise.all(active.map((subscription) => getCourseBundle(subscription.courseId))),
+      Promise.all(active.map((subscription) => getMyRank(subscription.courseId, profile.uid))),
+      getOpenSessions(groups.map((entry) => entry.group.id)),
+    ]);
+
+    const cards: CourseCardData[] = active
+      .map((subscription, index) => ({
+        subscription,
+        bundle: bundles[index],
+        progress: progressList.find((item) => item.courseId === subscription.courseId) ?? null,
+        rank: ranks[index].rank,
+        total: ranks[index].total,
+      }))
+      .filter((card): card is CourseCardData => Boolean(card.bundle));
+
+    const watchBundle = watch ? await getCourseBundle(watch.courseId) : null;
+    const ranksValues = ranks.map((item) => item.rank).filter((value): value is number => value !== null);
+
+    return {
+      cards,
+      watch,
+      watchBundle,
+      completedLectures: progressList.reduce((sum, item) => sum + item.completedLectures, 0),
+      points: profile.points,
+      bestRank: ranksValues.length > 0 ? Math.min(...ranksValues) : null,
+      groups,
+      openSessions,
+    };
+  }, [profile?.uid, profile?.points]);
+
+  const uid = profile?.uid;
+  useEffect(() => {
+    if (!uid) return;
+    return subscribeMyPaymentRequests(
+      uid,
+      (items) => setRequests(items),
+      () => setRequests([]),
+    );
+  }, [uid]);
+
+  const continueLecture = useMemo(() => {
+    if (!data?.watch || !data.watchBundle) return null;
+    const lecture = data.watchBundle.lectures.find((item) => item.id === data.watch?.lectureId);
+    if (!lecture) return null;
+    return { lecture, course: data.watchBundle.course, position: data.watch.position };
+  }, [data]);
+
+  if (loading && !data) return <PageLoader label="جاري تحميل لوحتك..." />;
+  if (error || !data || !profile) {
+    return (
+      <div className="container-app py-12">
+        <ErrorState message={error ?? 'تعذّر تحميل البيانات.'} onRetry={reload} />
+      </div>
+    );
+  }
+
+  const pendingRequests = requests.filter((item) => item.status === 'pending');
+
+  return (
+    <div className="container-app space-y-8 py-8 sm:py-10">
+      {/* الترحيب */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-4">
+          <Avatar name={profile.name} size="xl" />
+          <div>
+            <h1 className="text-xl font-black sm:text-2xl">أهلاً يا {profile.name.split(' ')[0]} 👋</h1>
+            <p className="mt-1 text-sm text-muted">
+              {GRADE_LABEL[profile.grade]} • {profile.governorate}
+            </p>
+          </div>
+        </div>
+        <ButtonLink to="/courses" variant="outline" icon={<BookOpen className="h-4 w-4" aria-hidden />}>
+          تصفّح الكورسات
+        </ButtonLink>
+      </div>
+
+      {/* الإحصائيات */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard icon={<Sparkles className="h-5 w-5" aria-hidden />} label="رصيد النقاط" value={formatNumber(data.points)} hint="من الامتحانات والحضور" />
+        <StatCard icon={<BookOpen className="h-5 w-5" aria-hidden />} label="الكورسات المشترك بها" value={data.cards.length} />
+        <StatCard icon={<CheckCircle2 className="h-5 w-5" aria-hidden />} label="محاضرات مكتملة" value={data.completedLectures} />
+        <StatCard
+          icon={<Trophy className="h-5 w-5" aria-hidden />}
+          label="أفضل ترتيب"
+          value={data.bestRank ? `#${data.bestRank}` : '—'}
+          hint={data.bestRank ? 'على مستوى الكورس' : 'شارك في الامتحانات لتدخل الترتيب'}
+        />
+      </div>
+
+      {/* كمّل المشاهدة */}
+      {continueLecture && (
+        <Card className="overflow-hidden">
+          <div className="grid items-center gap-6 p-5 sm:grid-cols-12 sm:p-6">
+            <div className="sm:col-span-4">
+              <img src={continueLecture.course.imageUrl} alt={continueLecture.course.title} className="aspect-[16/9] w-full rounded-2xl object-cover" loading="lazy" decoding="async" />
+            </div>
+            <div className="sm:col-span-8">
+              <Badge variant="gold">كمّل المشاهدة</Badge>
+              <h2 className="mt-3 text-lg font-extrabold sm:text-xl">{continueLecture.lecture.title}</h2>
+              <p className="mt-1 text-sm text-muted">{continueLecture.course.title}</p>
+              <p className="mt-2 text-xs text-muted">
+                توقفت عند <span className="font-bold tabular text-fg" dir="ltr">{formatDuration(continueLecture.position)}</span>
+              </p>
+              <ButtonLink
+                to={`/courses/${continueLecture.course.id}/lectures/${continueLecture.lecture.id}`}
+                variant="gold"
+                className="mt-4"
+                icon={<PlayCircle className="h-5 w-5" aria-hidden />}
+              >
+                كمّل المشاهدة
+              </ButtonLink>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* الكورسات */}
+      <section>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="text-lg font-extrabold sm:text-xl">كورساتي</h2>
+          <Link to="/courses" className="text-sm font-bold text-gold-700 hover:underline dark:text-gold-300">
+            + كورس جديد
+          </Link>
+        </div>
+
+        {data.cards.length === 0 ? (
+          <EmptyState
+            icon={<BookOpen className="h-7 w-7" aria-hidden />}
+            title="لا توجد كورسات نشطة"
+            description="اشترك في كورس لتبدأ المذاكرة وتظهر محاضراتك وتقدّمك هنا."
+            action={
+              <ButtonLink to="/courses" variant="gold">
+                تصفّح الكورسات
+              </ButtonLink>
+            }
+          />
+        ) : (
+          <div className="grid gap-5 lg:grid-cols-2">
+            {data.cards.map((card) => {
+              const lastLecture = card.bundle.lectures.find((item) => item.id === card.progress?.lastLectureId) ?? card.bundle.lectures[0];
+              const remaining = daysRemaining(card.subscription.endAt);
+              return (
+                <Card key={card.subscription.id} className="flex flex-col p-5">
+                  <div className="flex items-start gap-4">
+                    <img src={card.bundle.course.imageUrl} alt={card.bundle.course.title} className="h-20 w-28 shrink-0 rounded-xl object-cover" loading="lazy" decoding="async" />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate text-base font-extrabold">{card.bundle.course.title}</h3>
+                      <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+                        <CalendarClock className="h-3.5 w-3.5" aria-hidden />
+                        ينتهي {formatDate(card.subscription.endAt)} ({remaining} يوم)
+                      </p>
+                      {card.rank && (
+                        <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-gold-700 dark:text-gold-300">
+                          <Trophy className="h-3.5 w-3.5" aria-hidden />
+                          ترتيبك #{card.rank} من {card.total}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <ProgressBar
+                    value={card.progress?.percent ?? 0}
+                    showLabel
+                    label={`${card.progress?.completedLectures ?? 0} من ${card.bundle.lectures.length} محاضرة`}
+                    className="mt-4"
+                  />
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                    <span className="truncate text-xs text-muted">{lastLecture ? `آخر محاضرة: ${lastLecture.title}` : 'لم تبدأ بعد'}</span>
+                    <div className="flex items-center gap-2">
+                      <ButtonLink to={`/dashboard/leaderboard?course=${card.bundle.course.id}`} variant="subtle" size="sm" icon={<Award className="h-4 w-4" aria-hidden />}>
+                        الترتيب
+                      </ButtonLink>
+                      {lastLecture && (
+                        <ButtonLink to={`/courses/${card.bundle.course.id}/lectures/${lastLecture.id}`} variant="gold" size="sm" icon={<PlayCircle className="h-4 w-4" aria-hidden />}>
+                          {card.progress?.lastLectureId ? 'كمّل' : 'ابدأ'}
+                        </ButtonLink>
+                      )}
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* طلبات الدفع + الحضور */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-lg font-extrabold">طلبات الدفع</h2>
+            <Link to="/dashboard/payments" className="text-sm font-bold text-gold-700 hover:underline dark:text-gold-300">
+              عرض الكل
+            </Link>
+          </div>
+          <Card className="p-5">
+            {requests.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted">لم ترسل أي طلبات دفع بعد.</p>
+            ) : (
+              <ul className="space-y-3">
+                {requests.slice(0, 4).map((request) => (
+                  <li key={request.id} className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold">{request.courseTitle}</p>
+                      <p className="mt-0.5 text-xs text-muted">
+                        {PAYMENT_METHOD_LABEL[request.method]} • {formatRelativeTime(request.createdAt)}
+                      </p>
+                    </div>
+                    <Badge variant={request.status === 'approved' ? 'success' : request.status === 'rejected' ? 'danger' : 'warning'}>
+                      {PAYMENT_STATUS_LABEL[request.status]}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {pendingRequests.length > 0 && (
+              <Alert variant="info" className="mt-4 p-3">
+                <span className="flex items-center gap-2 text-xs">
+                  <CreditCard className="h-4 w-4 shrink-0" aria-hidden />
+                  لديك {pendingRequests.length} طلب قيد المراجعة.
+                </span>
+              </Alert>
+            )}
+          </Card>
+        </section>
+
+        <section>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-lg font-extrabold">مجموعات السنتر</h2>
+            <Link to="/dashboard/attendance" className="text-sm font-bold text-gold-700 hover:underline dark:text-gold-300">
+              تسجيل الحضور
+            </Link>
+          </div>
+          <Card className="p-5">
+            {data.groups.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted">لست عضواً في أي مجموعة سنتر حالياً. يضيفك المستر إلى مجموعتك.</p>
+            ) : (
+              <>
+                <ul className="space-y-3">
+                  {data.groups.map(({ group }) => (
+                    <li key={group.id} className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold">{group.name}</p>
+                        <p className="mt-0.5 text-xs text-muted">{group.schedule}</p>
+                      </div>
+                      <UserCheck className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+                    </li>
+                  ))}
+                </ul>
+                {data.openSessions.length > 0 && (
+                  <Alert variant="success" className="mt-4 p-3" title="حصة مفتوحة الآن">
+                    <span className="flex items-center gap-2 text-xs">
+                      <ClipboardList className="h-4 w-4 shrink-0" aria-hidden />
+                      {data.openSessions[0].title} — أدخل كود الحضور.
+                    </span>
+                    <div className="mt-2">
+                      <ButtonLink to="/dashboard/attendance" variant="gold" size="sm">
+                        تسجيل الحضور
+                      </ButtonLink>
+                    </div>
+                  </Alert>
+                )}
+              </>
+            )}
+          </Card>
+        </section>
+      </div>
+    </div>
+  );
+}
