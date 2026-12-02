@@ -18,13 +18,14 @@ import { getMyCourseProgress, getWatchState } from '@/services/progress';
 import { getCourseBundle } from '@/services/courses';
 import { getMyRank } from '@/services/leaderboard';
 import { subscribeMyPaymentRequests } from '@/services/payments';
+import { getPendingAttempts } from '@/services/exams';
 import { getMyGroups, getOpenSessions } from '@/services/attendance';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Alert, Avatar, Badge, ButtonLink, Card, EmptyState, ErrorState, PageLoader, ProgressBar, StatCard } from '@/components/ui';
 import { GRADE_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '@/lib/constants';
 import { daysRemaining, formatDate, formatDuration, formatNumber, formatRelativeTime } from '@/lib/utils';
-import type { AttendanceSession, CourseBundle, CourseProgress, Group, GroupMember, PaymentRequest, Subscription, WatchState } from '@/types/models';
+import type { AttendanceSession, CourseBundle, CourseProgress, ExamAttempt, Group, GroupMember, PaymentRequest, Subscription, WatchState } from '@/types/models';
 
 interface CourseCardData {
   subscription: Subscription;
@@ -43,6 +44,7 @@ interface DashboardData {
   bestRank: number | null;
   groups: Array<{ group: Group; membership: GroupMember }>;
   openSessions: AttendanceSession[];
+  pendingAttempts: ExamAttempt[];
 }
 
 export default function DashboardPage() {
@@ -53,11 +55,12 @@ export default function DashboardPage() {
 
   const { data, loading, error, reload } = useAsync<DashboardData>(async () => {
     if (!profile) throw new Error('سجّل الدخول أولاً.');
-    const [subscriptions, progressList, watch, groups] = await Promise.all([
+    const [subscriptions, progressList, watch, groups, pendingAttempts] = await Promise.all([
       getMySubscriptions(profile.uid),
       getMyCourseProgress(profile.uid),
       getWatchState(profile.uid),
       getMyGroups(profile.uid),
+      getPendingAttempts(profile.uid),
     ]);
     const active = subscriptions.filter(isSubscriptionActive);
     const [bundles, ranks, openSessions] = await Promise.all([
@@ -88,6 +91,7 @@ export default function DashboardPage() {
       bestRank: ranksValues.length > 0 ? Math.min(...ranksValues) : null,
       groups,
       openSessions,
+      pendingAttempts,
     };
   }, [profile?.uid, profile?.points]);
 
@@ -149,6 +153,25 @@ export default function DashboardPage() {
           hint={data.bestRank ? 'على مستوى الكورس' : 'شارك في الامتحانات لتدخل الترتيب'}
         />
       </div>
+
+      {/* امتحانات بانتظار التصحيح */}
+      {data.pendingAttempts.length > 0 && (
+        <Alert variant="info" title="امتحان قيد التصحيح">
+          {data.pendingAttempts.length === 1
+            ? 'تم تسليم امتحان واحد ويجري تصحيحه تلقائياً.'
+            : `تم تسليم ${data.pendingAttempts.length} امتحانات ويجري تصحيحها تلقائياً.`}{' '}
+          ستظهر النتيجة فور جاهزيتها.
+          <div className="mt-3">
+            <ButtonLink
+              to={`/exams/${data.pendingAttempts[0].examId}/result/${data.pendingAttempts[0].id}`}
+              variant="outline"
+              size="sm"
+            >
+              متابعة النتيجة
+            </ButtonLink>
+          </div>
+        </Alert>
+      )}
 
       {/* كمّل المشاهدة */}
       {continueLecture && (

@@ -22,17 +22,6 @@ import {
 
 export const store = new DemoStore('el-shamy:demo:store:v1', seedDemoData);
 
-let writeHook: ((path: string) => void) | null = null;
-
-/** يُستخدم لمحاكاة Cloud Functions بعد كل كتابة (تصحيح الامتحانات ونقاط الحضور) */
-export function setDemoWriteHook(hook: (path: string) => void): void {
-  writeHook = hook;
-}
-
-function afterWrite(path: string): void {
-  writeHook?.(path);
-}
-
 export const db: Db = {
   Timestamp: DemoTimestamp,
 
@@ -64,13 +53,11 @@ export const db: Db = {
   async setDoc(ref, data, options) {
     await Promise.resolve();
     store.set(ref.path, data, options?.merge ?? false);
-    afterWrite(ref.path);
   },
 
   async updateDoc(ref, data) {
     await Promise.resolve();
     store.update(ref.path, data);
-    afterWrite(ref.path);
   },
 
   async addDoc(collectionRef, data) {
@@ -78,14 +65,12 @@ export const db: Db = {
     const id = generateId();
     const path = `${collectionRef.path}/${id}`;
     store.set(path, data, false);
-    afterWrite(path);
     return { path, id };
   },
 
   async deleteDoc(ref) {
     await Promise.resolve();
     store.delete(ref.path);
-    afterWrite(ref.path);
   },
 
   onSnapshot<T = DocData>(
@@ -139,7 +124,6 @@ export const db: Db = {
       async commit() {
         await Promise.resolve();
         store.applyAll(writes);
-        for (const write of writes) afterWrite(write.path);
       },
     };
     return api;
@@ -167,7 +151,6 @@ export const db: Db = {
     };
     const result = await fn(tx);
     store.applyAll(writes);
-    for (const write of writes) afterWrite(write.path);
     return result;
   },
 

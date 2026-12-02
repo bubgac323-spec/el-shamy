@@ -70,6 +70,14 @@ export async function getAttempts(uid: string, examId: string): Promise<ExamAtte
   return snap.docs.map((doc) => doc.data() as ExamAttempt);
 }
 
+/** محاولات الطالب التي سُلِّمت وتنتظر التصحيح التلقائي */
+export async function getPendingAttempts(uid: string): Promise<ExamAttempt[]> {
+  const snap = await db.getDocs<ExamAttempt>(
+    db.query(db.collection('examAttempts'), where('uid', '==', uid), where('status', '==', 'submitted')),
+  );
+  return snap.docs.map((doc) => doc.data() as ExamAttempt);
+}
+
 export async function getAttempt(attemptId: string): Promise<ExamAttempt | null> {
   const snap = await db.getDoc<ExamAttempt>(db.doc(`examAttempts/${attemptId}`));
   return snap.data() ?? null;
@@ -100,7 +108,7 @@ export async function getQuestions(examId: string): Promise<Question[]> {
 
 /**
  * يبدأ محاولة جديدة (أو يستأنف محاولة جارية).
- * رقم المحاولة = بعد آخر محاولة محفوظة (وليس عدّاد الخادم فقط)، حتى لا تعلق المحاولة
+ * رقم المحاولة = بعد آخر محاولة محفوظة (وليس عدّاد التصحيح فقط)، حتى لا تعلق المحاولة
  * المنتهية بدون تسليم في مسار الطالب. Security Rules تتحقق من:
  * الاشتراك النشط + نسبة المشاهدة + عدد المحاولات + مدة الامتحان.
  */

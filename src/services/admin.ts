@@ -17,6 +17,10 @@ export interface AdminStats {
   lectures: number;
   exams: number;
   avgExamScore: number | null;
+  /** محاولات سُلِّمت وتنتظر التصحيح التلقائي */
+  pendingGrading: number;
+  /** سجلات حضور لم تُضف نقاطها بعد */
+  pendingAttendance: number;
 }
 
 function toPage<T>(docs: Array<{ data(): T | undefined }>, cursorOf: (item: T) => unknown[], pageSize: number): Page<T> {
@@ -119,12 +123,14 @@ export async function getStudentAttempts(uid: string): Promise<ExamAttempt[]> {
 
 /** إحصائيات لوحة التحكم — استعلامات تجميعية (لا تقرأ المستندات) */
 export async function getDashboardStats(): Promise<AdminStats> {
-  const [students, activeSubscriptions, pendingPayments, courses, exams] = await Promise.all([
+  const [students, activeSubscriptions, pendingPayments, courses, exams, pendingGrading, pendingAttendance] = await Promise.all([
     db.getCount(db.query(db.collection('users'), where('role', '==', 'student'))),
     countActiveSubscriptions(),
     db.getCount(db.query(db.collection('paymentRequests'), where('status', '==', 'pending'))),
     getAllCourses(),
     getAllExams(),
+    db.getCount(db.query(db.collection('examAttempts'), where('status', '==', 'submitted'))),
+    db.getCount(db.query(db.collection('attendanceRecords'), where('points', '==', 0))),
   ]);
   const withSubmissions = exams.filter((exam) => exam.stats.submissions > 0);
   const avgExamScore =
@@ -139,5 +145,7 @@ export async function getDashboardStats(): Promise<AdminStats> {
     lectures: courses.reduce((sum, course) => sum + course.lecturesCount, 0),
     exams: exams.length,
     avgExamScore,
+    pendingGrading,
+    pendingAttendance,
   };
 }

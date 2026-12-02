@@ -71,7 +71,7 @@ export default function ExamPage() {
   const [remaining, setRemaining] = useState(0);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [gradingError, setGradingError] = useState<string | null>(null);
+  const [gradingNotice, setGradingNotice] = useState<string | null>(null);
   const submittedRef = useRef(false);
 
   const { data, loading, error, reload } = useAsync<ExamIntro>(async () => {
@@ -182,10 +182,10 @@ export default function ExamPage() {
     return () => window.removeEventListener('beforeunload', handler);
   }, [stage]);
 
-  // انتظار التصحيح التلقائي
+  // انتظار التصحيح التلقائي (يعمل من متصفح المستر — قد يستغرق حتى يدخل للمنصة)
   useEffect(() => {
     if (stage !== 'grading' || !attempt) return;
-    setGradingError(null);
+    setGradingNotice(null);
     let finished = false;
     const unsubscribe = subscribeAttempt(
       attempt.id,
@@ -196,12 +196,14 @@ export default function ExamPage() {
           navigate(`/exams/${attempt.examId}/result/${attempt.id}`, { replace: true });
         }
       },
-      () => setGradingError('تعذّر متابعة حالة التصحيح. أعد تحميل الصفحة.'),
+      () => setGradingNotice('تعذّر متابعة حالة التصحيح. أعد تحميل الصفحة بعد قليل.'),
     );
     const timeout = setTimeout(() => {
       if (finished) return;
-      setGradingError('استغرق التصحيح وقتاً أطول من المعتاد. أعد تحميل الصفحة بعد قليل، ولو استمر الأمر راجع إدارة المنصة.');
-    }, 30_000);
+      setGradingNotice(
+        'تم تسليم إجابتك بنجاح. يُصحَّح الامتحان تلقائياً من لوحة المستر، وستظهر النتيجة هنا فور جاهزيتها دون إعادة تحميل الصفحة.',
+      );
+    }, 10_000);
     return () => {
       finished = true;
       clearTimeout(timeout);
@@ -399,15 +401,12 @@ export default function ExamPage() {
       <div className="container-app flex min-h-[60vh] flex-col items-center justify-center py-16 text-center" role="status" aria-live="polite">
         <Spinner className="h-11 w-11" />
         <h1 className="mt-5 text-xl font-extrabold">جاري تصحيح الامتحان...</h1>
-        <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">يتم الآن حساب درجتك وإضافة النقاط إلى رصيدك. لا تغلق الصفحة.</p>
-        {gradingError && (
+        <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">يتم حساب درجتك وإضافة النقاط إلى رصيدك تلقائياً. لا تغلق الصفحة.</p>
+        {gradingNotice && (
           <div className="mt-6 w-full max-w-md">
-            <Alert variant="warning" title="التصحيح لم يكتمل بعد">
-              {gradingError}
+            <Alert variant="info" title="بانتظار التصحيح">
+              {gradingNotice}
             </Alert>
-            <Button variant="outline" className="mt-3" onClick={() => window.location.reload()}>
-              إعادة تحميل الصفحة
-            </Button>
           </div>
         )}
       </div>

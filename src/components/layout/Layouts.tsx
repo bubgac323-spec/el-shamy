@@ -16,6 +16,8 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { getDashboardStats } from '@/services/admin';
+import { onGraded } from '@/services/grading';
+import { isDemoMode } from '@/lib/backend';
 import { useAsync } from '@/hooks/useAsync';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
 import { useStatsRefresh } from '@/lib/events';
@@ -107,6 +109,19 @@ export function AdminLayout() {
     setMobileOpen(false);
   }, [location.pathname]);
 
+  // إشعار المستر بكل تصحيح أو إضافة نقاط تحدث من جهازه
+  useEffect(
+    () =>
+      onGraded((event) => {
+        if (event.kind === 'exam') {
+          toast.success(`تم تصحيح «${event.examTitle}» — ${event.scorePercent}%`);
+        } else {
+          toast.info(`تم إضافة نقاط حضور «${event.sessionTitle}».`);
+        }
+      }),
+    [toast],
+  );
+
   const handleSignOut = async () => {
     try {
       await signOut();
@@ -163,6 +178,12 @@ export function AdminLayout() {
       </nav>
 
       <div className="border-t border-white/10 p-4">
+        <p className="mb-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-[11px] leading-relaxed text-navy-100/80">
+          <span className="me-1.5 inline-block h-2 w-2 rounded-full bg-emerald-400 align-middle" aria-hidden />
+          {isDemoMode
+            ? 'وضع المعاينة: التصحيح التلقائي مُحاكى ويعمل دائماً.'
+            : 'التصحيح التلقائي يعمل من هذه الصفحة — اتركها مفتوحة.'}
+        </p>
         {profile && (
           <div className="mb-3 flex items-center gap-3">
             <Avatar name={profile.name} size="md" />

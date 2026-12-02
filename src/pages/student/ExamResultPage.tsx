@@ -75,7 +75,9 @@ export default function ExamResultPage() {
       <div className="container-app flex min-h-[60vh] flex-col items-center justify-center py-16 text-center" role="status" aria-live="polite">
         <Spinner className="h-11 w-11" />
         <h1 className="mt-5 text-xl font-extrabold">جاري تصحيح الامتحان...</h1>
-        <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">سيتم عرض النتيجة تلقائياً فور الانتهاء من التصحيح.</p>
+        <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
+          تم تسليم إجابتك. يُصحَّح الامتحان تلقائياً من لوحة المستر، وستظهر النتيجة هنا فور جاهزيتها.
+        </p>
         <Button variant="outline" className="mt-6" onClick={reload}>
           تحديث
         </Button>

@@ -1,21 +1,22 @@
 #!/usr/bin/env node
 /**
- * ترقية حساب إلى "أدمن".
+ * ترقية حساب إلى "أدمن" (اختياري — يمكن عملها يدوياً من Firebase Console).
  *
  * التشغيل:
+ *   npm install --no-save firebase-admin      # مرة واحدة؛ الحزمة غير مضافة إلى المشروع
  *   node scripts/set-admin.mjs <email-or-uid> [--key path/to/serviceAccountKey.json] [--project project-id]
  *
  * بدون --key يستخدم Application Default Credentials (مثلاً بعد: gcloud auth application-default login
  * أو داخل Google Cloud Shell).
  *
- * يتطلب تثبيت حزم functions أولاً: npm --prefix functions install
+ * البديل اليدوي: Firebase Console ← Firestore Database ← users ← افتح مستند المستخدم ← غيّر role إلى admin.
  */
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const require = createRequire(new URL('../functions/package.json', import.meta.url));
+const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function parseArgs(argv) {
@@ -39,7 +40,8 @@ let admin;
 try {
   admin = require('firebase-admin');
 } catch {
-  console.error('firebase-admin غير مثبّت. شغّل أولاً: npm --prefix functions install');
+  console.error('الحزمة firebase-admin غير مثبّتة. شغّل أولاً:\n  npm install --no-save firebase-admin');
+  console.error('أو رقِّ الحساب يدوياً من Firebase Console ← Firestore ← users ← غيّر الحقل role إلى admin.');
   process.exit(1);
 }
 

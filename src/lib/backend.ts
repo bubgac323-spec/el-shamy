@@ -29,11 +29,6 @@ const [dbModule, authModule, storageModule] = config
     ])
   : await Promise.all([import('./db/demoAdapter'), import('./auth/demoAuth'), import('./storage/demoStorage')]);
 
-if (!config) {
-  // محاكاة Cloud Functions (التصحيح التلقائي ونقاط الحضور) في وضع المعاينة
-  await import('./demo/functions');
-}
-
 export const backend: Backend = {
   mode: config ? 'firebase' : 'demo',
   db: dbModule.db,

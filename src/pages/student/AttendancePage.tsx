@@ -3,7 +3,6 @@ import { CalendarDays, CheckCircle2, KeyRound, UserCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { getMyAttendance, getMyGroups, getOpenSessions, submitAttendanceCode } from '@/services/attendance';
-import { ATTENDANCE_POINTS } from '@shared/examGrading';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Alert, Badge, Button, Card, EmptyState, ErrorState, Input, PageLoader } from '@/components/ui';
@@ -53,7 +52,7 @@ export default function AttendancePage() {
     setBusyId(session.id);
     try {
       await submitAttendanceCode(session, profile, code);
-      toast.success(`تم تسجيل حضورك. ستحصل على ${ATTENDANCE_POINTS} نقاط.`);
+      toast.success('تم تسجيل حضورك بنجاح.');
       setCodes((current) => ({ ...current, [session.id]: '' }));
       setTimeout(reload, 800);
     } catch (err) {

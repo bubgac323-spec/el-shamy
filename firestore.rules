@@ -147,16 +147,16 @@ service cloud.firestore {
         allow write: if isAdmin();
       }
 
-      // مفاتيح الإجابات — للأدمن فقط (التصحيح يتم على الخادم)
+      // مفاتيح الإجابات — للأدمن فقط (التصحيح التلقائي يعمل في متصفح الأدمن، والطالب لا يراها أبداً)
       match /answerKeys/{questionId} {
         allow read, write: if isAdmin();
       }
     }
 
-    // عدّاد المحاولات — يكتبه الخادم فقط
+    // عدّاد المحاولات — يكتبه التصحيح التلقائي (جلسة الأدمن) فقط
     match /examProgress/{progressId} {
       allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
-      allow write: if false;
+      allow write: if isAdmin();
     }
 
     function validAttemptShape(attemptId) {
@@ -192,7 +192,7 @@ service cloud.firestore {
       return validAttemptShape(attemptId)
         && exam.published == true
         && d.courseId == exam.courseId
-        // الرقم التالي بعد آخر محاولة (المحاولات المنتهية بدون تسليم لا تُحتسب في عدّاد الخادم)
+        // الرقم التالي بعد آخر محاولة (المحاولات المنتهية بدون تسليم لا تُحتسب في عدّاد التصحيح)
         && d.attemptNumber > used
         && d.attemptNumber <= exam.attemptsAllowed
         && isEnrolled(d.courseId)
@@ -213,14 +213,17 @@ service cloud.firestore {
 
       allow create: if isActiveStudent() && validNewAttempt(attemptId);
 
-      // التسليم فقط: تعديل الإجابات وتغيير الحالة — الدرجات يكتبها الخادم
-      allow update: if isActiveStudent()
+      // الطالب: التسليم فقط (الإجابات + الحالة + وقت التسليم).
+      // الدرجات والمراجعة يكتبها الأدمن وحده من التصحيح التلقائي في متصفحه.
+      allow update: if isAdmin() || (
+        isActiveStudent()
         && resource.data.uid == request.auth.uid
         && resource.data.status == 'in_progress'
         && request.resource.data.status == 'submitted'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers', 'status', 'submittedAt'])
         && request.resource.data.submittedAt == request.time
-        && request.time <= resource.data.expiresAt + duration.value(10, 'minutes');
+        && request.time <= resource.data.expiresAt + duration.value(10, 'minutes')
+      );
 
       allow delete: if isAdmin();
     }
@@ -367,6 +370,7 @@ service cloud.firestore {
       allow create: if isActiveStudent()
         && request.resource.data.uid == request.auth.uid
         && recordId == request.resource.data.sessionId + '_' + request.auth.uid
+        // النقاط تُضاف لاحقاً من التصحيح التلقائي (جلسة الأدمن) فقط
         && request.resource.data.points == 0
         && request.resource.data.createdAt == request.time
         && exists(/databases/$(database)/documents/attendanceSessions/$(request.resource.data.sessionId))

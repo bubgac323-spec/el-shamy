@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { backend } from '@/lib/backend';
+import { backend, isDemoMode } from '@/lib/backend';
 import { consumePendingClaim, isClaimPending, logout } from '@/services/auth';
+import { startAutoGrader } from '@/services/grading';
 import { claimDevice, subscribeUser } from '@/services/users';
 import { getDeviceId } from '@/lib/device';
 import { getErrorMessage } from '@/lib/errors';
@@ -136,6 +137,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       unsubscribeProfile?.();
     };
   }, [toast]);
+
+  // التصحيح التلقائي ونقاط الحضور يعملان من متصفح المستر (بدون Cloud Functions).
+  // في وضع المعاينة يُفترض أن المستر متصل دائماً، فيعمل التصحيح لأي زائر.
+  const isGrader = isDemoMode || profile?.role === 'admin';
+  useEffect(() => {
+    if (!isGrader) return;
+    return startAutoGrader();
+  }, [isGrader]);
 
   const clearNotice = useCallback(() => setNotice(null), []);
 

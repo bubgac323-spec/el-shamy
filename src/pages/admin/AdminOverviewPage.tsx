@@ -1,12 +1,13 @@
 import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, BookOpen, ClipboardList, CreditCard, GraduationCap, TrendingUp, Trophy, Users } from 'lucide-react';
+import { ArrowLeft, BookOpen, ClipboardCheck, ClipboardList, CreditCard, GraduationCap, TrendingUp, Trophy, Users } from 'lucide-react';
 import { getDashboardStats } from '@/services/admin';
 import { getPaymentRequestsPage } from '@/services/payments';
 import { useAsync } from '@/hooks/useAsync';
 import { useStatsRefresh } from '@/lib/events';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
-import { Badge, ButtonLink, Card, ErrorState, LoadingBlock, StatCard } from '@/components/ui';
+import { Alert, Badge, ButtonLink, Card, ErrorState, LoadingBlock, StatCard } from '@/components/ui';
+import { isDemoMode } from '@/lib/backend';
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/utils';
 import { PAYMENT_METHOD_LABEL } from '@/lib/constants';
 
@@ -25,6 +26,13 @@ export default function AdminOverviewPage() {
         <h1 className="text-2xl font-black">نظرة عامة</h1>
         <p className="mt-1 text-sm text-muted">ملخص سريع لحالة المنصة.</p>
       </div>
+
+      {!isDemoMode && (
+        <Alert variant="info" title="التصحيح التلقائي يعمل من هذه الصفحة">
+          اترك لوحة التحكم مفتوحة في المتصفح ليتم تصحيح امتحانات الطلاب وإضافة نقاط الحضور فور تسليمها. المنصة تعمل بدون
+          خادم (خطة Spark)، لذلك يتم التصحيح من جهازك أنت.
+        </Alert>
+      )}
 
       {error ? (
         <ErrorState message={error} onRetry={reload} />
@@ -48,10 +56,21 @@ export default function AdminOverviewPage() {
             />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard icon={<BookOpen className="h-5 w-5" aria-hidden />} label="الكورسات" value={stats.courses} hint={`${stats.lectures} محاضرة`} />
             <StatCard icon={<ClipboardList className="h-5 w-5" aria-hidden />} label="الامتحانات" value={stats.exams} />
-            <StatCard icon={<GraduationCap className="h-5 w-5" aria-hidden />} label="مجموعات السنتر" value="إدارة الحضور" hint="من قائمة مجموعات السنتر" />
+            <StatCard
+              icon={<ClipboardCheck className="h-5 w-5" aria-hidden />}
+              label="بانتظار التصحيح"
+              value={formatNumber(stats.pendingGrading)}
+              hint={stats.pendingGrading > 0 ? 'تُصحَّح تلقائياً الآن' : 'لا توجد محاولات معلّقة'}
+            />
+            <StatCard
+              icon={<GraduationCap className="h-5 w-5" aria-hidden />}
+              label="مجموعات السنتر"
+              value="إدارة الحضور"
+              hint={stats.pendingAttendance > 0 ? `${stats.pendingAttendance} حضور بانتظار النقاط` : 'من قائمة مجموعات السنتر'}
+            />
           </div>
         </>
       ) : null}

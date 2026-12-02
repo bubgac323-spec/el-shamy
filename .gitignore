@@ -1,11 +1,9 @@
 # Dependencies
 node_modules/
-functions/node_modules/
 
 # Build output
 dist/
 dist-ssr/
-functions/lib/
 
 # Environment (never commit real Firebase keys)
 .env
