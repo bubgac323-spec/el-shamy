@@ -13,6 +13,8 @@ import { login, sendPasswordReset } from '@/services/auth';
 import { getUser } from '@/services/users';
 import { loginSchema, type LoginValues } from '@/lib/validation';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
+import { useAsync } from '@/hooks/useAsync';
+import { getAdminClaim } from '@/services/adminSetup';
 import { Alert, Button, Field, Input, Modal } from '@/components/ui';
 import { BrandMark } from '@/components/layout/Logo';
 import { PLATFORM_NAME } from '@/lib/constants';
@@ -27,6 +29,8 @@ export default function LoginPage() {
   const [resetOpen, setResetOpen] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
+  // يظهر رابط «إعداد المشرف» فقط إذا لم يُفعَّل حساب مشرف بعد
+  const { data: adminClaim } = useAsync(getAdminClaim, []);
 
   useDocumentMeta({
     title: 'تسجيل الدخول',
@@ -181,6 +185,15 @@ export default function LoginPage() {
               تسجيل الدخول
             </Button>
           </form>
+
+          {adminClaim && !adminClaim.claimed && (
+            <p className="mt-6 text-center text-xs text-muted">
+              تُنشئ المنصة لأول مرة؟{' '}
+              <Link to="/setup" className="font-bold text-gold-700 hover:underline dark:text-gold-300">
+                إعداد حساب المشرف
+              </Link>
+            </p>
+          )}
 
           {isDemoMode && (
             <div className="mt-6 rounded-2xl border border-gold-300/60 bg-gold-50/60 p-4 dark:border-gold-400/30 dark:bg-gold-500/10">

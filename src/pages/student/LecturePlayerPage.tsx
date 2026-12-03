@@ -24,9 +24,9 @@ import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { YouTubePlayer, type WatchProgressPayload } from '@/components/player/YouTubePlayer';
 import { AttachmentList } from '@/components/common/AttachmentList';
-import { Alert, Badge, ButtonLink, Card, ErrorState, PageLoader, ProgressBar } from '@/components/ui';
+import { Alert, Badge, ButtonLink, Card, EmptyState, ErrorState, PageLoader, ProgressBar } from '@/components/ui';
 import { cn, formatDuration, formatPhone } from '@/lib/utils';
-import { getErrorMessage } from '@/lib/errors';
+import { getErrorMessage, isUnavailableError } from '@/lib/errors';
 import type { Course, CourseSection, Exam, ExamProgress, Lecture, LectureProgress, LectureSecret } from '@/types/models';
 
 interface PlayerData {
@@ -56,16 +56,20 @@ export default function LecturePlayerPage() {
     firstSavePending.current = false;
   }, [lectureId]);
 
-  const { data, loading, error, reload } = useAsync<PlayerData>(async () => {
+  const { data, loading, error, reload } = useAsync<PlayerData | null>(async () => {
     if (!profile) throw new Error('سجّل الدخول لمشاهدة المحاضرات.');
     const isAdmin = profile.role === 'admin';
     const [bundle, subscriptions] = await Promise.all([
-      isAdmin ? fetchCourseBundle(courseId) : getCourseBundle(courseId),
+      // كورس غير منشور أو غير مشترك فيه → حالة فارغة ودّية بدل رسالة خطأ
+      (isAdmin ? fetchCourseBundle(courseId) : getCourseBundle(courseId)).catch((err: unknown) => {
+        if (isUnavailableError(err)) return null;
+        throw err;
+      }),
       getMySubscriptions(profile.uid),
     ]);
-    if (!bundle) throw new Error('الكورس غير متاح حالياً.');
+    if (!bundle) return null;
     const lecture = bundle.lectures.find((item) => item.id === lectureId);
-    if (!lecture) throw new Error('المحاضرة غير موجودة.');
+    if (!lecture) return null;
 
     const subscription = subscriptions.find((item) => item.courseId === courseId) ?? null;
     const enrolled = isAdmin || isSubscriptionActive(subscription);
@@ -74,7 +78,7 @@ export default function LecturePlayerPage() {
     const [secret, progress, exam] = await Promise.all([
       canWatch ? getLectureSecret(lectureId) : Promise.resolve(null),
       getCourseLectureProgress(profile.uid, courseId),
-      getExamByLecture(lectureId).catch(() => null),
+      getExamByLecture(courseId, lectureId).catch(() => null),
     ]);
     const examProgress = exam ? await getExamProgress(profile.uid, exam.id) : null;
 
@@ -137,15 +141,31 @@ export default function LecturePlayerPage() {
   const currentIndex = useMemo(() => data?.lectures.findIndex((item) => item.id === lectureId) ?? -1, [data, lectureId]);
 
   if (loading && !data) return <PageLoader label="جاري تحميل المحاضرة..." />;
-  if (error || !data) {
+  if (error) {
     return (
       <div className="container-app py-12">
-        <ErrorState message={error ?? 'تعذّر تحميل المحاضرة.'} onRetry={reload} />
+        <ErrorState message={error} onRetry={reload} />
         <div className="mt-4 text-center">
           <ButtonLink to={`/courses/${courseId}`} variant="outline">
             العودة للكورس
           </ButtonLink>
         </div>
+      </div>
+    );
+  }
+  if (!data) {
+    return (
+      <div className="container-app py-12">
+        <EmptyState
+          icon={<PlayCircle className="h-7 w-7" aria-hidden />}
+          title="المحاضرة غير متاحة"
+          description="قد تكون المحاضرة غير موجودة أو أن الكورس غير منشور أو أنك غير مشترك فيه."
+          action={
+            <ButtonLink to={`/courses/${courseId}`} variant="gold">
+              العودة للكورس
+            </ButtonLink>
+          }
+        />
       </div>
     );
   }

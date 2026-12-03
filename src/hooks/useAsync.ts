@@ -67,7 +67,7 @@ export interface CursorPagination<T> {
   reload: () => void;
 }
 
-/** ترقيم صفحات بالمؤشر (startAfter) — لا يقرأ إلا صفحة واحدة في كل مرة */
+/** ترقيم صفحات بمؤشر عام — يقرأ صفحة واحدة في كل مرة (الترقيم نفسه يتم في طبقة البيانات) */
 export function useCursorPagination<T>(
   fetcher: (cursor: unknown[] | null) => Promise<Page<T>>,
   deps: DependencyList,

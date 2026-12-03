@@ -10,6 +10,7 @@ import {
   Eye,
   FileText,
   GripVertical,
+  Layers,
   Loader2,
   Paperclip,
   PlayCircle,
@@ -474,14 +475,34 @@ export default function AdminCourseContentPage() {
   useDocumentMeta({ title: bundle ? `محتوى ${bundle.course.title}` : 'محتوى الكورس', description: 'إدارة الأقسام والمحاضرات.', noIndex: true });
 
   if (loading && !bundle) return <LoadingBlock rows={4} />;
-  if (error || !bundle) {
+  if (error) {
     return (
       <div className="space-y-4">
         <Link to="/admin/courses" className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-fg">
           <ArrowRight className="h-4 w-4" aria-hidden />
           العودة للكورسات
         </Link>
-        <ErrorState message={error ?? 'الكورس غير موجود.'} onRetry={reload} />
+        <ErrorState message={error} onRetry={reload} />
+      </div>
+    );
+  }
+  if (!bundle) {
+    return (
+      <div className="space-y-4">
+        <Link to="/admin/courses" className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-fg">
+          <ArrowRight className="h-4 w-4" aria-hidden />
+          العودة للكورسات
+        </Link>
+        <EmptyState
+          icon={<Layers className="h-7 w-7" aria-hidden />}
+          title="الكورس غير موجود"
+          description="ربما تم حذفه. اختر كورساً آخر من قائمة الكورسات."
+          action={
+            <ButtonLink to="/admin/courses" variant="gold">
+              قائمة الكورسات
+            </ButtonLink>
+          }
+        />
       </div>
     );
   }

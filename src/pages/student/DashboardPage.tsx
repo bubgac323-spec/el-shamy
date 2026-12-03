@@ -24,7 +24,7 @@ import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Alert, Avatar, Badge, ButtonLink, Card, EmptyState, ErrorState, PageLoader, ProgressBar, StatCard } from '@/components/ui';
 import { GRADE_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '@/lib/constants';
-import { daysRemaining, formatDate, formatDuration, formatNumber, formatRelativeTime } from '@/lib/utils';
+import { courseImageUrl, daysRemaining, formatDate, formatDuration, formatNumber, formatRelativeTime } from '@/lib/utils';
 import type { AttendanceSession, CourseBundle, CourseProgress, ExamAttempt, Group, GroupMember, PaymentRequest, Subscription, WatchState } from '@/types/models';
 
 interface CourseCardData {
@@ -178,7 +178,7 @@ export default function DashboardPage() {
         <Card className="overflow-hidden">
           <div className="grid items-center gap-6 p-5 sm:grid-cols-12 sm:p-6">
             <div className="sm:col-span-4">
-              <img src={continueLecture.course.imageUrl} alt={continueLecture.course.title} className="aspect-[16/9] w-full rounded-2xl object-cover" loading="lazy" decoding="async" />
+              <img src={courseImageUrl(continueLecture.course.imageUrl)} alt={continueLecture.course.title} className="aspect-[16/9] w-full rounded-2xl object-cover" loading="lazy" decoding="async" />
             </div>
             <div className="sm:col-span-8">
               <Badge variant="gold">كمّل المشاهدة</Badge>
@@ -228,7 +228,7 @@ export default function DashboardPage() {
               return (
                 <Card key={card.subscription.id} className="flex flex-col p-5">
                   <div className="flex items-start gap-4">
-                    <img src={card.bundle.course.imageUrl} alt={card.bundle.course.title} className="h-20 w-28 shrink-0 rounded-xl object-cover" loading="lazy" decoding="async" />
+                    <img src={courseImageUrl(card.bundle.course.imageUrl)} alt={card.bundle.course.title} className="h-20 w-28 shrink-0 rounded-xl object-cover" loading="lazy" decoding="async" />
                     <div className="min-w-0 flex-1">
                       <h3 className="truncate text-base font-extrabold">{card.bundle.course.title}</h3>
                       <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">

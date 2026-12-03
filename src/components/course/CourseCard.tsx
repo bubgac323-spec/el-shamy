@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Layers, PlayCircle } from 'lucide-react';
 import { Badge } from '@/components/ui';
 import { GRADE_SHORT_LABEL } from '@/lib/constants';
-import { formatCurrency } from '@/lib/utils';
+import { courseImageUrl, formatCurrency } from '@/lib/utils';
 import { subscriptionDurationLabel } from '@/services/subscriptions';
 import type { Course } from '@/types/models';
 
@@ -14,7 +14,7 @@ export function CourseCard({ course }: { course: Course }) {
     >
       <div className="relative aspect-[16/9] overflow-hidden bg-navy-900">
         <img
-          src={course.imageUrl}
+          src={courseImageUrl(course.imageUrl)}
           alt={course.title}
           loading="lazy"
           decoding="async"

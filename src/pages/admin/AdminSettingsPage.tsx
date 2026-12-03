@@ -9,6 +9,7 @@ import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Button, Card, Field, Input, LoadingBlock, Textarea } from '@/components/ui';
 import { ImageField, StringListField } from '@/components/admin/AdminFields';
+import { AdminsCard } from '@/components/admin/AdminsCard';
 import { generateId } from '@/lib/utils';
 import { getErrorMessage } from '@/lib/errors';
 import type { FaqItem, Testimonial } from '@/types/models';
@@ -102,6 +103,7 @@ export default function AdminSettingsPage() {
   if (loading && !settings) return <LoadingBlock rows={5} />;
 
   return (
+    <div className="space-y-6">
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -171,7 +173,7 @@ export default function AdminSettingsPage() {
             value={heroImageUrl}
             onChange={(url) => setValue('heroImageUrl', url, { shouldValidate: true, shouldDirty: true })}
             error={errors.heroImageUrl?.message}
-            hint="يفضل صورة شخصية طولية — ضع رابط الصورة المباشر"
+            hint="اختياري — رابط صورة شخصية طولية (https://) أو رابط Google Drive. اتركه فارغاً لتظهر بطاقة بالاسم فقط"
             aspect="aspect-[4/5]"
           />
         </div>
@@ -235,8 +237,8 @@ export default function AdminSettingsPage() {
           <Field label="رقم الموبايل" error={errors.phone?.message} htmlFor="s-phone">
             <Input id="s-phone" dir="ltr" className="text-start" placeholder="01012345678" {...register('phone')} />
           </Field>
-          <Field label="رقم واتساب (201XXXXXXXXX)" error={errors.whatsapp?.message} htmlFor="s-whatsapp">
-            <Input id="s-whatsapp" dir="ltr" className="text-start" placeholder="201012345678" {...register('whatsapp')} />
+          <Field label="رقم واتساب" error={errors.whatsapp?.message} htmlFor="s-whatsapp">
+            <Input id="s-whatsapp" dir="ltr" className="text-start" placeholder="01012345678" {...register('whatsapp')} />
           </Field>
           <Field label="رابط فيسبوك" error={errors.facebook?.message} htmlFor="s-facebook">
             <Input id="s-facebook" dir="ltr" className="text-start" placeholder="https://www.facebook.com/..." {...register('facebook')} />
@@ -388,5 +390,9 @@ export default function AdminSettingsPage() {
         </Button>
       </div>
     </form>
+
+    {/* إدارة المشرفين — خارج نموذج الإعدادات حتى لا تتداخل النماذج */}
+    <AdminsCard />
+    </div>
   );
 }

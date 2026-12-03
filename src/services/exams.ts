@@ -1,6 +1,7 @@
 import { backend } from '@/lib/backend';
 import { EXAM_SUBMIT_GRACE_MINUTES } from '@/lib/constants';
-import { limit, orderBy, startAfter, where, type DocData, type QueryConstraint, type Unsubscribe } from '@/lib/db/types';
+import { where, type DocData, type Unsubscribe } from '@/lib/db/types';
+import { byNewest, paginate } from '@/lib/db/clientQuery';
 import { generateId } from '@/lib/utils';
 import type {
   Exam,
@@ -45,12 +46,18 @@ export async function getExam(examId: string): Promise<Exam | null> {
   return snap.data() ?? null;
 }
 
-/** امتحان المحاضرة — لا يُرجع إلا الامتحانات المنشورة (تفرضها Security Rules) */
-export async function getExamByLecture(lectureId: string): Promise<Exam | null> {
-  const snap = await db.getDocs<Exam>(
-    db.query(db.collection('exams'), where('lectureId', '==', lectureId), where('published', '==', true)),
+/**
+ * امتحان المحاضرة — استعلام واحد فقط (courseId) بلا فهرس مركّب.
+ * المحاضرة وحالة النشر تُفلتران في المتصفح، والاشتراك النشط تفرضه Security Rules.
+ * (الشرط على courseId ضروري: قاعدة القراءة تعتمد على حقل courseId في المستند.)
+ */
+export async function getExamByLecture(courseId: string, lectureId: string): Promise<Exam | null> {
+  const snap = await db.getDocs<Exam>(db.query(db.collection('exams'), where('courseId', '==', courseId)));
+  return (
+    snap.docs
+      .map((doc) => doc.data() as Exam)
+      .find((exam) => exam.lectureId === lectureId && exam.published === true) ?? null
   );
-  return snap.docs[0]?.data() ?? null;
 }
 
 export async function getExamProgress(uid: string, examId: string): Promise<ExamProgress | null> {
@@ -59,23 +66,17 @@ export async function getExamProgress(uid: string, examId: string): Promise<Exam
 }
 
 export async function getAttempts(uid: string, examId: string): Promise<ExamAttempt[]> {
-  const snap = await db.getDocs<ExamAttempt>(
-    db.query(
-      db.collection('examAttempts'),
-      where('uid', '==', uid),
-      where('examId', '==', examId),
-      orderBy('attemptNumber', 'desc'),
-    ),
-  );
-  return snap.docs.map((doc) => doc.data() as ExamAttempt);
+  const snap = await db.getDocs<ExamAttempt>(db.query(db.collection('examAttempts'), where('uid', '==', uid)));
+  return snap.docs
+    .map((doc) => doc.data() as ExamAttempt)
+    .filter((attempt) => attempt.examId === examId)
+    .sort((a, b) => b.attemptNumber - a.attemptNumber);
 }
 
 /** محاولات الطالب التي سُلِّمت وتنتظر التصحيح التلقائي */
 export async function getPendingAttempts(uid: string): Promise<ExamAttempt[]> {
-  const snap = await db.getDocs<ExamAttempt>(
-    db.query(db.collection('examAttempts'), where('uid', '==', uid), where('status', '==', 'submitted')),
-  );
-  return snap.docs.map((doc) => doc.data() as ExamAttempt);
+  const snap = await db.getDocs<ExamAttempt>(db.query(db.collection('examAttempts'), where('uid', '==', uid)));
+  return snap.docs.map((doc) => doc.data() as ExamAttempt).filter((attempt) => attempt.status === 'submitted');
 }
 
 export async function getAttempt(attemptId: string): Promise<ExamAttempt | null> {
@@ -100,10 +101,8 @@ export function subscribeAttempt(
 }
 
 export async function getQuestions(examId: string): Promise<Question[]> {
-  const snap = await db.getDocs<Question>(
-    db.query(db.collection(`exams/${examId}/questions`), orderBy('order', 'asc')),
-  );
-  return snap.docs.map((doc) => doc.data() as Question);
+  const snap = await db.getDocs<Question>(db.query(db.collection(`exams/${examId}/questions`)));
+  return snap.docs.map((doc) => doc.data() as Question).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 }
 
 /**
@@ -171,41 +170,45 @@ export async function submitAttempt(attemptId: string, answers: Record<string, n
 /* ───────────────────────────── الأدمن ───────────────────────────── */
 
 export async function getAllExams(): Promise<Exam[]> {
-  const snap = await db.getDocs<Exam>(db.query(db.collection('exams'), orderBy('createdAt', 'desc')));
-  return snap.docs.map((doc) => doc.data() as Exam);
+  const snap = await db.getDocs<Exam>(db.query(db.collection('exams')));
+  return snap.docs.map((doc) => doc.data() as Exam).sort(byNewest('createdAt'));
 }
 
-/** امتحانات الكورس المنشورة — للطالب المشترك (تفرضها Security Rules) */
+/**
+ * امتحانات الكورس المنشورة — للطالب المشترك (الاشتراك تفرضه Security Rules).
+ * استعلام واحد فقط (courseId)؛ حالة النشر والترتيب في المتصفح.
+ */
 export async function getPublishedExamsByCourse(courseId: string): Promise<Exam[]> {
-  const snap = await db.getDocs<Exam>(
-    db.query(db.collection('exams'), where('courseId', '==', courseId), where('published', '==', true)),
-  );
-  return snap.docs.map((doc) => doc.data() as Exam);
+  const snap = await db.getDocs<Exam>(db.query(db.collection('exams'), where('courseId', '==', courseId)));
+  return snap.docs
+    .map((doc) => doc.data() as Exam)
+    .filter((exam) => exam.published === true)
+    .sort(byNewest('createdAt'));
 }
 
 export async function getExamsByCourse(courseId: string): Promise<Exam[]> {
-  const snap = await db.getDocs<Exam>(
-    db.query(db.collection('exams'), where('courseId', '==', courseId), orderBy('createdAt', 'desc')),
-  );
-  return snap.docs.map((doc) => doc.data() as Exam);
+  const snap = await db.getDocs<Exam>(db.query(db.collection('exams'), where('courseId', '==', courseId)));
+  return snap.docs.map((doc) => doc.data() as Exam).sort(byNewest('createdAt'));
 }
 
 /** الأسئلة مع الإجابات الصحيحة — للأدمن فقط (مفاتيح الإجابات في مجموعة محمية) */
 export async function getQuestionsWithKeys(examId: string): Promise<QuestionWithKey[]> {
   const [questionsSnap, keysSnap] = await Promise.all([
-    db.getDocs<Question>(db.query(db.collection(`exams/${examId}/questions`), orderBy('order', 'asc'))),
+    db.getDocs<Question>(db.query(db.collection(`exams/${examId}/questions`))),
     db.getDocs<QuestionKey>(db.query(db.collection(`exams/${examId}/answerKeys`))),
   ]);
   const keys = new Map(keysSnap.docs.map((doc) => [doc.id, doc.data() as QuestionKey]));
-  return questionsSnap.docs.map((doc) => {
-    const question = doc.data() as Question;
-    const key = keys.get(question.id);
-    return {
-      ...question,
-      correctIndex: key?.correctIndex ?? 0,
-      explanation: key?.explanation ?? '',
-    };
-  });
+  return questionsSnap.docs
+    .map((doc) => doc.data() as Question)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+    .map((question) => {
+      const key = keys.get(question.id);
+      return {
+        ...question,
+        correctIndex: key?.correctIndex ?? 0,
+        explanation: key?.explanation ?? '',
+      };
+    });
 }
 
 export async function createExam(input: ExamInput): Promise<string> {
@@ -319,22 +322,15 @@ export async function reorderQuestions(examId: string, orderedIds: string[]): Pr
   await batch.commit();
 }
 
-/** نتائج الامتحان مرتبة بالأعلى درجة — مع ترقيم صفحات */
+/**
+ * نتائج الامتحان مرتبة بالأعلى درجة — مع ترقيم صفحات.
+ * استعلام واحد فقط (examId)؛ الفلترة والترتيب والترقيم في المتصفح.
+ */
 export async function getExamResults(examId: string, cursor: unknown[] | null, pageSize: number): Promise<Page<ExamAttempt>> {
-  const constraints: QueryConstraint[] = [
-    where('examId', '==', examId),
-    where('status', '==', 'graded'),
-    orderBy('scorePercent', 'desc'),
-    limit(pageSize + 1),
-  ];
-  if (cursor) constraints.push(startAfter(...cursor));
-  const snap = await db.getDocs<ExamAttempt>(db.query(db.collection('examAttempts'), ...constraints));
-  const hasMore = snap.size > pageSize;
-  const docs = snap.docs.slice(0, pageSize);
-  const last = docs[docs.length - 1]?.data();
-  return {
-    items: docs.map((doc) => doc.data() as ExamAttempt),
-    cursor: hasMore && last ? [last.scorePercent] : null,
-    hasMore,
-  };
+  const snap = await db.getDocs<ExamAttempt>(db.query(db.collection('examAttempts'), where('examId', '==', examId)));
+  const graded = snap.docs
+    .map((doc) => doc.data() as ExamAttempt)
+    .filter((attempt) => attempt.status === 'graded')
+    .sort((a, b) => (b.scorePercent ?? 0) - (a.scorePercent ?? 0) || byNewest('submittedAt')(a, b));
+  return paginate(graded, cursor, pageSize);
 }

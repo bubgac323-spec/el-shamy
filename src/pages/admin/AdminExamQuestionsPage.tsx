@@ -10,7 +10,7 @@ import { ADMIN_PAGE_SIZE } from '@/lib/constants';
 import { questionSchema, type QuestionValues, arrayFieldError } from '@/lib/validation';
 import { useAsync, useCursorPagination } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
-import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Field, Input, LoadingBlock, Modal, Pagination, Select, Tabs, Textarea } from '@/components/ui';
+import { Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState, ErrorState, Field, Input, LoadingBlock, Modal, Pagination, Select, Tabs, Textarea } from '@/components/ui';
 import { cn, formatDateTime } from '@/lib/utils';
 import { getErrorMessage } from '@/lib/errors';
 import type { AppUser, Exam, ExamAttempt, QuestionWithKey } from '@/types/models';
@@ -269,7 +269,7 @@ export default function AdminExamQuestionsPage() {
 
   const { data, loading, error, reload, setData } = useAsync(async () => {
     const exam = await getExam(examId);
-    if (!exam) throw new Error('الامتحان غير موجود.');
+    if (!exam) return null;
     const questions = await getQuestionsWithKeys(examId);
     return { exam, questions };
   }, [examId]);
@@ -277,14 +277,34 @@ export default function AdminExamQuestionsPage() {
   useDocumentMeta({ title: data ? `أسئلة ${data.exam.title}` : 'أسئلة الامتحان', description: 'إدارة أسئلة الامتحان ونتائجه.', noIndex: true });
 
   if (loading && !data) return <LoadingBlock rows={4} />;
-  if (error || !data) {
+  if (error) {
     return (
       <div className="space-y-4">
         <Link to="/admin/exams" className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-fg">
           <ArrowRight className="h-4 w-4" aria-hidden />
           الامتحانات
         </Link>
-        <ErrorState message={error ?? 'الامتحان غير موجود.'} onRetry={reload} />
+        <ErrorState message={error} onRetry={reload} />
+      </div>
+    );
+  }
+  if (!data) {
+    return (
+      <div className="space-y-4">
+        <Link to="/admin/exams" className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-fg">
+          <ArrowRight className="h-4 w-4" aria-hidden />
+          الامتحانات
+        </Link>
+        <EmptyState
+          icon={<HelpCircle className="h-7 w-7" aria-hidden />}
+          title="الامتحان غير موجود"
+          description="ربما تم حذفه. اختر امتحاناً آخر من القائمة."
+          action={
+            <ButtonLink to="/admin/exams" variant="gold">
+              قائمة الامتحانات
+            </ButtonLink>
+          }
+        />
       </div>
     );
   }

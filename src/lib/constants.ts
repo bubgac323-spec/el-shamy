@@ -106,6 +106,15 @@ export const MAX_RECEIPT_DATA_URL_CHARS = 450_000;
 export const PAGE_SIZE = 12;
 export const ADMIN_PAGE_SIZE = 10;
 
+/** صورة غلاف افتراضية للكورسات التي لم يحدد لها الأدمن رابط صورة */
+export const COURSE_IMAGE_FALLBACK = '/images/course-placeholder.svg';
+
+/**
+ * نطاقات البريد المسموح لها بتفعيل حساب المشرف الأول من صفحة `/setup`.
+ * اتركها فارغة للسماح لأي حساب، أو اكتب نطاق بريدك — مثال: ['sheefo.com'].
+ */
+export const ADMIN_BOOTSTRAP_DOMAINS: string[] = [];
+
 /** مفاتيح التخزين المحلي */
 export const STORAGE_KEYS = {
   deviceId: 'el-shamy:device-id',

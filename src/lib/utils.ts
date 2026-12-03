@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { COURSE_IMAGE_FALLBACK } from './constants';
 import type { Timestamp } from '@/lib/db/types';
 
 export function cn(...inputs: ClassValue[]): string {
@@ -150,6 +151,18 @@ export function normalizePhone(input: string): string {
 
 export function isValidEgyptianPhone(phone: string): boolean {
   return /^01[0125]\d{8}$/.test(normalizePhone(phone));
+}
+
+/** رقم واتساب بصيغة international (201XXXXXXXXX) — يقبل 010… أو 2010… أو +2010… */
+export function normalizeWhatsapp(input: string): string {
+  const local = normalizePhone(input);
+  if (/^01[0125]\d{8}$/.test(local)) return `2${local}`;
+  return input.replace(/\D/g, '');
+}
+
+/** رابط صورة الكورس — يعود للصورة الافتراضية إذا لم يحدد الأدمن رابطاً */
+export function courseImageUrl(url: string | null | undefined): string {
+  return url?.trim() || COURSE_IMAGE_FALLBACK;
 }
 
 export function sleep(ms: number): Promise<void> {

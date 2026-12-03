@@ -1,6 +1,8 @@
 import { backend } from '@/lib/backend';
 import { cachedFetch, invalidateCache } from '@/lib/cache';
-import { orderBy, where } from '@/lib/db/types';
+import { where } from '@/lib/db/types';
+import { COURSE_IMAGE_FALLBACK } from '@/lib/constants';
+import { extractYouTubeId } from '@/lib/youtube';
 import { generateId } from '@/lib/utils';
 import { deleteExamCascade } from './exams';
 import { deletePaths } from './collections';
@@ -26,6 +28,9 @@ function invalidate(): void {
 }
 
 export interface CourseInput {
+  /** اختياري — يُستخدم فقط عند إنشاء كورس جديد لإضافة أول محاضرة برابط يوتيوب */
+  firstLectureTitle?: string;
+  firstLectureVideo?: string;
   title: string;
   subtitle: string;
   description: string;
@@ -94,14 +99,15 @@ export async function getAllCourses(): Promise<Course[]> {
 export async function fetchCourseBundle(courseId: string): Promise<CourseBundle | null> {
   const [courseSnap, sectionsSnap, lecturesSnap] = await Promise.all([
     db.getDoc<Course>(db.doc(`courses/${courseId}`)),
-    db.getDocs<CourseSection>(db.query(db.collection(`courses/${courseId}/sections`), orderBy('order', 'asc'))),
-    db.getDocs<Lecture>(db.query(db.collection(`courses/${courseId}/lectures`), orderBy('order', 'asc'))),
+    db.getDocs<CourseSection>(db.query(db.collection(`courses/${courseId}/sections`))),
+    db.getDocs<Lecture>(db.query(db.collection(`courses/${courseId}/lectures`))),
   ]);
   if (!courseSnap.exists) return null;
+  // الترتيب في المتصفح — لا orderBy داخل الاستعلام حتى لا نحتاج فهرساً مركّباً
   return {
     course: courseSnap.data() as Course,
-    sections: sectionsSnap.docs.map((doc) => doc.data() as CourseSection),
-    lectures: lecturesSnap.docs.map((doc) => doc.data() as Lecture),
+    sections: sectionsSnap.docs.map((doc) => doc.data() as CourseSection).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+    lectures: lecturesSnap.docs.map((doc) => doc.data() as Lecture).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
   };
 }
 
@@ -127,23 +133,72 @@ export async function getLectureSecrets(lectureIds: string[]): Promise<Record<st
 
 /* ───────────────────────────── إدارة الكورسات ───────────────────────────── */
 
+/** إنشاء كورس — وبخطوة واحدة اختيارية: أول قسم وأول محاضرة برابط يوتيوب (بدون رفع ملفات) */
 export async function createCourse(input: CourseInput): Promise<string> {
   const id = generateId();
   const now = db.serverTimestamp();
+  const videoId = extractYouTubeId(input.firstLectureVideo ?? '');
+  const { firstLectureTitle, firstLectureVideo: _video, ...course } = input;
   await db.setDoc(db.doc(`courses/${id}`), {
+    ...course,
     id,
-    ...input,
+    // بدون رفع ملفات: لو لم يضع الأدمن رابط صورة تُستخدم صورة الغلاف الافتراضية
+    imageUrl: input.imageUrl.trim() || COURSE_IMAGE_FALLBACK,
+    features: input.features.map((item) => item.trim()).filter(Boolean),
     sectionsCount: 0,
     lecturesCount: 0,
     createdAt: now,
     updatedAt: now,
   });
+  if (videoId) {
+    const sectionId = generateId();
+    const lectureId = generateId();
+    const batch = db.batch();
+    batch.set(db.doc(`courses/${id}/sections/${sectionId}`), {
+      id: sectionId,
+      courseId: id,
+      title: 'المحاضرات',
+      description: '',
+      order: 0,
+      createdAt: now,
+      updatedAt: now,
+    });
+    batch.set(db.doc(`courses/${id}/lectures/${lectureId}`), {
+      id: lectureId,
+      courseId: id,
+      sectionId,
+      title: firstLectureTitle?.trim() || 'المحاضرة الأولى',
+      description: '',
+      order: 0,
+      durationMinutes: 0,
+      isPreview: false,
+      hasExam: false,
+      examId: null,
+      attachmentsCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    });
+    batch.set(db.doc(`lectureSecrets/${lectureId}`), {
+      id: lectureId,
+      courseId: id,
+      lectureId,
+      videoId,
+      attachments: [],
+      updatedAt: now,
+    });
+    await batch.commit();
+    await refreshCourseCounts(id);
+  }
   invalidate();
   return id;
 }
 
 export async function updateCourse(courseId: string, patch: Partial<CourseInput>): Promise<void> {
-  await db.updateDoc(db.doc(`courses/${courseId}`), { ...patch, updatedAt: db.serverTimestamp() });
+  // حقول المحاضرة الأولى تُحفظ عند الإنشاء فقط
+  const { firstLectureTitle: _title, firstLectureVideo: _video, ...next } = patch;
+  if (next.imageUrl !== undefined) next.imageUrl = next.imageUrl.trim() || COURSE_IMAGE_FALLBACK;
+  if (next.features) next.features = next.features.map((item) => item.trim()).filter(Boolean);
+  await db.updateDoc(db.doc(`courses/${courseId}`), { ...next, updatedAt: db.serverTimestamp() });
   invalidate();
 }
 

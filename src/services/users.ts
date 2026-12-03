@@ -14,7 +14,10 @@ export interface ProfileInput {
   governorate: string;
 }
 
-/** إنشاء ملف الطالب بعد التسجيل. الدور دائماً "طالب" — الأدمن يُرقّى من لوحة التحكم أو بـ scripts/set-admin */
+/**
+ * إنشاء ملف الطالب بعد التسجيل. الدور دائماً "طالب".
+ * حساب المشرف الأول يُفعَّل من داخل الموقع (صفحة /setup) ثم من لوحة الأدمن ← الإعدادات.
+ */
 export async function createUserProfile(uid: string, email: string, input: ProfileInput): Promise<void> {
   const now = db.serverTimestamp();
   await db.setDoc(db.doc(`users/${uid}`), {

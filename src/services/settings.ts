@@ -5,8 +5,8 @@ import type { PaymentSettings, SiteSettings } from '@/types/models';
 
 const { db } = backend;
 
-// مفتاح جديد حتى لا تُقرأ إعدادات مخزّنة قديمة (تحتوي أرقاماً وهمية) بعد تحديث الموقع
-const SETTINGS_KEY = 'settings:v2';
+// مفتاح جديد حتى لا تُقرأ إعدادات مخزّنة قديمة (أرقام وهمية أو صورة المستر المولّدة) بعد تحديث الموقع
+const SETTINGS_KEY = 'settings:v3';
 const SETTINGS_TTL = 30 * 60 * 1000;
 
 /** إعدادات المنصة (متاحة للجميع، يعدّلها الأدمن فقط) */

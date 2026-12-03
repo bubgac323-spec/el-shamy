@@ -3,7 +3,6 @@
  * التشغيل: npm run assets
  *
  * المصادر الاختيارية في المجلد .assets-src (غير مرفوع إلى Git):
- *   teacher.png  → public/images/teacher.webp
  *   course-1.png → public/images/course-grammar.webp
  *   course-2.png → public/images/course-vocabulary.webp
  *   course-3.png → public/images/course-reading.webp
@@ -28,7 +27,6 @@ const exists = (file) =>
     .catch(() => false);
 
 const IMAGES = [
-  { input: 'teacher.png', output: 'teacher.webp', width: 800, height: 1000 },
   { input: 'course-1.png', output: 'course-grammar.webp', width: 1200, height: 675 },
   { input: 'course-2.png', output: 'course-vocabulary.webp', width: 1200, height: 675 },
   // مصدر طولي: نقتطع من الأسفل حتى يظهر الكتاب المفتوح

@@ -21,7 +21,8 @@ import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Alert, Badge, Button, ButtonLink, EmptyState, ErrorState, PageLoader, Skeleton } from '@/components/ui';
 import { GRADE_SHORT_LABEL } from '@/lib/constants';
-import { formatCurrency, formatDate } from '@/lib/utils';
+import { courseImageUrl, formatCurrency, formatDate } from '@/lib/utils';
+import { isUnavailableError } from '@/lib/errors';
 import type { Course, CourseSection, Exam, Lecture, Subscription } from '@/types/models';
 
 interface CourseData {
@@ -39,14 +40,18 @@ export default function CourseDetailPage() {
   const { profile } = useAuth();
   const navigate = useNavigate();
 
-  const { data, loading, error, reload } = useAsync<CourseData>(async () => {
+  const { data, loading, error, reload } = useAsync<CourseData | null>(async () => {
     const isAdmin = profile?.role === 'admin';
     const [bundle, exams, subscriptions] = await Promise.all([
-      isAdmin ? fetchCourseBundle(courseId) : getCourseBundle(courseId),
+      // كورس غير منشور أو غير موجود → حالة فارغة ودّية بدل رسالة خطأ
+      (isAdmin ? fetchCourseBundle(courseId) : getCourseBundle(courseId)).catch((err: unknown) => {
+        if (isUnavailableError(err)) return null;
+        throw err;
+      }),
       profile ? getPublishedExamsByCourse(courseId).catch(() => [] as Exam[]) : Promise.resolve<Exam[]>([]),
       profile ? getMySubscriptions(profile.uid) : Promise.resolve<Subscription[]>([]),
     ]);
-    if (!bundle) throw new Error('الكورس غير متاح حالياً.');
+    if (!bundle) return null;
 
     const subscription = subscriptions.find((item) => item.courseId === courseId) ?? null;
     const enrolled = isAdmin || isSubscriptionActive(subscription);
@@ -76,7 +81,7 @@ export default function CourseDetailPage() {
   useDocumentMeta({
     title: data ? data.course.title : 'تفاصيل الكورس',
     description: data?.course.subtitle || data?.course.description || 'تفاصيل الكورس على منصة الشامي.',
-    image: data?.course.imageUrl,
+    image: data ? courseImageUrl(data.course.imageUrl) : undefined,
   });
 
   const examByLecture = useMemo(() => {
@@ -86,15 +91,31 @@ export default function CourseDetailPage() {
   }, [data?.exams]);
 
   if (loading && !data) return <PageLoader label="جاري تحميل تفاصيل الكورس..." />;
-  if (error || !data) {
+  if (error) {
     return (
       <div className="container-app py-12">
-        <ErrorState message={error ?? 'الكورس غير متاح.'} onRetry={reload} />
+        <ErrorState message={error} onRetry={reload} />
         <div className="mt-4 text-center">
           <ButtonLink to="/courses" variant="outline">
             العودة للكورسات
           </ButtonLink>
         </div>
+      </div>
+    );
+  }
+  if (!data) {
+    return (
+      <div className="container-app py-12">
+        <EmptyState
+          icon={<BookOpen className="h-7 w-7" aria-hidden />}
+          title="الكورس غير متاح"
+          description="قد يكون الكورس غير منشور حالياً أو تم حذفه. تصفّح الكورسات المتاحة الآن."
+          action={
+            <ButtonLink to="/courses" variant="gold">
+              تصفّح الكورسات
+            </ButtonLink>
+          }
+        />
       </div>
     );
   }
@@ -168,7 +189,7 @@ export default function CourseDetailPage() {
 
           <div className="lg:col-span-5">
             <div className="overflow-hidden rounded-3xl border-2 border-gold-400/40 bg-navy-900 shadow-2xl">
-              <img src={course.imageUrl} alt={course.title} className="aspect-[16/9] w-full object-cover" fetchPriority="high" decoding="async" />
+              <img src={courseImageUrl(course.imageUrl)} alt={course.title} className="aspect-[16/9] w-full object-cover" fetchPriority="high" decoding="async" />
             </div>
           </div>
         </div>

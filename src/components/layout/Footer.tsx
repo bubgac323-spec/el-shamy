@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Globe, Mail, MessageCircle, Phone, Send, Tv } from 'lucide-react';
 import { Logo } from './Logo';
-import { formatPhone } from '@/lib/utils';
+import { formatPhone, normalizeWhatsapp } from '@/lib/utils';
 import { PLATFORM_NAME } from '@/lib/constants';
 import type { SiteSettings } from '@/types/models';
 
@@ -41,7 +41,7 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
     { href: settings?.facebook, label: 'فيسبوك', icon: Globe },
     { href: settings?.youtube, label: 'يوتيوب', icon: Tv },
     { href: settings?.telegram, label: 'تيليجرام', icon: Send },
-    { href: settings?.whatsapp ? `https://wa.me/${settings.whatsapp.replace(/\D/g, '')}` : undefined, label: 'واتساب', icon: MessageCircle },
+    { href: settings?.whatsapp ? `https://wa.me/${normalizeWhatsapp(settings.whatsapp)}` : undefined, label: 'واتساب', icon: MessageCircle },
   ].filter((item) => Boolean(item.href));
 
   if (compact) {
@@ -131,7 +131,7 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
             {settings?.whatsapp && (
               <li>
                 <a
-                  href={`https://wa.me/${settings.whatsapp.replace(/\D/g, '')}`}
+                  href={`https://wa.me/${normalizeWhatsapp(settings.whatsapp)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 transition-colors hover:text-gold-300"
