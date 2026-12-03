@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
+  ClipboardCheck,
   ClipboardList,
   CreditCard,
   GraduationCap,
@@ -16,7 +17,7 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { getDashboardStats } from '@/services/admin';
-import { onGraded } from '@/services/grading';
+import { gradePendingAttempts, onGraded } from '@/services/grading';
 import { isDemoMode } from '@/lib/backend';
 import { useAsync } from '@/hooks/useAsync';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
@@ -100,6 +101,7 @@ export function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [gradingPending, setGradingPending] = useState(false);
 
   const loadStats = useCallback(() => getDashboardStats(), []);
   const { data: stats, reload } = useAsync(loadStats, []);
@@ -108,6 +110,28 @@ export function AdminLayout() {
   useEffect(() => {
     setMobileOpen(false);
   }, [location.pathname]);
+
+  // فتح أي صفحة من لوحة المستر = تصحيح كل المحاولات المعلّقة تلقائياً.
+  // (لا يوجد Cloud Functions في خطة Spark؛ التصحيح لا يحدث إلا ما دام متصفح المستر مفتوحاً.)
+  useEffect(() => {
+    void gradePendingAttempts().catch((error: unknown) => {
+      console.warn('[admin] تعذّر تصحيح المحاولات المعلّقة عند فتح اللوحة.', error);
+    });
+  }, []);
+
+  const handleGradePending = async () => {
+    setGradingPending(true);
+    try {
+      const graded = await gradePendingAttempts();
+      if (graded.length === 0) toast.info('لا توجد محاولات معلّقة — كل المحاولات مصحّحة.');
+      else toast.success(`تم تصحيح ${graded.length} محاولة.`);
+      reload();
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'تعذّر تصحيح المحاولات المعلّقة.'));
+    } finally {
+      setGradingPending(false);
+    }
+  };
 
   // إشعار المستر بكل تصحيح أو إضافة نقاط تحدث من جهازه
   useEffect(
@@ -209,6 +233,15 @@ export function AdminLayout() {
             خروج
           </button>
         </div>
+        <button
+          type="button"
+          onClick={() => void handleGradePending()}
+          disabled={gradingPending}
+          className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-gold-400/40 bg-gold-500/10 px-3 py-2.5 text-xs font-bold text-gold-200 transition-colors hover:bg-gold-500/20 disabled:opacity-60"
+        >
+          <ClipboardCheck className="h-3.5 w-3.5" aria-hidden />
+          {gradingPending ? 'جاري التصحيح…' : 'صحّح المعلّق'}
+        </button>
       </div>
     </div>
   );

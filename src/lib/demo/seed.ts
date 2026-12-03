@@ -1,7 +1,7 @@
 import type { DemoStore } from './engine';
 import { DemoTimestamp } from './timestamp';
 import { DEFAULT_PAYMENT_SETTINGS, DEFAULT_SETTINGS } from '@/lib/defaults';
-import { ATTENDANCE_POINTS, gradeAttempt, type GradableKey, type GradableQuestion } from '@shared/examGrading';
+import { ATTENDANCE_POINTS, gradeAttempt, type GradableKey, type GradableQuestion, type RevealMode } from '@shared/examGrading';
 import type {
   AppUser,
   AttendanceRecord,
@@ -388,6 +388,7 @@ interface SeedExam {
   minWatchPercent: number;
   passPercent: number;
   revealAnswers: boolean;
+  revealMode?: RevealMode;
   questions: SeedQuestion[];
 }
 
@@ -755,6 +756,8 @@ export function seedDemoData(store: DemoStore): void {
       passPercent: exam.passPercent,
       questionCount: exam.questions.length,
       totalMarks,
+      // revealMode هو المصدر الوحيد؛ revealAnswers للتوافق فقط
+      revealMode: exam.revealMode ?? 'after_last',
       revealAnswers: exam.revealAnswers,
       published: true,
       stats: { submissions: 0, sumScore: 0, avgScore: 0, passCount: 0 },
@@ -798,7 +801,11 @@ export function seedDemoData(store: DemoStore): void {
       answers[question.id] = index < item.correct ? correctIndex : (correctIndex + 1) % question.options.length;
     });
 
-    const result = gradeAttempt(gradable.questions, gradable.keys, answers, exam.passPercent, exam.revealAnswers);
+    const result = gradeAttempt(gradable.questions, gradable.keys, answers, exam.passPercent, {
+      revealMode: exam.revealMode,
+      attemptsUsed: 1,
+      attemptsAllowed: exam.attemptsAllowed,
+    });
     const attemptId = `${item.uid}_${item.examId}_1`;
     const startedAt = ts(-item.daysAgo, -1);
     const attempt: ExamAttempt = {

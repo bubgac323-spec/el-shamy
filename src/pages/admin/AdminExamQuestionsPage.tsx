@@ -5,6 +5,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowDown, ArrowRight, ArrowUp, CheckCircle2, Edit3, HelpCircle, Plus, Trash2 } from 'lucide-react';
 import { useToast } from '@/contexts/ToastContext';
 import { deleteQuestion, getExam, getExamResults, getQuestionsWithKeys, reorderQuestions, saveQuestion, type QuestionInput } from '@/services/exams';
+import { prepareQuestionImage } from '@/services/files';
+import { ImageField } from '@/components/admin/AdminFields';
 import { getUsersByIds } from '@/services/admin';
 import { ADMIN_PAGE_SIZE } from '@/lib/constants';
 import { questionSchema, type QuestionValues, arrayFieldError } from '@/lib/validation';
@@ -41,12 +43,13 @@ function QuestionModal({
     formState: { errors, isSubmitting },
   } = useForm<QuestionValues>({
     resolver: zodResolver(questionSchema),
-    defaultValues: { text: '', type: 'mcq', options: ['', '', '', ''], correctIndex: 0, explanation: '', marks: 1 },
+    defaultValues: { text: '', imageUrl: '', type: 'mcq', options: ['', '', '', ''], correctIndex: 0, explanation: '', marks: 1 },
   });
 
   const type = watch('type');
   const options = watch('options');
   const correctIndex = watch('correctIndex');
+  const imageUrl = watch('imageUrl') ?? '';
   const optionsError = arrayFieldError(errors.options);
 
   useEffect(() => {
@@ -54,6 +57,7 @@ function QuestionModal({
     if (question) {
       reset({
         text: question.text,
+        imageUrl: question.imageUrl ?? '',
         type: question.type,
         options: question.options,
         correctIndex: question.correctIndex,
@@ -61,7 +65,7 @@ function QuestionModal({
         marks: question.marks,
       });
     } else {
-      reset({ text: '', type: 'mcq', options: ['', '', '', ''], correctIndex: 0, explanation: '', marks: 1 });
+      reset({ text: '', imageUrl: '', type: 'mcq', options: ['', '', '', ''], correctIndex: 0, explanation: '', marks: 1 });
     }
   }, [open, question, reset]);
 
@@ -80,6 +84,7 @@ function QuestionModal({
     const input: QuestionInput = {
       id: question?.id,
       text: values.text,
+      imageUrl: values.imageUrl || undefined,
       type: values.type,
       options: values.type === 'true_false' ? ['صح', 'خطأ'] : values.options.map((item) => item.trim()),
       correctIndex: values.correctIndex,
@@ -115,9 +120,23 @@ function QuestionModal({
       }
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-        <Field label="نص السؤال" error={errors.text?.message} required htmlFor="question-text">
+        <Field
+          label="نص السؤال"
+          error={errors.text?.message}
+          htmlFor="question-text"
+          hint="السؤال لازم يكون نص و/أو صورة — ينفع سؤال بصورة فقط من غير نص."
+        >
           <Textarea id="question-text" rows={3} invalid={Boolean(errors.text)} {...register('text')} />
         </Field>
+
+        <ImageField
+          label="صورة السؤال (اختيارية)"
+          value={imageUrl}
+          onChange={(url) => setValue('imageUrl', url, { shouldDirty: true, shouldValidate: true })}
+          prepare={prepareQuestionImage}
+          aspect="aspect-[4/3]"
+          hint="تظهر فوق نص السؤال في الامتحان والمراجعة. تُصغَّر تلقائياً (بحد أقصى ~180 كيلوبايت) — بدون صور للاختيارات."
+        />
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="نوع السؤال" error={errors.type?.message} required htmlFor="question-type">

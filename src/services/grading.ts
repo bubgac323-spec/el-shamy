@@ -50,7 +50,7 @@ export async function gradeSubmittedAttempt(attemptId: string): Promise<GradedAt
 
   const questions: GradableQuestion[] = questionsSnap.docs.map((doc) => {
     const q = doc.data() as Question;
-    return { id: q.id, text: q.text, type: q.type, options: q.options, marks: q.marks };
+    return { id: q.id, text: q.text, type: q.type, options: q.options, marks: q.marks, imageUrl: q.imageUrl };
   });
   const keys: Record<string, GradableKey> = {};
   for (const doc of keysSnap.docs) {
@@ -58,23 +58,41 @@ export async function gradeSubmittedAttempt(attemptId: string): Promise<GradedAt
     keys[key.id] = { correctIndex: key.correctIndex, explanation: key.explanation };
   }
 
-  const result = gradeAttempt(questions, keys, attempt.answers ?? {}, exam.passPercent, exam.revealAnswers);
+  // revealMode هو المصدر الوحيد: after_last (الافتراضي) يعني المراجعة تظهر بعد آخر محاولة مسموحة فقط.
+  // محاولة رقم n بتخلّي attemptsUsed = n.
+  const result = gradeAttempt(questions, keys, attempt.answers ?? {}, exam.passPercent, {
+    revealMode: exam.revealMode,
+    attemptsUsed: attempt.attemptNumber,
+    attemptsAllowed: exam.attemptsAllowed,
+  });
   const user = userSnap.data();
 
   let graded = false;
   let pointsAwarded = 0;
 
   await db.runTransaction(async (tx) => {
+    // ⚠️ Firestore: كل القراءات لازم تيجي قبل أول كتابة في نفس الـ transaction.
+    // لو قرأنا بعد أول write بيرفض الطلب: «Firestore transactions require all reads
+    // to be executed before all writes» — وده اللي كان بيخلّي المحاولة عالقة على submitted.
     const fresh = await tx.get<ExamAttempt>(attemptRef);
     if (!fresh.exists || fresh.data()?.status !== 'submitted') return;
     graded = true;
 
     const progressRef = db.doc(`examProgress/${attempt.uid}_${attempt.examId}`);
-    const progressSnap = await tx.get<ExamProgress>(progressRef);
+    const boardRef = db.doc(`leaderboards/${attempt.courseId}/students/${attempt.uid}`);
+    // نقرأ اللي محتاجينه قبل أي كتابة (اللوحة والامتحان) — حتى لو مش هنكتب فيهم.
+    const [progressSnap, boardSnap, examFresh] = await Promise.all([
+      tx.get<ExamProgress>(progressRef),
+      tx.get<LeaderboardEntry>(boardRef),
+      tx.get<Exam>(db.doc(`exams/${attempt.examId}`)),
+    ]);
+
     const previous = progressSnap.data();
     const previousBest = previous?.bestPoints ?? 0;
     const delta = Math.max(0, result.points - previousBest);
     pointsAwarded = delta;
+
+    /* ───── من هنا كل ما سبق قراءات؛ أي شيء بعده كتابات فقط ───── */
 
     tx.update(attemptRef, {
       status: 'graded',
@@ -108,8 +126,6 @@ export async function gradeSubmittedAttempt(attemptId: string): Promise<GradedAt
     );
 
     if (delta > 0) {
-      const boardRef = db.doc(`leaderboards/${attempt.courseId}/students/${attempt.uid}`);
-      const boardSnap = await tx.get<LeaderboardEntry>(boardRef);
       if (boardSnap.exists) {
         tx.update(boardRef, {
           points: db.increment(delta),
@@ -135,7 +151,6 @@ export async function gradeSubmittedAttempt(attemptId: string): Promise<GradedAt
     }
 
     const examRef = db.doc(`exams/${attempt.examId}`);
-    const examFresh = await tx.get<Exam>(examRef);
     const stats = examFresh.data()?.stats ?? { submissions: 0, sumScore: 0, avgScore: 0, passCount: 0 };
     const submissions = stats.submissions + 1;
     const sumScore = stats.sumScore + result.scorePercent;
@@ -159,6 +174,26 @@ export async function gradeSubmittedAttempt(attemptId: string): Promise<GradedAt
   });
 
   return graded ? { attemptId, examTitle: exam.title, scorePercent: result.scorePercent, pointsAwarded } : null;
+}
+
+/**
+ * يصحّح كل المحاولات المعلّقة التي سُلِّمت ولم تُصحَّح بعد.
+ * يُستدعى عند فتح أي صفحة من لوحة المستر، ومن زر «صحّح المعلّق».
+ * آمن للتكرار: كل محاولة تُقرأ داخل الـ transaction وتُتخطّى لو اتغيرت حالتها.
+ */
+export async function gradePendingAttempts(): Promise<GradedAttempt[]> {
+  const snap = await db.getDocs<ExamAttempt>(
+    db.query(db.collection('examAttempts'), where('status', '==', 'submitted')),
+  );
+  const results: GradedAttempt[] = [];
+  for (const doc of snap.docs) {
+    const graded = await gradeSubmittedAttempt(doc.id);
+    if (graded) {
+      results.push(graded);
+      emitGraded({ kind: 'exam', ...graded });
+    }
+  }
+  return results;
 }
 
 /** يضيف نقاط الحضور لسجل حضور لم تُحتسب نقاطه بعد. يُرجع عنوان الحصة عند النجاح. */

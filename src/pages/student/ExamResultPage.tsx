@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, Award, CheckCircle2, Circle, Play, RotateCcw, Sparkles, Trophy, XCircle } from 'lucide-react';
+import { ArrowRight, Award, CheckCircle2, Circle, Play, RefreshCw, RotateCcw, Sparkles, Trophy, XCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getAttempt, getExam, getExamProgress, subscribeAttempt } from '@/services/exams';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
-import { Alert, Badge, Button, ButtonLink, Card, EmptyState, ErrorState, PageLoader, Spinner } from '@/components/ui';
+import { Alert, Badge, Button, ButtonLink, Card, EmptyState, ErrorState, PageLoader, ZoomableImage } from '@/components/ui';
 import { cn, formatDateTime } from '@/lib/utils';
 import { isUnavailableError } from '@/lib/errors';
 import type { Exam, ExamAttempt, ExamProgress } from '@/types/models';
@@ -94,14 +94,29 @@ export default function ExamResultPage() {
   if (attempt.status !== 'graded') {
     return (
       <div className="container-app flex min-h-[60vh] flex-col items-center justify-center py-16 text-center" role="status" aria-live="polite">
-        <Spinner className="h-11 w-11" />
-        <h1 className="mt-5 text-xl font-extrabold">جاري تصحيح الامتحان...</h1>
+        <span className="grid h-16 w-16 place-items-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+          <CheckCircle2 className="h-8 w-8" aria-hidden />
+        </span>
+        <h1 className="mt-5 text-xl font-extrabold">تم تسليم امتحانك ✅</h1>
         <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
-          تم تسليم إجابتك. يُصحَّح الامتحان تلقائياً من لوحة المستر، وستظهر النتيجة هنا فور جاهزيتها.
+          النتيجة تظهر بعد ما المستر يراجع، وعادةً خلال دقائق. تقدر تقفل الصفحة وتفتحها تاني — النتيجة هتظهر هنا لما تكون جاهزة.
         </p>
-        <Button variant="outline" className="mt-6" onClick={reload}>
-          تحديث
-        </Button>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <Button variant="gold" onClick={reload} icon={<RefreshCw className="h-4 w-4" aria-hidden />}>
+            تحديث النتيجة
+          </Button>
+          <ButtonLink to="/dashboard" variant="outline">
+            لوحة الطالب
+          </ButtonLink>
+        </div>
+        <div className="mt-8 w-full max-w-md rounded-2xl border border-line bg-surface-2 p-4 text-start">
+          <p className="text-xs font-bold text-fg">إيه اللي جاي؟</p>
+          <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-muted">
+            <li>• المستر يفتح لوحة التحكم عنده ← المحاولة تتصحّح تلقائياً.</li>
+            <li>• لما تتصحّح: تظهر الدرجة والنقاط والإجابات الصحيحة (لو الامتحان يسمح).</li>
+            <li>• المحاولة الجديدة بتفتح بعد تصحيح المحاولة السابقة.</li>
+          </ul>
+        </div>
       </div>
     );
   }
@@ -180,13 +195,9 @@ export default function ExamResultPage() {
       {/* مراجعة الإجابات */}
       <section className="mt-8">
         <h2 className="text-lg font-extrabold">مراجعة الإجابات</h2>
-        {!exam.revealAnswers ? (
+        {attempt.review.length === 0 ? (
           <Alert variant="info" className="mt-4">
-            الإجابات الصحيحة غير متاحة لهذا الامتحان. راجع المحاضرة ثم أعد المحاولة إن كانت متاحة.
-          </Alert>
-        ) : attempt.review.length === 0 ? (
-          <Alert variant="info" className="mt-4">
-            لا تتوفر تفاصيل المراجعة لهذه المحاولة.
+            الإجابات الصحيحة هتظهر بعد آخر محاولة مسموحة. راجع المحاضرة، وكمّل محاولاتك الأول.
           </Alert>
         ) : (
           <ol className="mt-4 space-y-4">
@@ -195,12 +206,20 @@ export default function ExamResultPage() {
                 <Card className="p-5">
                   <div className="flex items-start justify-between gap-3">
                     <h3 className="text-sm font-bold leading-relaxed sm:text-base">
-                      {index + 1}. {item.text}
+                      {item.text ? `${index + 1}. ${item.text}` : `السؤال ${index + 1}`}
                     </h3>
                     <Badge variant={item.isCorrect ? 'success' : 'danger'}>
                       {item.isCorrect ? `صحيحة • ${item.marks} د` : `خاطئة • ${item.marks} د`}
                     </Badge>
                   </div>
+
+                  {item.imageUrl && (
+                    <ZoomableImage
+                      src={item.imageUrl}
+                      alt={item.text || `صورة السؤال ${index + 1}`}
+                      className="mt-3 max-h-[45vh] overflow-y-auto"
+                    />
+                  )}
 
                   <ul className="mt-4 space-y-2">
                     {item.options.map((option, optionIndex) => {

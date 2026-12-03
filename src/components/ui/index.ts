@@ -5,3 +5,4 @@ export * from './Overlay';
 export * from './Primitives';
 export * from './styles';
 export * from './Tabs';
+export * from './ZoomableImage';

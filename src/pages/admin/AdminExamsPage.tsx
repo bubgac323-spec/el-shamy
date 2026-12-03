@@ -49,13 +49,12 @@ function ExamModal({
       attemptsAllowed: 1,
       minWatchPercent: 50,
       passPercent: 50,
-      revealAnswers: true,
+      revealMode: 'after_last',
       published: true,
     },
   });
 
   const courseId = watch('courseId');
-  const revealAnswers = watch('revealAnswers');
   const published = watch('published');
 
   useEffect(() => {
@@ -70,7 +69,8 @@ function ExamModal({
         attemptsAllowed: exam.attemptsAllowed,
         minWatchPercent: exam.minWatchPercent,
         passPercent: exam.passPercent,
-        revealAnswers: exam.revealAnswers,
+        // القيمة الافتراضية after_last لو الامتحان قديم ومفيهوش revealMode
+        revealMode: exam.revealMode ?? 'after_last',
         published: exam.published,
       });
     } else {
@@ -83,7 +83,7 @@ function ExamModal({
         attemptsAllowed: 1,
         minWatchPercent: 50,
         passPercent: 50,
-        revealAnswers: true,
+        revealMode: 'after_last',
         published: true,
       });
     }
@@ -110,12 +110,14 @@ function ExamModal({
 
   const onSubmit = async (values: ExamValues) => {
     try {
+      // revealAnswers يبقى للتوافق فقط ومش بيتحكم في أي حاجة — بيتحفظ = after_first أو false
+      const payload = { ...values, revealAnswers: values.revealMode === 'after_first' };
       if (exam) {
-        const { courseId: _courseId, lectureId: _lectureId, ...patch } = values;
+        const { courseId: _courseId, lectureId: _lectureId, ...patch } = payload;
         await updateExam(exam.id, patch);
         toast.success('تم تعديل الامتحان.');
       } else {
-        const input: ExamInput = values;
+        const input: ExamInput = payload;
         await createExam(input);
         toast.success('تم إنشاء الامتحان. أضف الأسئلة الآن.');
       }
@@ -190,12 +192,16 @@ function ExamModal({
           </Field>
         </div>
 
-        <Switch
-          checked={revealAnswers}
-          onChange={(value) => setValue('revealAnswers', value, { shouldDirty: true })}
-          label="إظهار الإجابات الصحيحة للطالب"
-          description="بعد التسليم تظهر مراجعة كاملة لكل سؤال مع الشرح."
-        />
+        <Field
+          label="إظهار الإجابات الصحيحة"
+          htmlFor="exam-reveal-mode"
+          hint="الإجابات بتظهر في صفحة النتيجة بعد التصحيح — الشروح بتظهر معاها."
+        >
+          <Select id="exam-reveal-mode" {...register('revealMode')}>
+            <option value="after_last">بعد آخر محاولة مسموحة (موصى به)</option>
+            <option value="after_first">بعد أول محاولة مصحّحة</option>
+          </Select>
+        </Field>
         <Switch
           checked={published}
           onChange={(value) => setValue('published', value, { shouldDirty: true })}

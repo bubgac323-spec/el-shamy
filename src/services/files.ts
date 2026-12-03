@@ -4,6 +4,7 @@ import {
   MAX_IMAGE_DATA_URL_CHARS,
   MAX_IMAGE_FILE_BYTES,
   MAX_IMAGE_WIDTH,
+  MAX_QUESTION_IMAGE_CHARS,
   MAX_RECEIPT_BYTES,
   MAX_RECEIPT_DATA_URL_CHARS,
 } from '@/lib/constants';
@@ -161,6 +162,51 @@ export async function prepareImage(file: File): Promise<string> {
     throw new Error('الصورة كبيرة جداً حتى بعد التصغير. اختر صورة أبسط أو اقصّ جزءاً منها ثم أعد المحاولة.');
   }
   return dataUrl;
+}
+
+/**
+ * صورة سؤال الامتحان — تُصغَّر بنفس مسار `prepareImage` (≤800 بكسل، JPEG، data URL)
+ * لكن بميزانية أصغر بكتير: كل أسئلة الامتحان بتتحمّل مرة واحدة، فالصورة لازم
+ * تفضل تحت MAX_QUESTION_IMAGE_CHARS (~180 كيلوبايت) — ولو لسه كبيرة بنُنزّل الجودة
+ * تدريجياً قبل ما نرفض. الرسائل عربية واضحة.
+ */
+export async function prepareQuestionImage(file: File): Promise<string> {
+  const type = file.type.toLowerCase();
+  const extensionOk = /\.(jpe?g|png|webp)$/i.test(file.name);
+  if (!ALLOWED_IMAGE_TYPES.includes(type) && !(type === '' && extensionOk)) {
+    throw new Error('يُرجى اختيار صورة بصيغة JPG أو PNG أو WEBP فقط.');
+  }
+  if (file.size > MAX_IMAGE_FILE_BYTES) {
+    throw new Error('حجم الصورة كبير جداً (الحد الأقصى 12 ميجابايت). اختر صورة أصغر.');
+  }
+  const image = await loadImage(file);
+  if (!image.naturalWidth || !image.naturalHeight) {
+    throw new Error('تعذّر قراءة الصورة. تأكد أن الملف صورة صحيحة.');
+  }
+
+  const scale = Math.min(1, MAX_IMAGE_WIDTH / image.naturalWidth);
+  const width = Math.max(1, Math.round(image.naturalWidth * scale));
+  const height = Math.max(1, Math.round(image.naturalHeight * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('المتصفح لا يدعم معالجة الصور.');
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, width, height);
+  context.drawImage(image, 0, 0, width, height);
+
+  for (const quality of [IMAGE_JPEG_QUALITY, 0.65, 0.5, 0.4]) {
+    const dataUrl = canvas.toDataURL('image/jpeg', quality);
+    if (!dataUrl.startsWith('data:image/jpeg;base64,')) {
+      throw new Error('تعذّر تجهيز الصورة. جرّب صورة أخرى.');
+    }
+    if (dataUrl.length <= MAX_QUESTION_IMAGE_CHARS) return dataUrl;
+  }
+  throw new Error(
+    'صورة السؤال كبيرة جداً حتى بعد الضغط. جرّب صورة أصغر أو أوضح، أو اكتفي بنص السؤال.',
+  );
 }
 
 /**

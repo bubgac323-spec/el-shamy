@@ -92,6 +92,7 @@ export function ImageField({
   error,
   hint,
   aspect = 'aspect-[16/9]',
+  prepare = prepareImage,
 }: {
   label: string;
   value: string;
@@ -99,6 +100,8 @@ export function ImageField({
   error?: string;
   hint?: string;
   aspect?: string;
+  /** دالة تجهيز الصورة — الافتراضي صور الكورسات/المستر، وصور الأسئلة لها ميزانية أصغر */
+  prepare?: (file: File) => Promise<string>;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -120,7 +123,7 @@ export function ImageField({
     setBusy(true);
     setLocalError(null);
     try {
-      onChange(await prepareImage(file));
+      onChange(await prepare(file));
     } catch (cause) {
       setLocalError(getErrorMessage(cause, 'تعذّر تجهيز الصورة. جرّب صورة أخرى.'));
     } finally {
