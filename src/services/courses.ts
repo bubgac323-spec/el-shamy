@@ -54,14 +54,25 @@ export interface LectureInput {
   attachments: Attachment[];
 }
 
+/**
+ * ترتيب العرض: حسب حقل order ثم المعرّف.
+ * الترتيب يتم في المتصفح حتى لا يعتمد الموقع على فهرس مركّب (published + order) في Firestore،
+ * وحتى لا تختفي الكورسات التي أُنشئت يدوياً من الكونسول بدون حقل order
+ * (استعلام orderBy يستبعد المستندات التي ينقصها الحقل).
+ */
+function byDisplayOrder(a: Course, b: Course): number {
+  const diff = (a.order ?? 0) - (b.order ?? 0);
+  return diff !== 0 ? diff : a.id.localeCompare(b.id);
+}
+
 /* ───────────────────────────── قراءة عامة (مع كاش) ───────────────────────────── */
 
 export async function getPublishedCourses(): Promise<Course[]> {
   return cachedFetch<Course[]>(COURSES_KEY, CACHE_TTL, async () => {
-    const snap = await db.getDocs<Course>(
-      db.query(db.collection('courses'), where('published', '==', true), orderBy('order', 'asc')),
-    );
-    return snap.docs.map((doc) => doc.data() as Course);
+    // استعلام مساواة فقط (published == true): يعمل بالفهرس التلقائي للحقل
+    // ولا يحتاج فهرساً مركّباً غير منشور — لذلك لا يظهر خطأ "إعداد غير مكتمل" للزوار.
+    const snap = await db.getDocs<Course>(db.query(db.collection('courses'), where('published', '==', true)));
+    return snap.docs.map((doc) => doc.data() as Course).sort(byDisplayOrder);
   });
 }
 
@@ -76,8 +87,8 @@ export async function getCourseBundle(courseId: string): Promise<CourseBundle | 
 /* ───────────────────────────── قراءة الأدمن ───────────────────────────── */
 
 export async function getAllCourses(): Promise<Course[]> {
-  const snap = await db.getDocs<Course>(db.query(db.collection('courses'), orderBy('order', 'asc')));
-  return snap.docs.map((doc) => doc.data() as Course);
+  const snap = await db.getDocs<Course>(db.query(db.collection('courses')));
+  return snap.docs.map((doc) => doc.data() as Course).sort(byDisplayOrder);
 }
 
 export async function fetchCourseBundle(courseId: string): Promise<CourseBundle | null> {

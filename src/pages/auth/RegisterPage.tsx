@@ -22,7 +22,7 @@ export default function RegisterPage() {
 
   useDocumentMeta({
     title: 'إنشاء حساب جديد',
-    description: 'أنشئ حسابك على منصة الشامي وابدأ الاشتراك في كورسات الفيزياء.',
+    description: 'أنشئ حسابك على منصة الشامي وابدأ الاشتراك في كورسات اللغة الإنجليزية.',
     noIndex: true,
   });
 
@@ -74,7 +74,7 @@ export default function RegisterPage() {
             <BrandMark className="h-11 w-11" />
             <span className="text-2xl font-extrabold">{PLATFORM_NAME}</span>
           </div>
-          <h1 className="mt-12 text-3xl font-black leading-snug xl:text-4xl">انضم الآن وابدأ رحلة التفوق</h1>
+          <h1 className="mt-12 text-3xl font-black leading-snug text-white xl:text-4xl">انضم الآن وابدأ رحلة التفوق</h1>
           <ul className="mt-8 space-y-4 text-sm">
             {[
               'محاضرات مسجّلة تشاهدها في أي وقت',

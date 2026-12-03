@@ -106,7 +106,7 @@ function SectionModal({
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         <Field label="عنوان القسم" error={errors.title?.message} required htmlFor="section-title">
-          <Input id="section-title" placeholder="مثال: الفصل الأول — الكهربية" invalid={Boolean(errors.title)} {...register('title')} />
+          <Input id="section-title" placeholder="مثال: الوحدة الأولى — القواعد" invalid={Boolean(errors.title)} {...register('title')} />
         </Field>
         <Field label="وصف مختصر" error={errors.description?.message} htmlFor="section-description">
           <Textarea id="section-description" rows={3} invalid={Boolean(errors.description)} {...register('description')} />
@@ -614,7 +614,7 @@ export default function AdminCourseContentPage() {
       {orderedSections.length === 0 ? (
         <EmptyState
           title="لا توجد أقسام بعد"
-          description="أنشئ قسماً أولاً (مثال: الفصل الأول)، ثم أضف المحاضرات بداخله."
+          description="أنشئ قسماً أولاً (مثال: الوحدة الأولى)، ثم أضف المحاضرات بداخله."
           action={
             <Button variant="gold" onClick={() => setSectionModal({ open: true, section: null })}>
               إضافة أول قسم

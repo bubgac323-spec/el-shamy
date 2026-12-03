@@ -33,7 +33,7 @@ export function Hero({ settings }: { settings: SiteSettings }) {
           </div>
 
           <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2.5 text-sm font-medium text-navy-100/90">
-            {['محاضرات مسجّلة بجودة عالية', 'امتحانات إلكترونية بتصحيح فوري', 'متابعة مستمرة لتقدّمك'].map((item) => (
+            {['شرح القواعد والمفردات خطوة بخطوة', 'امتحانات إلكترونية بتصحيح فوري', 'متابعة مستمرة لتقدّمك'].map((item) => (
               <li key={item} className="flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-gold-400" aria-hidden />
                 {item}
@@ -62,14 +62,19 @@ export function Hero({ settings }: { settings: SiteSettings }) {
               </div>
             </div>
 
-            <div className="absolute -top-4 -end-3 rounded-2xl border border-white/10 bg-navy-900/95 px-4 py-3 text-white shadow-card">
-              <p className="text-xl font-black tabular text-gold-300">+{formatNumber(settings.stats.students)}</p>
-              <p className="text-[11px] text-navy-100/80">طالب مسجّل</p>
-            </div>
-            <div className="absolute -bottom-4 -start-3 rounded-2xl bg-white px-4 py-3 text-navy-900 shadow-card">
-              <p className="text-xl font-black tabular">{settings.stats.successRate}%</p>
-              <p className="text-[11px] font-semibold text-navy-600">نسبة النجاح</p>
-            </div>
+            {/* الشارتان تظهران فقط عند ضبط أرقام حقيقية من الإعدادات، وفي أعلى الصورة حتى لا تغطيا اسم المستر */}
+            {settings.stats.students > 0 && (
+              <div className="absolute -top-4 -end-3 rounded-2xl border border-white/10 bg-navy-900/95 px-4 py-3 text-white shadow-card">
+                <p className="text-xl font-black tabular text-gold-300">+{formatNumber(settings.stats.students)}</p>
+                <p className="text-[11px] text-navy-100/80">طالب مسجّل</p>
+              </div>
+            )}
+            {settings.stats.successRate > 0 && (
+              <div className="absolute -top-4 -start-3 rounded-2xl bg-white px-4 py-3 text-navy-900 shadow-card">
+                <p className="text-xl font-black tabular">{settings.stats.successRate}%</p>
+                <p className="text-[11px] font-semibold text-navy-600">نسبة النجاح</p>
+              </div>
+            )}
           </div>
         </div>
       </div>

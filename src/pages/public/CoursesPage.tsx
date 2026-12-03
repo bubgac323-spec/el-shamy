@@ -16,7 +16,7 @@ export default function CoursesPage() {
 
   useDocumentMeta({
     title: 'الكورسات المتاحة',
-    description: 'تصفّح كورسات الفيزياء للصفوف الأول والثاني والثالث الثانوي، واشترك أونلاين بخطوات بسيطة.',
+    description: 'تصفّح كورسات اللغة الإنجليزية للصفوف الأول والثاني والثالث الثانوي، واشترك أونلاين بخطوات بسيطة.',
   });
 
   const filtered = useMemo(() => {
@@ -28,6 +28,8 @@ export default function CoursesPage() {
       return normalizeArabic(`${course.title} ${course.subtitle} ${course.description}`).includes(term);
     });
   }, [courses, grade, search]);
+
+  const hasFilters = grade !== 'all' || search.trim().length > 0;
 
   const tabs = [
     { value: 'all', label: 'كل الصفوف', count: courses?.length },
@@ -44,7 +46,7 @@ export default function CoursesPage() {
         <div className="container-app">
           <h1 className="text-2xl font-black text-white sm:text-4xl">الكورسات المتاحة</h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-navy-100/85 sm:text-base">
-            اختر صفك الدراسي وابدأ رحلة التفوق. كل كورس يحتوي على محاضرات مسجّلة، امتحانات إلكترونية، ومرفقات شاملة للمنهج.
+            اختر صفك الدراسي وابدأ رحلة التفوق. كل كورس يحتوي على محاضرات مسجّلة في القواعد والمفردات والقراءة والكتابة، مع امتحانات إلكترونية ومرفقات شاملة للمنهج.
           </p>
         </div>
       </section>
@@ -75,11 +77,19 @@ export default function CoursesPage() {
               ))}
             </div>
           ) : filtered.length === 0 ? (
-            <EmptyState
-              icon={<BookOpen className="h-7 w-7" aria-hidden />}
-              title="لا توجد كورسات مطابقة"
-              description="جرّب اختيار صف دراسي آخر أو مسح كلمة البحث. تُضاف كورسات جديدة باستمرار."
-            />
+            hasFilters ? (
+              <EmptyState
+                icon={<BookOpen className="h-7 w-7" aria-hidden />}
+                title="لا توجد كورسات مطابقة"
+                description="جرّب اختيار صف دراسي آخر أو مسح كلمة البحث."
+              />
+            ) : (
+              <EmptyState
+                icon={<BookOpen className="h-7 w-7" aria-hidden />}
+                title="لا توجد كورسات بعد"
+                description="لم تُنشر أي كورسات حتى الآن. تُضاف الكورسات الجديدة باستمرار — تابعنا قريباً."
+              />
+            )
           ) : (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((course) => (

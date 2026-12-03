@@ -16,7 +16,7 @@ import {
 
 export default function HomePage() {
   const { data: settings } = useSiteSettings();
-  const { data: courses, loading } = useAsync(getPublishedCourses, []);
+  const { data: courses, loading, error, reload } = useAsync(getPublishedCourses, []);
   const current = settings ?? DEFAULT_SETTINGS;
 
   useDocumentMeta({
@@ -29,7 +29,7 @@ export default function HomePage() {
       <Hero settings={current} />
       <StatsSection stats={current.stats} />
       <AboutSection settings={current} />
-      <CoursesShowcase courses={courses} loading={loading} />
+      <CoursesShowcase courses={courses} loading={loading} error={error} onRetry={reload} />
       <FeaturesSection />
       <TestimonialsSection items={current.testimonials} />
       <FaqSection items={current.faqs} />
