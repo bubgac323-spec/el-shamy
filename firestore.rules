@@ -69,7 +69,13 @@ service cloud.firestore {
       // settings/site: بيانات الصفحة الرئيسية — عامة.
       // settings/payment: أرقام التحويل — للمستخدمين المسجّلين فقط.
       // settings/admin: حجز حساب المشرف الأول (علامة + معرّف حساب فقط) — عامة حتى تظهر رسالة الإعداد.
-      allow read: if docId == 'site' || docId == 'admin' || isAdmin() || (docId == 'payment' && isSignedIn());
+      // settings/adminEmails: قائمة بريد المشرفين — يقرأها فقط من بريده مُدرج فيها (أو إن لم يكن المستند موجوداً).
+      allow read: if docId == 'site' || docId == 'admin' || isAdmin() || (docId == 'payment' && isSignedIn())
+        || (
+          docId == 'adminEmails'
+          && isSignedIn()
+          && (resource == null || request.auth.token.email in resource.data.emails)
+        );
 
       // حجز حساب المشرف الأول (صفحة /setup): يُنشأ مرة واحدة فقط من مستخدم مسجّل الدخول،
       // وبعدها لا يعدّله ولا يحذفه إلا الأدمن.
@@ -90,6 +96,9 @@ service cloud.firestore {
       // الطالب يقرأ ملفه هو فقط
       allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
 
+      // المستخدم ينشئ ملفه هو فقط — ودائماً بدور "طالب" ونقاط صفرية.
+      // حساب أُنشئ مباشرة في Firebase Authentication: يُنشئ له الموقع ملفاً مبدئياً (هواتف فارغة وصف null)
+      // حتى يُكمل المستخدم بياناته من صفحة الملف الشخصي.
       allow create: if isAdmin() || (
         isSignedIn()
         && request.auth.uid == userId
@@ -104,12 +113,14 @@ service cloud.firestore {
         && request.resource.data.points == 0
         && request.resource.data.examPoints == 0
         && request.resource.data.attendancePoints == 0
-        && request.resource.data.name is string && request.resource.data.name.size() >= 5
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2
         && request.resource.data.nameLower is string
         && request.resource.data.email is string
-        && request.resource.data.phone is string && request.resource.data.phone.size() == 11
-        && request.resource.data.parentPhone is string && request.resource.data.parentPhone.size() == 11
-        && request.resource.data.grade in ['first', 'second', 'third']
+        && request.resource.data.phone is string
+        && (request.resource.data.phone.size() == 0 || request.resource.data.phone.size() == 11)
+        && request.resource.data.parentPhone is string
+        && (request.resource.data.parentPhone.size() == 0 || request.resource.data.parentPhone.size() == 11)
+        && (request.resource.data.grade == null || request.resource.data.grade in ['first', 'second', 'third'])
         && request.resource.data.governorate is string
         && request.resource.data.deviceId is string
         && request.resource.data.createdAt == request.time
@@ -123,6 +134,14 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
         && request.resource.data.role == 'admin'
         && get(/databases/$(database)/documents/settings/admin).data.uid == request.auth.uid
+      ) || (
+        // ترقية ذاتية لمن بريده مُدرج في settings/adminEmails (الحقل emails) — صفحة /setup
+        isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+        && request.resource.data.role == 'admin'
+        && exists(/databases/$(database)/documents/settings/adminEmails)
+        && request.auth.token.email in get(/databases/$(database)/documents/settings/adminEmails).data.emails
       ) || (
         // الطالب يعدّل بياناته الشخصية وجهازه فقط — لا الدور ولا الحظر ولا النقاط
         isSignedIn()

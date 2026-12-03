@@ -30,6 +30,18 @@ function errorCode(error: unknown): string | null {
   return null;
 }
 
+/** كود الخطأ الحقيقي من Firebase (مثل permission-denied) — يُعرض كما هو لتشخيص أخطاء الصلاحيات */
+export function getErrorCode(error: unknown): string | null {
+  return errorCode(error);
+}
+
+/** الرسالة العربية + الكود الحقيقي بين قوسين */
+export function getErrorMessageWithCode(error: unknown, fallback?: string): string {
+  const message = getErrorMessage(error, fallback);
+  const code = errorCode(error);
+  return code ? `${message} (${code})` : message;
+}
+
 /**
  * العنصر غير متاح لهذا المستخدم (غير موجود أو لا يملك صلاحية قراءته).
  * يُعامل كحالة فارغة ودّية في الصفحات بدل رسالة خطأ.

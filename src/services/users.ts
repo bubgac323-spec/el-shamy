@@ -43,6 +43,66 @@ export async function createUserProfile(uid: string, email: string, input: Profi
   });
 }
 
+/** هل أكمل المستخدم بياناته الأساسية (الهواتف والصف والمحافظة)؟ */
+export function isProfileComplete(
+  user: Pick<AppUser, 'phone' | 'parentPhone' | 'grade' | 'governorate'>,
+): boolean {
+  return Boolean(user.phone?.trim() && user.parentPhone?.trim() && user.governorate?.trim() && user.grade);
+}
+
+/** اسم مبدئي مقبول من اسم العرض في Firebase Auth أو من البريد الإلكتروني */
+export function deriveProfileName(displayName: string | null | undefined, email: string | null | undefined): string {
+  const display = (displayName ?? '').trim().replace(/\s+/g, ' ');
+  if (display.length >= 2) return display.slice(0, 80);
+  const local = (email ?? '').split('@')[0] ?? '';
+  const cleaned = local.replace(/[._\-+]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (cleaned.length >= 2) return cleaned.slice(0, 80);
+  return 'طالب جديد';
+}
+
+export interface AuthProfileSeed {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+}
+
+/**
+ * ينشئ مستند `users/{uid}` إذا لم يكن موجوداً — للحسابات التي أُنشئت مباشرة في Firebase Authentication
+ * (أو حُذف مستندها) فلا يستطيع الموقع تحميل ملفها.
+ * قراءة مباشرة للمستند داخل معاملة (بدون أي استعلام) فلا يحتاج فهرساً، والدور دائماً "طالب".
+ */
+export async function ensureUserProfile(seed: AuthProfileSeed): Promise<'created' | 'exists'> {
+  const ref = db.doc(`users/${seed.uid}`);
+  return db.runTransaction(async (tx): Promise<'created' | 'exists'> => {
+    const snap = await tx.get(ref);
+    if (snap.exists) return 'exists';
+    const name = deriveProfileName(seed.displayName, seed.email);
+    const now = db.serverTimestamp();
+    tx.set(ref, {
+      uid: seed.uid,
+      name,
+      nameLower: normalizeArabic(name),
+      email: (seed.email ?? '').trim().toLowerCase(),
+      phone: '',
+      parentPhone: '',
+      grade: null,
+      governorate: '',
+      role: 'student',
+      blocked: false,
+      deviceId: getDeviceId(),
+      deviceLabel: getDeviceLabel(),
+      deviceUpdatedAt: now,
+      deviceResetAt: null,
+      points: 0,
+      examPoints: 0,
+      attendancePoints: 0,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return 'created';
+  });
+}
+
 /** يسجّل هذا الجهاز كجهاز وحيد للحساب (يُخرج أي جهاز آخر) */
 export async function claimDevice(uid: string): Promise<void> {
   await db.updateDoc(db.doc(`users/${uid}`), {

@@ -51,7 +51,8 @@ export default function LoginPage() {
     clearNotice();
     try {
       const authUser = await login(values.email, values.password);
-      const profile = await getUser(authUser.uid);
+      // الحساب قد يكون بلا مستند users/{uid} بعد — يُنشئه AuthContext تلقائياً، وأي فشل يُعرض بكوده الحقيقي هناك
+      const profile = await getUser(authUser.uid).catch(() => null);
       toast.success(`أهلاً بك يا ${(profile?.name ?? authUser.displayName ?? 'طالب').split(' ')[0]}!`);
       if (redirect && redirect.startsWith('/')) {
         navigate(redirect, { replace: true });

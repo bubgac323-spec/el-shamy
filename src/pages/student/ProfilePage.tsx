@@ -44,7 +44,7 @@ export default function ProfilePage() {
         name: profile.name,
         phone: profile.phone,
         parentPhone: profile.parentPhone,
-        grade: profile.grade,
+        grade: profile.grade ?? 'third',
         governorate: profile.governorate,
       });
     }

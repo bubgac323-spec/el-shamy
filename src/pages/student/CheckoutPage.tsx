@@ -10,6 +10,7 @@ import { getCourseBundle } from '@/services/courses';
 import { getMySubscriptions, isSubscriptionActive, subscriptionDurationLabel } from '@/services/subscriptions';
 import { hasPendingRequest, paymentService, submitPayment } from '@/services/payments';
 import { prepareReceipt } from '@/services/files';
+import { isProfileComplete } from '@/services/users';
 import { MAX_RECEIPT_BYTES, PAYMENT_METHOD_LABEL } from '@/lib/constants';
 import { checkoutSchema, isImageUrl, type CheckoutValues } from '@/lib/validation';
 import { useAsync } from '@/hooks/useAsync';
@@ -116,6 +117,10 @@ export default function CheckoutPage() {
 
   const onSubmit = async (values: CheckoutValues) => {
     if (!data || !profile) return;
+    if (!isProfileComplete(profile)) {
+      toast.error('أكمل بيانات حسابك أولاً (رقم الموبايل والصف الدراسي).');
+      return;
+    }
     const link = receiptLink.trim();
     if (!link && !receiptFile) {
       setReceiptError('اختر صورة إيصال التحويل أو الصق رابطها.');
@@ -244,6 +249,17 @@ export default function CheckoutPage() {
                 صفحة طلبات الدفع
               </Link>
               .
+            </Alert>
+          )}
+
+          {profile && !isProfileComplete(profile) && (
+            <Alert variant="warning" className="mt-5" title="أكمل بيانات حسابك أولاً">
+              رقم الموبايل والصف الدراسي والمحافظة مطلوبة لإرسال طلب الاشتراك.
+              <div className="mt-3">
+                <ButtonLink to="/dashboard/profile" variant="outline" size="sm">
+                  إكمال البيانات
+                </ButtonLink>
+              </div>
             </Alert>
           )}
 
