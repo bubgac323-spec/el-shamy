@@ -143,12 +143,19 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/settings/adminEmails)
         && request.auth.token.email in get(/databases/$(database)/documents/settings/adminEmails).data.emails
       ) || (
-        // الطالب يعدّل بياناته الشخصية وجهازه فقط — لا الدور ولا الحظر ولا النقاط
+        // تسجيل الدخول من جهاز جديد: تحديث بيانات الجهاز فقط — مسموح حتى لو لم يُكمل المستخدم بياناته بعد
         isSignedIn()
         && request.auth.uid == userId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'name', 'nameLower', 'phone', 'parentPhone', 'grade', 'governorate',
           'deviceId', 'deviceLabel', 'deviceUpdatedAt', 'updatedAt'
+        ])
+        && request.resource.data.deviceId is string
+      ) || (
+        // الطالب يعدّل بياناته الشخصية فقط — لا الدور ولا الحظر ولا النقاط ولا الجهاز
+        isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'nameLower', 'phone', 'parentPhone', 'grade', 'governorate', 'updatedAt'
         ])
         && request.resource.data.name is string && request.resource.data.name.size() >= 5
         && request.resource.data.phone is string && request.resource.data.phone.size() == 11
