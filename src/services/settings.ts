@@ -1,11 +1,12 @@
 import { backend } from '@/lib/backend';
 import { cachedFetch, invalidateCache } from '@/lib/cache';
-import { DEFAULT_PAYMENT_SETTINGS, DEFAULT_SETTINGS } from '@/lib/defaults';
+import { DEFAULT_PAYMENT_SETTINGS, DEFAULT_SETTINGS, migrateLegacySettings } from '@/lib/defaults';
 import type { PaymentSettings, SiteSettings } from '@/types/models';
 
 const { db } = backend;
 
-const SETTINGS_KEY = 'settings';
+// مفتاح جديد حتى لا تُقرأ إعدادات مخزّنة قديمة (تحتوي أرقاماً وهمية) بعد تحديث الموقع
+const SETTINGS_KEY = 'settings:v2';
 const SETTINGS_TTL = 30 * 60 * 1000;
 
 /** إعدادات المنصة (متاحة للجميع، يعدّلها الأدمن فقط) */
@@ -14,13 +15,13 @@ export async function getSiteSettings(): Promise<SiteSettings> {
     const snap = await db.getDoc<SiteSettings>(db.doc('settings/site'));
     const stored = snap.data();
     if (!stored) return { ...DEFAULT_SETTINGS };
-    return {
+    return migrateLegacySettings({
       ...DEFAULT_SETTINGS,
       ...stored,
       stats: { ...DEFAULT_SETTINGS.stats, ...(stored.stats ?? {}) },
-      testimonials: stored.testimonials?.length ? stored.testimonials : DEFAULT_SETTINGS.testimonials,
+      testimonials: stored.testimonials ?? DEFAULT_SETTINGS.testimonials,
       faqs: stored.faqs?.length ? stored.faqs : DEFAULT_SETTINGS.faqs,
-    };
+    });
   });
 }
 

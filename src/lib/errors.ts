@@ -5,7 +5,7 @@ const FIRESTORE_MESSAGES: Record<string, string> = {
   'not-found': 'العنصر المطلوب غير موجود أو تم حذفه.',
   unavailable: 'تعذّر الاتصال بالخادم. تحقّق من اتصالك بالإنترنت وحاول مرة أخرى.',
   'resource-exhausted': 'الخدمة مزدحمة الآن. انتظر لحظات ثم حاول مرة أخرى.',
-  'failed-precondition': 'يوجد إعداد غير مكتمل في قاعدة البيانات. تواصل مع إدارة المنصة.',
+  'failed-precondition': 'يوجد فهرس مركّب غير منشور في قاعدة البيانات (Firestore Indexes). تواصل مع إدارة المنصة لنشره.',
   'already-exists': 'هذا العنصر موجود بالفعل.',
   cancelled: 'تم إلغاء العملية.',
   'deadline-exceeded': 'استغرق الطلب وقتاً طويلاً. حاول مرة أخرى.',

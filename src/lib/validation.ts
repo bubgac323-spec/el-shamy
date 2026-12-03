@@ -199,13 +199,29 @@ export const settingsSchema = z.object({
     .refine((value) => isImageUrl(value), 'أدخل رابط صورة صحيح يبدأ بـ https:// أو مساراً يبدأ بـ /images/'),
   aboutTitle: z.string().trim().min(3, 'عنوان النبذة مطلوب'),
   bio: z.string().trim().min(30, 'اكتب نبذة عن المستر'),
-  phone: z.string().trim().refine(isValidEgyptianPhone, 'أدخل رقم موبايل مصري صحيح'),
-  whatsapp: z.string().trim().refine((value) => /^20\d{10}$/.test(value.replace(/\D/g, '')), 'أدخل رقم واتساب بصيغة 201XXXXXXXXX'),
+  // بيانات التواصل والدفع اختيارية: فارغة = لا تظهر للزوار/الطلاب
+  phone: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || isValidEgyptianPhone(value), 'أدخل رقم موبايل مصري صحيح أو اتركه فارغاً'),
+  whatsapp: z
+    .string()
+    .trim()
+    .refine(
+      (value) => value === '' || /^20\d{10}$/.test(value.replace(/\D/g, '')),
+      'أدخل رقم واتساب بصيغة 201XXXXXXXXX أو اتركه فارغاً',
+    ),
   facebook: z.string().trim().url('أدخل رابطاً صحيحاً').or(z.literal('')),
   youtube: z.string().trim().url('أدخل رابطاً صحيحاً').or(z.literal('')),
   telegram: z.string().trim().url('أدخل رابطاً صحيحاً').or(z.literal('')),
-  vodafoneCashNumber: z.string().trim().refine(isValidEgyptianPhone, 'أدخل رقم فودافون كاش صحيح'),
-  instapayAddress: z.string().trim().min(3, 'أدخل عنوان إنستاباي'),
+  vodafoneCashNumber: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || isValidEgyptianPhone(value), 'أدخل رقم فودافون كاش صحيح أو اتركه فارغاً'),
+  instapayAddress: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || value.length >= 3, 'أدخل عنوان إنستاباي أو اتركه فارغاً'),
   paymentNotes: z.string().trim().min(10, 'اكتب ملاحظة للطالب'),
   announcement: z.string().trim().max(200, 'الإعلان طويل جداً'),
   students: z.coerce.number().int().min(0, 'أدخل رقماً صحيحاً'),

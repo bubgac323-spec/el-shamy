@@ -94,7 +94,7 @@ export default function LoginPage() {
             <BrandMark className="h-11 w-11" />
             <span className="text-2xl font-extrabold">{PLATFORM_NAME}</span>
           </div>
-          <h1 className="mt-12 text-3xl font-black leading-snug xl:text-4xl">أهلاً بعودتك إلى منصتك</h1>
+          <h1 className="mt-12 text-3xl font-black leading-snug text-white xl:text-4xl">أهلاً بعودتك إلى منصتك</h1>
           <p className="mt-4 max-w-md text-base leading-relaxed text-navy-100/85">
             تابع محاضراتك من حيث توقفت، راجع نتائج امتحاناتك، وشاهد ترتيبك بين زملائك.
           </p>

@@ -77,6 +77,17 @@ export default function CheckoutPage() {
     return paymentService.active.getInstructions(data.course, settings, method);
   }, [data, settings, method]);
 
+  // وسيلة التحويل متاحة فقط إذا ضبط المستر رقمها/عنوانها من الإعدادات
+  const methodTargets = useMemo(() => {
+    const targets: Partial<Record<PaymentMethod, string>> = {};
+    if (!data || !settings) return targets;
+    for (const item of paymentService.active.getMethods()) {
+      targets[item] = paymentService.active.getInstructions(data.course, settings, item).target.trim();
+    }
+    return targets;
+  }, [data, settings]);
+  const transferReady = Boolean(methodTargets[method]);
+
   useEffect(() => {
     return () => {
       if (receiptPreview) URL.revokeObjectURL(receiptPreview);
@@ -226,29 +237,41 @@ export default function CheckoutPage() {
               <div className="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="طريقة التحويل">
                 {paymentService.active.getMethods().map((item) => {
                   const selected = method === item;
+                  const available = Boolean(methodTargets[item]);
                   return (
                     <button
                       key={item}
                       type="button"
                       role="radio"
                       aria-checked={selected}
+                      disabled={!available}
                       onClick={() => setValue('method', item, { shouldValidate: true })}
                       className={cn(
                         'flex items-center gap-3 rounded-2xl border p-4 text-start transition-all',
                         selected ? 'border-accent bg-gold-50 shadow-sm dark:bg-gold-500/10' : 'border-line hover:border-accent/50',
+                        !available && 'cursor-not-allowed opacity-60 hover:border-line',
                       )}
                     >
                       <span className={cn('grid h-10 w-10 place-items-center rounded-xl', selected ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted')}>
                         {item === 'vodafone_cash' ? <Smartphone className="h-5 w-5" aria-hidden /> : <CreditCard className="h-5 w-5" aria-hidden />}
                       </span>
-                      <span className="text-sm font-bold">{PAYMENT_METHOD_LABEL[item]}</span>
+                      <span className="text-sm font-bold">
+                        {PAYMENT_METHOD_LABEL[item]}
+                        {!available && <span className="block text-xs font-normal text-muted">غير متاح حالياً</span>}
+                      </span>
                     </button>
                   );
                 })}
               </div>
               {errors.method && <p className="mt-2 text-xs font-medium text-red-600">{errors.method.message}</p>}
 
-              {instructions && (
+              {settings && !transferReady && (
+                <Alert variant="warning" className="mt-5" title="بيانات التحويل غير متاحة حالياً">
+                  لم تُضبط بيانات التحويل لهذه الطريقة بعد. اختر طريقة أخرى أو تواصل مع إدارة المنصة لإتمام الاشتراك.
+                </Alert>
+              )}
+
+              {instructions && transferReady && (
                 <div className="mt-5 rounded-2xl border border-gold-300/60 bg-gold-50/60 p-4 dark:border-gold-400/30 dark:bg-gold-500/10">
                   <p className="text-xs font-semibold text-muted">حوّل مبلغ {formatCurrency(instructions.amount)} إلى</p>
                   <div className="mt-2 flex items-center justify-between gap-3">
@@ -361,12 +384,15 @@ export default function CheckoutPage() {
               size="lg"
               fullWidth
               loading={isSubmitting || uploading}
-              disabled={pending}
+              disabled={pending || !transferReady}
               icon={<Upload className="h-5 w-5" aria-hidden />}
             >
               إرسال طلب الاشتراك
             </Button>
             {pending && <p className="text-center text-xs text-muted">لا يمكن إرسال طلب جديد أثناء وجود طلب قيد المراجعة.</p>}
+            {!pending && !transferReady && (
+              <p className="text-center text-xs text-muted">لا يمكن إرسال الطلب قبل توفر بيانات التحويل.</p>
+            )}
           </form>
         </div>
 

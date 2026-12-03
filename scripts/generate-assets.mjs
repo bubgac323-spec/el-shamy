@@ -4,10 +4,11 @@
  *
  * المصادر الاختيارية في المجلد .assets-src (غير مرفوع إلى Git):
  *   teacher.png  → public/images/teacher.webp
- *   course-1.png → public/images/course-atom.webp
- *   course-2.png → public/images/course-foundation.webp
- *   course-3.png → public/images/course-optics.webp
- *   course-4.png → public/images/course-electricity.webp
+ *   course-1.png → public/images/course-grammar.webp
+ *   course-2.png → public/images/course-vocabulary.webp
+ *   course-3.png → public/images/course-reading.webp
+ *   course-4.png → public/images/course-foundation.webp
+ *   cover.png    → public/images/og-cover.jpg
  * لو لم توجد المصادر تُستخدم الصور الموجودة في public/images كما هي.
  */
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -28,10 +29,11 @@ const exists = (file) =>
 
 const IMAGES = [
   { input: 'teacher.png', output: 'teacher.webp', width: 800, height: 1000 },
-  { input: 'course-1.png', output: 'course-atom.webp', width: 1200, height: 675 },
-  { input: 'course-2.png', output: 'course-foundation.webp', width: 1200, height: 675 },
-  { input: 'course-3.png', output: 'course-optics.webp', width: 1200, height: 675 },
-  { input: 'course-4.png', output: 'course-electricity.webp', width: 1200, height: 675 },
+  { input: 'course-1.png', output: 'course-grammar.webp', width: 1200, height: 675 },
+  { input: 'course-2.png', output: 'course-vocabulary.webp', width: 1200, height: 675 },
+  // مصدر طولي: نقتطع من الأسفل حتى يظهر الكتاب المفتوح
+  { input: 'course-3.png', output: 'course-reading.webp', width: 1200, height: 675, position: 'bottom' },
+  { input: 'course-4.png', output: 'course-foundation.webp', width: 1200, height: 675 },
 ];
 
 const GLYPH = `
@@ -66,14 +68,14 @@ async function generateImages() {
     const input = path.join(sourceDir, image.input);
     if (!(await exists(input))) continue;
     await sharp(input)
-      .resize(image.width, image.height, { fit: 'cover', position: 'centre' })
+      .resize(image.width, image.height, { fit: 'cover', position: image.position ?? 'centre' })
       .webp({ quality: 82, effort: 5 })
       .toFile(path.join(imagesDir, image.output));
     converted += 1;
     console.log(`✔ ${image.output}`);
   }
 
-  const coverSource = path.join(sourceDir, 'course-1.png');
+  const coverSource = path.join(sourceDir, 'cover.png');
   if (await exists(coverSource)) {
     await sharp(coverSource)
       .resize(1200, 630, { fit: 'cover', position: 'centre' })

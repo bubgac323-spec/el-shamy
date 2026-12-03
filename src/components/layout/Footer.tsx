@@ -12,6 +12,29 @@ const QUICK_LINKS = [
   { to: '/register', label: 'إنشاء حساب' },
 ];
 
+const DEVELOPER_WHATSAPP = 'https://wa.me/201012019938';
+
+/** سطر حقوق التطوير — يظهر في الفوتر الكامل والمختصر */
+function DeveloperCredit({ onDark }: { onDark: boolean }) {
+  return (
+    <p>
+      تم التطوير بواسطة{' '}
+      <a
+        href={DEVELOPER_WHATSAPP}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={
+          onDark
+            ? 'font-bold text-gold-300 underline-offset-4 transition-colors hover:text-gold-200 hover:underline'
+            : 'font-bold text-gold-700 underline-offset-4 transition-colors hover:underline dark:text-gold-300'
+        }
+      >
+        Sheefo
+      </a>
+    </p>
+  );
+}
+
 export function Footer({ settings, compact = false }: { settings?: SiteSettings | null; compact?: boolean }) {
   const year = new Date().getFullYear();
   const socials = [
@@ -28,6 +51,7 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
           <p className="text-xs text-muted">
             © {year} {PLATFORM_NAME} — جميع الحقوق محفوظة.
           </p>
+          <DeveloperCredit onDark={false} />
           <div className="flex items-center gap-4">
             {socials.map((item) => {
               const Icon = item.icon;
@@ -129,7 +153,7 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
           <p>
             © {year} {PLATFORM_NAME} — جميع الحقوق محفوظة.
           </p>
-          <p>صُمّمت بعناية لطلاب الثانوية العامة</p>
+          <DeveloperCredit onDark />
         </div>
       </div>
     </footer>

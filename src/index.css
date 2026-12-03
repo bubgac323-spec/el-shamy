@@ -47,6 +47,11 @@
     @apply font-bold tracking-tight text-fg;
   }
 
+  /* العناوين فوق الخلفيات الداكنة (الهيرو، الفوتر، صفحات الدخول) بيضاء — لون النص العام الداكن لا يُقرأ عليها */
+  .hero-bg :is(h1, h2, h3, h4) {
+    @apply text-white;
+  }
+
   :focus-visible {
     @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-bg;
   }

@@ -106,7 +106,7 @@ export default function AdminSettingsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-black">الإعدادات</h1>
-          <p className="mt-1 text-sm text-muted">بيانات المنصة، أرقام الدفع، صفحة الهبوط، والتواصل.</p>
+          <p className="mt-1 text-sm text-muted">بيانات المنصة، أرقام الدفع، صفحة الهبوط، والتواصل. الحقول الاختيارية الفارغة لا تظهر للزوار.</p>
         </div>
         <Button type="submit" variant="gold" loading={isSubmitting} icon={<Save className="h-4 w-4" aria-hidden />}>
           حفظ كل الإعدادات
@@ -186,32 +186,40 @@ export default function AdminSettingsPage() {
           />
         </div>
 
-        <div className="mt-4 grid gap-4 sm:grid-cols-4">
-          <Field label="عدد الطلاب" error={errors.students?.message} required htmlFor="s-students">
-            <Input id="s-students" type="number" min={0} dir="ltr" className="text-start" {...register('students')} />
-          </Field>
-          <Field label="سنوات الخبرة" error={errors.years?.message} required htmlFor="s-years">
-            <Input id="s-years" type="number" min={0} dir="ltr" className="text-start" {...register('years')} />
-          </Field>
-          <Field label="نسبة النجاح %" error={errors.successRate?.message} required htmlFor="s-success">
-            <Input id="s-success" type="number" min={0} max={100} dir="ltr" className="text-start" {...register('successRate')} />
-          </Field>
-          <Field label="عدد المحاضرات" error={errors.lectures?.message} required htmlFor="s-lectures">
-            <Input id="s-lectures" type="number" min={0} dir="ltr" className="text-start" {...register('lectures')} />
-          </Field>
+        <div className="mt-5">
+          <p className="text-sm font-semibold text-fg">إحصائيات الصفحة الرئيسية (اختياري)</p>
+          <p className="mt-1 text-xs text-muted">
+            اكتب أرقاماً حقيقية فقط — أي رقم يساوي 0 لن يظهر في الصفحة الرئيسية.
+          </p>
+          <div className="mt-3 grid gap-4 sm:grid-cols-4">
+            <Field label="عدد الطلاب" error={errors.students?.message} htmlFor="s-students">
+              <Input id="s-students" type="number" min={0} dir="ltr" className="text-start" {...register('students')} />
+            </Field>
+            <Field label="سنوات الخبرة" error={errors.years?.message} htmlFor="s-years">
+              <Input id="s-years" type="number" min={0} dir="ltr" className="text-start" {...register('years')} />
+            </Field>
+            <Field label="نسبة النجاح %" error={errors.successRate?.message} htmlFor="s-success">
+              <Input id="s-success" type="number" min={0} max={100} dir="ltr" className="text-start" {...register('successRate')} />
+            </Field>
+            <Field label="عدد المحاضرات" error={errors.lectures?.message} htmlFor="s-lectures">
+              <Input id="s-lectures" type="number" min={0} dir="ltr" className="text-start" {...register('lectures')} />
+            </Field>
+          </div>
         </div>
       </Card>
 
       {/* الدفع */}
       <Card className="p-5 sm:p-6">
         <h2 className="text-lg font-extrabold">بيانات الدفع</h2>
-        <p className="mt-1 text-xs text-muted">تظهر للطلاب المسجّلين فقط في صفحة الاشتراك.</p>
+        <p className="mt-1 text-xs text-muted">
+          تظهر للطلاب المسجّلين فقط في صفحة الاشتراك. اترك أي حقل فارغاً إذا كانت هذه الطريقة غير متاحة — لن تظهر للطلاب.
+        </p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field label="رقم فودافون كاش" error={errors.vodafoneCashNumber?.message} required htmlFor="s-vf">
-            <Input id="s-vf" dir="ltr" className="text-start" {...register('vodafoneCashNumber')} />
+          <Field label="رقم فودافون كاش" error={errors.vodafoneCashNumber?.message} htmlFor="s-vf">
+            <Input id="s-vf" dir="ltr" className="text-start" placeholder="01012345678" {...register('vodafoneCashNumber')} />
           </Field>
-          <Field label="عنوان إنستاباي" error={errors.instapayAddress?.message} required htmlFor="s-instapay">
-            <Input id="s-instapay" dir="ltr" className="text-start" {...register('instapayAddress')} />
+          <Field label="عنوان إنستاباي" error={errors.instapayAddress?.message} htmlFor="s-instapay">
+            <Input id="s-instapay" dir="ltr" className="text-start" placeholder="username@instapay" {...register('instapayAddress')} />
           </Field>
           <Field label="ملاحظة للطالب في صفحة الدفع" error={errors.paymentNotes?.message} required htmlFor="s-notes" className="sm:col-span-2">
             <Textarea id="s-notes" rows={2} {...register('paymentNotes')} />
@@ -222,21 +230,22 @@ export default function AdminSettingsPage() {
       {/* التواصل */}
       <Card className="p-5 sm:p-6">
         <h2 className="text-lg font-extrabold">التواصل</h2>
+        <p className="mt-1 text-xs text-muted">تظهر في الفوتر وقسم «تواصل معنا». اترك أي حقل فارغاً لإخفائه.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field label="رقم الموبايل" error={errors.phone?.message} required htmlFor="s-phone">
-            <Input id="s-phone" dir="ltr" className="text-start" {...register('phone')} />
+          <Field label="رقم الموبايل" error={errors.phone?.message} htmlFor="s-phone">
+            <Input id="s-phone" dir="ltr" className="text-start" placeholder="01012345678" {...register('phone')} />
           </Field>
-          <Field label="رقم واتساب (201XXXXXXXXX)" error={errors.whatsapp?.message} required htmlFor="s-whatsapp">
-            <Input id="s-whatsapp" dir="ltr" className="text-start" {...register('whatsapp')} />
+          <Field label="رقم واتساب (201XXXXXXXXX)" error={errors.whatsapp?.message} htmlFor="s-whatsapp">
+            <Input id="s-whatsapp" dir="ltr" className="text-start" placeholder="201012345678" {...register('whatsapp')} />
           </Field>
           <Field label="رابط فيسبوك" error={errors.facebook?.message} htmlFor="s-facebook">
-            <Input id="s-facebook" dir="ltr" className="text-start" {...register('facebook')} />
+            <Input id="s-facebook" dir="ltr" className="text-start" placeholder="https://www.facebook.com/..." {...register('facebook')} />
           </Field>
           <Field label="رابط يوتيوب" error={errors.youtube?.message} htmlFor="s-youtube">
-            <Input id="s-youtube" dir="ltr" className="text-start" {...register('youtube')} />
+            <Input id="s-youtube" dir="ltr" className="text-start" placeholder="https://www.youtube.com/@..." {...register('youtube')} />
           </Field>
           <Field label="رابط تيليجرام" error={errors.telegram?.message} htmlFor="s-telegram" className="sm:col-span-2">
-            <Input id="s-telegram" dir="ltr" className="text-start" {...register('telegram')} />
+            <Input id="s-telegram" dir="ltr" className="text-start" placeholder="https://t.me/..." {...register('telegram')} />
           </Field>
         </div>
       </Card>

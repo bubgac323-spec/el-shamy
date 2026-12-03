@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
   Award,
+  BookOpen,
   CheckCircle2,
   ChevronDown,
   ClipboardCheck,
@@ -21,7 +22,7 @@ import {
   Tv,
   Zap,
 } from 'lucide-react';
-import { ButtonLink, SectionHeader, Skeleton } from '@/components/ui';
+import { ButtonLink, EmptyState, ErrorState, SectionHeader, Skeleton } from '@/components/ui';
 import { CourseCard } from '@/components/course/CourseCard';
 import { Reveal } from '@/components/common/Reveal';
 import { cn, formatNumber, formatPhone } from '@/lib/utils';
@@ -30,12 +31,14 @@ import type { Course, FaqItem, SiteSettings, Testimonial } from '@/types/models'
 /* ───────────────────────────── الإحصائيات ───────────────────────────── */
 
 export function StatsSection({ stats }: { stats: SiteSettings['stats'] }) {
+  // لا تُعرض إلا الأرقام الحقيقية التي يضبطها المستر من الإعدادات — الصفر يعني "غير مضبوط"
   const items = [
-    { icon: Users, value: `+${formatNumber(stats.students)}`, label: 'طالب مسجّل' },
-    { icon: Award, value: `${stats.years}`, label: 'سنة خبرة' },
-    { icon: TrendingUp, value: `${stats.successRate}%`, label: 'نسبة النجاح' },
-    { icon: Video, value: `+${formatNumber(stats.lectures)}`, label: 'محاضرة مسجّلة' },
-  ];
+    { icon: Users, value: `+${formatNumber(stats.students)}`, label: 'طالب مسجّل', show: stats.students > 0 },
+    { icon: Award, value: `${stats.years}`, label: 'سنة خبرة', show: stats.years > 0 },
+    { icon: TrendingUp, value: `${stats.successRate}%`, label: 'نسبة النجاح', show: stats.successRate > 0 },
+    { icon: Video, value: `+${formatNumber(stats.lectures)}`, label: 'محاضرة مسجّلة', show: stats.lectures > 0 },
+  ].filter((item) => item.show);
+  if (items.length === 0) return null;
   return (
     <section className="relative z-10 -mt-8 sm:-mt-12" aria-label="إحصائيات المنصة">
       <div className="container-app">
@@ -90,7 +93,7 @@ export function AboutSection({ settings }: { settings: SiteSettings }) {
           <div className="hero-bg pattern-grid relative overflow-hidden rounded-3xl p-7 text-white shadow-card sm:p-9">
             <Quote className="h-12 w-12 text-gold-400/60" aria-hidden />
             <blockquote className="mt-4 text-lg font-bold leading-relaxed sm:text-xl">
-              «هدفي إن كل طالب يفهم الفيزياء فعلاً مش يحفظها — ومع المتابعة والامتحانات المستمرة، التفوق بيبقى مسألة وقت.»
+              «هدفي إن كل طالب يفهم اللغة الإنجليزية فعلاً مش يحفظها — ومع المتابعة والامتحانات المستمرة، التفوق بيبقى مسألة وقت.»
             </blockquote>
             <div className="mt-6 flex items-center gap-3 border-t border-white/10 pt-5">
               <img
@@ -114,23 +117,50 @@ export function AboutSection({ settings }: { settings: SiteSettings }) {
 
 /* ───────────────────────────── الكورسات ───────────────────────────── */
 
-export function CoursesShowcase({ courses, loading }: { courses: Course[] | null; loading: boolean }) {
+export function CoursesShowcase({
+  courses,
+  loading,
+  error,
+  onRetry,
+}: {
+  courses: Course[] | null;
+  loading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+}) {
+  const list = courses ?? [];
   return (
     <section id="courses" className="scroll-mt-24 bg-surface-2/60 py-16 sm:py-24">
       <div className="container-app">
         <SectionHeader
           eyebrow="الكورسات المتاحة"
           title="اختر الكورس المناسب لصفك الدراسي"
-          description="محتوى منظّم يغطي المنهج خطوة بخطوة مع امتحان بعد كل محاضرة ومتابعة مستمرة لتقدّمك."
+          description="محتوى منظّم يغطي القواعد والمفردات والقراءة والكتابة خطوة بخطوة، مع امتحان بعد كل محاضرة ومتابعة مستمرة لتقدّمك."
         />
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {loading && !courses
-            ? Array.from({ length: 3 }).map((_, index) => <Skeleton key={index} className="h-80 w-full rounded-2xl" />)
-            : (courses ?? []).slice(0, 3).map((course, index) => (
+        <div className="mt-10">
+          {loading && !courses ? (
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <Skeleton key={index} className="h-80 w-full rounded-2xl" />
+              ))}
+            </div>
+          ) : error ? (
+            <ErrorState message={error} onRetry={onRetry} />
+          ) : list.length === 0 ? (
+            <EmptyState
+              icon={<BookOpen className="h-7 w-7" aria-hidden />}
+              title="لا توجد كورسات بعد"
+              description="لم تُنشر أي كورسات حتى الآن. تُضاف الكورسات الجديدة باستمرار — تابعنا قريباً."
+            />
+          ) : (
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {list.slice(0, 3).map((course, index) => (
                 <Reveal key={course.id} delay={index * 80}>
                   <CourseCard course={course} />
                 </Reveal>
               ))}
+            </div>
+          )}
         </div>
         <div className="mt-10 text-center">
           <ButtonLink to="/courses" variant="outline" size="lg" icon={<ArrowLeft className="h-4 w-4" aria-hidden />}>
@@ -186,6 +216,8 @@ export function FeaturesSection() {
 /* ───────────────────────────── آراء الطلاب ───────────────────────────── */
 
 export function TestimonialsSection({ items }: { items: Testimonial[] }) {
+  // آراء الطلاب تُعرض فقط إذا أضافها المستر من الإعدادات — لا توجد آراء افتراضية
+  if (items.length === 0) return null;
   return (
     <section id="testimonials" className="scroll-mt-24 bg-surface-2/60 py-16 sm:py-24">
       <div className="container-app">
@@ -253,13 +285,14 @@ export function FaqSection({ items }: { items: FaqItem[] }) {
 
 export function ContactSection({ settings }: { settings: SiteSettings }) {
   const whatsapp = settings.whatsapp.replace(/\D/g, '');
+  // كل وسيلة تظهر فقط إذا ضبطها المستر من الإعدادات — لا أرقام أو روابط افتراضية
   const channels = [
-    { href: `tel:${settings.phone}`, label: 'اتصل بنا', value: formatPhone(settings.phone), icon: Phone, external: false },
-    { href: `https://wa.me/${whatsapp}`, label: 'واتساب', value: 'تواصل مباشر', icon: MessageCircle, external: true },
-    { href: settings.facebook, label: 'فيسبوك', value: 'صفحة المنصة', icon: Globe, external: true },
-    { href: settings.youtube, label: 'يوتيوب', value: 'قناة الشرح', icon: Tv, external: true },
-    { href: settings.telegram, label: 'تيليجرام', value: 'جروب الطلاب', icon: Send, external: true },
-  ].filter((channel) => Boolean(channel.href));
+    settings.phone ? { href: `tel:${settings.phone}`, label: 'اتصل بنا', value: formatPhone(settings.phone), icon: Phone, external: false } : null,
+    whatsapp ? { href: `https://wa.me/${whatsapp}`, label: 'واتساب', value: 'تواصل مباشر', icon: MessageCircle, external: true } : null,
+    settings.facebook ? { href: settings.facebook, label: 'فيسبوك', value: 'صفحة المنصة', icon: Globe, external: true } : null,
+    settings.youtube ? { href: settings.youtube, label: 'يوتيوب', value: 'قناة الشرح', icon: Tv, external: true } : null,
+    settings.telegram ? { href: settings.telegram, label: 'تيليجرام', value: 'جروب الطلاب', icon: Send, external: true } : null,
+  ].filter((channel): channel is NonNullable<typeof channel> => channel !== null);
 
   return (
     <section id="contact" className="scroll-mt-24 pb-20 pt-4">

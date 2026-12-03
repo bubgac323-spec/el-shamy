@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown, LayoutDashboard, LogOut, Menu, Moon, ShieldCheck, Sun, User, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useClickOutside } from '@/hooks/useClickOutside';
+import { useSiteSettings } from '@/hooks/useSiteSettings';
 import { Avatar, ButtonLink, Skeleton } from '@/components/ui';
 import { Logo } from './Logo';
 import { NotificationsMenu } from './NotificationsMenu';
@@ -106,8 +107,15 @@ function UserMenu() {
 export function Navbar() {
   const { user, profile, loading, isAdmin } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { data: settings } = useSiteSettings();
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+
+  // رابط "آراء الطلاب" يظهر فقط إذا كانت هناك آراء مضبوطة من الإعدادات
+  const navLinks = useMemo(
+    () => NAV_LINKS.filter((link) => link.to !== '/#testimonials' || (settings?.testimonials.length ?? 0) > 0),
+    [settings?.testimonials.length],
+  );
 
   useEffect(() => {
     setMobileOpen(false);
@@ -122,7 +130,7 @@ export function Navbar() {
         <Logo />
 
         <div className="hidden items-center gap-1 lg:flex">
-          {NAV_LINKS.map((link) => (
+          {navLinks.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
@@ -182,7 +190,7 @@ export function Navbar() {
       {mobileOpen && (
         <div className="border-t border-line bg-surface px-4 pb-5 pt-3 shadow-card animate-slide-down lg:hidden">
           <div className="flex flex-col gap-1">
-            {NAV_LINKS.map((link) => (
+            {navLinks.map((link) => (
               <Link
                 key={link.to}
                 to={link.to}
