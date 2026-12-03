@@ -17,13 +17,15 @@ import { useAuth } from '@/contexts/AuthContext';
 import { fetchCourseBundle, getCourseBundle, getLectureSecret, getLectureSecrets } from '@/services/courses';
 import { getMySubscriptions, isSubscriptionActive, subscriptionDurationLabel } from '@/services/subscriptions';
 import { getPublishedExamsByCourse } from '@/services/exams';
+import { getMyCourseProgress } from '@/services/progress';
+import { CourseCompletionBar } from '@/components/student/CourseCompletionBar';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Alert, Badge, Button, ButtonLink, EmptyState, ErrorState, PageLoader, Skeleton } from '@/components/ui';
 import { GRADE_SHORT_LABEL } from '@/lib/constants';
 import { courseImageUrl, formatCurrency, formatDate } from '@/lib/utils';
 import { isUnavailableError } from '@/lib/errors';
-import type { Course, CourseSection, Exam, Lecture, Subscription } from '@/types/models';
+import type { Course, CourseProgress, CourseSection, Exam, Lecture, Subscription } from '@/types/models';
 
 interface CourseData {
   course: Course;
@@ -33,6 +35,8 @@ interface CourseData {
   subscription: Subscription | null;
   /** معرّفات الفيديو المتاحة للطالب (مشترك أو محاضرة معاينة) */
   availableVideoIds: string[];
+  /** تقدّم الطالب في الكورس (للمشترك فقط) — completedLectures ÷ عدد المحاضرات */
+  progress: CourseProgress | null;
 }
 
 export default function CourseDetailPage() {
@@ -68,6 +72,13 @@ export default function CourseDetailPage() {
       availableVideoIds = secrets.filter((secret): secret is NonNullable<typeof secret> => Boolean(secret)).map((secret) => secret.lectureId);
     }
 
+    // تقدّم الكورس للطالب المشترك فقط — لوحة الطالب وصفحة الكورس، مش الكتالوج العام
+    let progress: CourseProgress | null = null;
+    if (profile && !isAdmin && isSubscriptionActive(subscription)) {
+      const list = await getMyCourseProgress(profile.uid);
+      progress = list.find((item) => item.courseId === bundle.course.id) ?? null;
+    }
+
     return {
       course: bundle.course,
       sections: bundle.sections,
@@ -75,6 +86,7 @@ export default function CourseDetailPage() {
       exams,
       subscription,
       availableVideoIds,
+      progress,
     };
   }, [courseId, profile?.uid, profile?.role]);
 
@@ -184,6 +196,14 @@ export default function CourseDetailPage() {
                 <CalendarClock className="h-4 w-4 text-gold-300" aria-hidden />
                 اشتراكك سارٍ حتى {formatDate(subscription.endAt)}
               </p>
+            )}
+            {enrolled && !isAdmin && (
+              <CourseCompletionBar
+                completed={data.progress?.completedLectures ?? 0}
+                total={lectures.length}
+                className="mt-5 max-w-lg border-white/15 bg-white/5 text-white [&_p]:text-white"
+                compact
+              />
             )}
           </div>
 

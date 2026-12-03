@@ -136,6 +136,11 @@ export const IMAGE_JPEG_QUALITY = 0.8;
 export const MAX_IMAGE_FILE_BYTES = 12 * 1024 * 1024;
 /** أقصى طول لـ data URL الصورة (base64) — يترك مساحة لبقية حقول المستند */
 export const MAX_IMAGE_DATA_URL_CHARS = 700_000;
+/**
+ * أقصى طول لصورة السؤال (data URL) — أصغر بكتير من صور الكورسات لأن كل أسئلة
+ * الامتحان بتتحمّل مرة واحدة على صفحة الامتحان. ~250 ألف حرف ≈ 180 كيلوبايت.
+ */
+export const MAX_QUESTION_IMAGE_CHARS = 250_000;
 /** أقصى حجم آمن لمستند Firestore (الحد الحقيقي 1 MiB = 1,048,576 بايت) */
 export const MAX_DOCUMENT_BYTES = 900_000;
 /** أنواع الصور المقبولة */

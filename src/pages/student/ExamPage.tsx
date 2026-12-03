@@ -23,13 +23,12 @@ import {
   getQuestions,
   startAttempt,
   submitAttempt,
-  subscribeAttempt,
 } from '@/services/exams';
 import { getLectureProgress } from '@/services/progress';
 import { getMySubscriptions, isSubscriptionActive } from '@/services/subscriptions';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
-import { Alert, Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState, ErrorState, PageLoader, ProgressBar, Spinner } from '@/components/ui';
+import { Alert, Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState, ErrorState, PageLoader, ProgressBar, ZoomableImage } from '@/components/ui';
 import { cn, formatDateTime, formatDuration } from '@/lib/utils';
 import { getErrorMessage, isUnavailableError } from '@/lib/errors';
 import { EXAM_SUBMIT_GRACE_MINUTES } from '@/lib/constants';
@@ -43,7 +42,7 @@ interface ExamIntro {
   enrolled: boolean;
 }
 
-type Stage = 'intro' | 'taking' | 'grading';
+type Stage = 'intro' | 'taking';
 
 const answersKey = (attemptId: string) => `el-shamy:exam-answers:${attemptId}`;
 
@@ -71,7 +70,6 @@ export default function ExamPage() {
   const [remaining, setRemaining] = useState(0);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [gradingNotice, setGradingNotice] = useState<string | null>(null);
   const submittedRef = useRef(false);
 
   const { data, loading, error, reload } = useAsync<ExamIntro | null>(async () => {
@@ -100,7 +98,7 @@ export default function ExamPage() {
 
   useDocumentMeta({
     title: data ? data.exam.title : 'الامتحان',
-    description: 'امتحان إلكتروني بتصحيح فوري على منصة الشامي.',
+    description: 'امتحان إلكتروني على منصة الشامي.',
     noIndex: true,
   });
 
@@ -130,7 +128,6 @@ export default function ExamPage() {
     submittedRef.current = true;
     setSubmitting(true);
     setConfirmSubmit(false);
-    setStage('grading');
     try {
       await submitAttempt(attempt.id, answers);
       try {
@@ -138,13 +135,16 @@ export default function ExamPage() {
       } catch {
         // تجاهل
       }
+      // ننقل الطالب لصفحة النتيجة فوراً: تعرض «تم تسليم امتحانك» وتتحدث تلقائياً
+      // لحد ما المستر يراجع — بدل شاشة انتظار توهم إن التصحيح فوري.
+      navigate(`/exams/${attempt.examId}/result/${attempt.id}`, { replace: true });
     } catch (err) {
       submittedRef.current = false;
       setStage('taking');
       setSubmitting(false);
       toast.error(getErrorMessage(err, 'تعذّر تسليم الامتحان. تحقق من اتصالك وحاول مرة أخرى.'));
     }
-  }, [attempt, answers, toast]);
+  }, [attempt, answers, toast, navigate]);
 
   // المؤقت التنازلي
   useEffect(() => {
@@ -179,35 +179,6 @@ export default function ExamPage() {
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
   }, [stage]);
-
-  // انتظار التصحيح التلقائي (يعمل من متصفح المستر — قد يستغرق حتى يدخل للمنصة)
-  useEffect(() => {
-    if (stage !== 'grading' || !attempt) return;
-    setGradingNotice(null);
-    let finished = false;
-    const unsubscribe = subscribeAttempt(
-      attempt.id,
-      (updated) => {
-        if (finished || !updated) return;
-        if (updated.status === 'graded') {
-          finished = true;
-          navigate(`/exams/${attempt.examId}/result/${attempt.id}`, { replace: true });
-        }
-      },
-      () => setGradingNotice('تعذّر متابعة حالة التصحيح. أعد تحميل الصفحة بعد قليل.'),
-    );
-    const timeout = setTimeout(() => {
-      if (finished) return;
-      setGradingNotice(
-        'تم تسليم إجابتك بنجاح. يُصحَّح الامتحان تلقائياً من لوحة المستر، وستظهر النتيجة هنا فور جاهزيتها دون إعادة تحميل الصفحة.',
-      );
-    }, 10_000);
-    return () => {
-      finished = true;
-      clearTimeout(timeout);
-      unsubscribe();
-    };
-  }, [stage, attempt, navigate]);
 
   const answeredCount = useMemo(() => Object.keys(answers).length, [answers]);
 
@@ -252,7 +223,9 @@ export default function ExamPage() {
     (item) => item.status === 'in_progress' && item.expiresAt.toMillis() + EXAM_SUBMIT_GRACE_MINUTES * 60_000 > Date.now(),
   );
   const gradedAttempts = attempts.filter((item) => item.status === 'graded');
-  const canStart = enrolled && watchUnlocked && (attemptsLeft > 0 || Boolean(inProgressAttempt));
+  // محاولة سُلّمت ولسه المستر ما صحّحهاش — القاعدة بتقفل بدء محاولة جديدة لحد ما تتصحّح.
+  const pendingAttempt = attempts.find((item) => item.status === 'submitted');
+  const canStart = enrolled && watchUnlocked && !pendingAttempt && (attemptsLeft > 0 || Boolean(inProgressAttempt));
 
   /* ───────────────────────────── شاشة الامتحان ───────────────────────────── */
   if (stage === 'taking' && attempt) {
@@ -295,9 +268,16 @@ export default function ExamPage() {
                   </Badge>
                   <Badge variant="gold">{question.marks} درجة</Badge>
                 </div>
-                <h2 className="mt-4 text-base font-bold leading-relaxed sm:text-lg">{question.text}</h2>
+                {question.text && <h2 className="mt-4 text-base font-bold leading-relaxed sm:text-lg">{question.text}</h2>}
+                {question.imageUrl && (
+                  <ZoomableImage
+                    src={question.imageUrl}
+                    alt={question.text || `صورة السؤال ${current + 1}`}
+                    className="mt-4 max-h-[45vh] overflow-y-auto"
+                  />
+                )}
 
-                <div className="mt-5 space-y-3" role="radiogroup" aria-label={question.text}>
+                <div className="mt-5 space-y-3" role="radiogroup" aria-label={question.text || `السؤال ${current + 1}`}>
                   {question.options.map((option, index) => {
                     const selected = answers[question.id] === index;
                     return (
@@ -398,31 +378,13 @@ export default function ExamPage() {
           title="تسليم الامتحان؟"
           description={
             answeredCount === questions.length
-              ? 'بعد التسليم لن تتمكن من تعديل إجاباتك وسيتم تصحيح الامتحان فوراً.'
+              ? 'بعد التسليم لن تتمكن من تعديل إجاباتك. النتيجة تظهر بعد ما المستر يراجع محاولتك.'
               : `لديك ${questions.length - answeredCount} سؤال بدون إجابة. هل تريد التسليم الآن؟`
           }
           confirmLabel="تسليم الآن"
           variant="gold"
           loading={submitting}
         />
-      </div>
-    );
-  }
-
-  /* ───────────────────────────── انتظار التصحيح ───────────────────────────── */
-  if (stage === 'grading') {
-    return (
-      <div className="container-app flex min-h-[60vh] flex-col items-center justify-center py-16 text-center" role="status" aria-live="polite">
-        <Spinner className="h-11 w-11" />
-        <h1 className="mt-5 text-xl font-extrabold">جاري تصحيح الامتحان...</h1>
-        <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">يتم حساب درجتك وإضافة النقاط إلى رصيدك تلقائياً. لا تغلق الصفحة.</p>
-        {gradingNotice && (
-          <div className="mt-6 w-full max-w-md">
-            <Alert variant="info" title="بانتظار التصحيح">
-              {gradingNotice}
-            </Alert>
-          </div>
-        )}
       </div>
     );
   }
@@ -470,7 +432,7 @@ export default function ExamPage() {
         <ul className="mt-6 space-y-2 text-sm text-muted">
           <li className="flex items-start gap-2">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-gold-600 dark:text-gold-300" aria-hidden />
-            التصحيح فوري وتظهر النتيجة والإجابات الصحيحة بعد التسليم.
+            النتيجة تظهر بعد ما المستر يراجع محاولتك.
           </li>
           <li className="flex items-start gap-2">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-gold-600 dark:text-gold-300" aria-hidden />
@@ -511,6 +473,17 @@ export default function ExamPage() {
           </Alert>
         )}
 
+        {pendingAttempt && (
+          <Alert variant="info" className="mt-6" title="محاولتك السابقة بانتظار تصحيح المستر">
+            محاولتك السابقة بانتظار تصحيح المستر. أول ما تتصحح هتقدر تبدأ محاولة جديدة.
+            <div className="mt-3">
+              <ButtonLink to={`/exams/${exam.id}/result/${pendingAttempt.id}`} variant="outline" size="sm">
+                متابعة حالة النتيجة
+              </ButtonLink>
+            </div>
+          </Alert>
+        )}
+
         <div className="mt-7 flex flex-col gap-3 sm:flex-row">
           <Button
             variant="gold"
@@ -520,7 +493,11 @@ export default function ExamPage() {
             disabled={!canStart}
             icon={canStart ? <Play className="h-5 w-5" aria-hidden /> : <Lock className="h-5 w-5" aria-hidden />}
           >
-            {inProgressAttempt ? 'متابعة المحاولة الجارية' : 'ابدأ الامتحان'}
+            {pendingAttempt
+              ? 'بانتظار تصحيح المستر'
+              : inProgressAttempt
+                ? 'متابعة المحاولة الجارية'
+                : 'ابدأ الامتحان'}
           </Button>
           {progress && progress.attemptsUsed > 0 && (
             <span className="inline-flex items-center gap-2 text-sm text-muted">

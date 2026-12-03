@@ -1,5 +1,5 @@
 import { backend } from '@/lib/backend';
-import { EXAM_SUBMIT_GRACE_MINUTES } from '@/lib/constants';
+import { EXAM_SUBMIT_GRACE_MINUTES, MAX_QUESTION_IMAGE_CHARS } from '@/lib/constants';
 import { where, type DocData, type Unsubscribe } from '@/lib/db/types';
 import { byNewest, paginate } from '@/lib/db/clientQuery';
 import { generateId } from '@/lib/utils';
@@ -12,6 +12,7 @@ import type {
   QuestionKey,
   QuestionType,
   QuestionWithKey,
+  RevealMode,
 } from '@/types/models';
 
 const { db } = backend;
@@ -25,6 +26,9 @@ export interface ExamInput {
   attemptsAllowed: number;
   minWatchPercent: number;
   passPercent: number;
+  /** متى تظهر الإجابات الصحيحة — المصدر الوحيد (الافتراضي after_last) */
+  revealMode: RevealMode;
+  /** للتوافق فقط: يتكتب تلقائياً = (revealMode === 'after_first') ومش بيتحكم في حاجة */
   revealAnswers: boolean;
   published: boolean;
 }
@@ -32,6 +36,8 @@ export interface ExamInput {
 export interface QuestionInput {
   id?: string;
   text: string;
+  /** صورة السؤال (data URL مضغوط ≤ MAX_QUESTION_IMAGE_CHARS) — السؤال نص و/أو صورة */
+  imageUrl?: string;
   type: QuestionType;
   options: string[];
   correctIndex: number;
@@ -273,6 +279,13 @@ async function refreshExamCounts(examId: string): Promise<void> {
 }
 
 export async function saveQuestion(examId: string, input: QuestionInput): Promise<void> {
+  // سؤال فاضي (لا نص ولا صورة) ممنوع — السؤال لازم يكون نص و/أو صورة
+  if (!input.text.trim() && !input.imageUrl) {
+    throw new Error('اكتب نص السؤال أو ارفع صورة له — مش ينفع سؤال من غير حاجة.');
+  }
+  if (input.imageUrl && input.imageUrl.length > MAX_QUESTION_IMAGE_CHARS) {
+    throw new Error('صورة السؤال كبيرة جداً حتى بعد الضغط. جرّب صورة أصغر أو أوضح.');
+  }
   const snap = await db.getDocs<Question>(db.query(db.collection(`exams/${examId}/questions`)));
   const isNew = !input.id;
   const id = input.id ?? generateId();
@@ -287,6 +300,7 @@ export async function saveQuestion(examId: string, input: QuestionInput): Promis
       id,
       examId,
       text: input.text.trim(),
+      ...(input.imageUrl ? { imageUrl: input.imageUrl } : {}),
       type: input.type,
       options: input.options.map((option) => option.trim()),
       marks: input.marks,

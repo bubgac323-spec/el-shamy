@@ -1067,6 +1067,10 @@ export function YouTubePlayer({
                       {rate === speed && <span aria-hidden>✓</span>}
                     </button>
                   ))}
+                  {/* يوتيوب أغلق واجهة اختيار الجودة سنة 2019 — الجودة تلقائية حسب سرعة النت */}
+                  <p className="border-t border-white/10 px-3 py-2 text-[11px] leading-relaxed text-white/60">
+                    الجودة بتتظبط أوتوماتيك حسب النت.
+                  </p>
                 </div>
               )}
             </div>

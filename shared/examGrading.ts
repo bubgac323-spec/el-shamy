@@ -5,12 +5,17 @@
 
 export type QuestionType = 'mcq' | 'true_false';
 
+/** متى تظهر الإجابات الصحيحة للطالب */
+export type RevealMode = 'after_first' | 'after_last';
+
 export interface GradableQuestion {
   id: string;
   text: string;
   type: QuestionType;
   options: string[];
   marks: number;
+  /** صورة السؤال (اختيارية) — لازم تتنقل للمراجعة كمان */
+  imageUrl?: string;
 }
 
 export interface GradableKey {
@@ -21,6 +26,8 @@ export interface GradableKey {
 export interface ReviewItem {
   questionId: string;
   text: string;
+  /** صورة السؤال — تظهر في المراجعة لو كان السؤال بالصورة فقط أو مع نص */
+  imageUrl?: string;
   type: QuestionType;
   options: string[];
   chosenIndex: number | null;
@@ -55,6 +62,20 @@ export function calculateExamPoints(correctCount: number, totalQuestions: number
   return base + bonus;
 }
 
+/**
+ * هل تظهر الإجابات الصحيحة للمحاولة دي؟
+ * - after_first: بعد أول محاولة مصحّحة (أي عدد محاولات > 0).
+ * - after_last (الافتراضي لو الحقل مش موجود): بعد آخر محاولة مسموحة فقط.
+ */
+export function shouldRevealReview(
+  mode: RevealMode | undefined,
+  attemptsUsed: number,
+  attemptsAllowed: number,
+): boolean {
+  if (mode === 'after_first') return attemptsUsed >= 1;
+  return attemptsAllowed > 0 && attemptsUsed >= attemptsAllowed;
+}
+
 export function normalizeAnswer(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
 }
@@ -68,8 +89,9 @@ export function gradeAttempt(
   keys: Record<string, GradableKey>,
   answers: Record<string, unknown>,
   passPercent: number,
-  revealAnswers: boolean,
+  options: { revealMode?: RevealMode; attemptsUsed: number; attemptsAllowed: number },
 ): GradeResult {
+  const revealAnswers = shouldRevealReview(options.revealMode, options.attemptsUsed, options.attemptsAllowed);
   const ordered = [...questions].sort((a, b) => a.id.localeCompare(b.id));
   let correctCount = 0;
   let totalMarks = 0;
@@ -91,6 +113,7 @@ export function gradeAttempt(
       review.push({
         questionId: q.id,
         text: q.text,
+        imageUrl: q.imageUrl,
         type: q.type,
         options: q.options,
         chosenIndex,

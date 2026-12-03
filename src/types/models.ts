@@ -109,6 +109,9 @@ export interface LectureSecret {
 
 export type QuestionType = 'mcq' | 'true_false';
 
+/** متى تظهر الإجابات الصحيحة: بعد أول محاولة أو بعد آخر محاولة مسموحة */
+export type RevealMode = 'after_first' | 'after_last';
+
 export interface ExamStats {
   submissions: number;
   sumScore: number;
@@ -129,7 +132,16 @@ export interface Exam {
   passPercent: number;
   questionCount: number;
   totalMarks: number;
-  /** إظهار الإجابات الصحيحة للطالب بعد التسليم */
+  /**
+   * متى تظهر الإجابات الصحيحة للطالب — المصدر الوحيد للحقيقة:
+   *  - after_first: بعد أول محاولة مصحّحة.
+   *  - after_last: بعد آخر محاولة مسموحة فقط (الافتراضي لو الحقل مش موجود).
+   */
+  revealMode: RevealMode;
+  /**
+   * @deprecated للتوافق فقط — كان يتحكم في ظهور الإجابات قبل revealMode،
+   * دلوقتي بيتحفظ كنقطة توافق (revealMode == 'after_first') ومش بيتحكم في أي حاجة.
+   */
   revealAnswers: boolean;
   published: boolean;
   stats: ExamStats;
@@ -140,7 +152,10 @@ export interface Exam {
 export interface Question {
   id: string;
   examId: string;
+  /** نص السؤال — ممكن يكون فاضي لو السؤال صورة فقط (بس لازم واحد منهم على الأقل) */
   text: string;
+  /** صورة السؤال (data URL ≤ MAX_QUESTION_IMAGE_CHARS) — اختيارية */
+  imageUrl?: string;
   type: QuestionType;
   options: string[];
   marks: number;

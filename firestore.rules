@@ -249,6 +249,22 @@ service cloud.firestore {
         && d.gradedAt == null;
     }
 
+    // المحاولة السابقة (n-1) — إن وُجدت — لازم تكون مصحّحة قبل بدء محاولة جديدة.
+    // استثناء وحيد: محاولة جارية انتهت مهلتها + مهلة التسليم (10 دقائق) بدون تسليم،
+    // فمسار الطالب لا يعلق للأبد لو انقطع النت أو قفل المتصفح.
+    function previousAttemptAllowsNew(previousId, attemptNumber) {
+      return attemptNumber <= 1
+        || !exists(/databases/$(database)/documents/examAttempts/$(previousId))
+        || get(/databases/$(database)/documents/examAttempts/$(previousId)).data.status == 'graded'
+        || (
+          get(/databases/$(database)/documents/examAttempts/$(previousId)).data.status == 'in_progress'
+          && request.time
+            > get(/databases/$(database)/documents/examAttempts/$(previousId)).data.expiresAt
+              + duration.value(10, 'minutes')
+        );
+      // ملاحظة: حالة «submitted» تمنع البدء حتى يصحّحها المستر.
+    }
+
     function validNewAttempt(attemptId) {
       let d = request.resource.data;
       let exam = get(/databases/$(database)/documents/exams/$(d.examId)).data;
@@ -257,6 +273,8 @@ service cloud.firestore {
         ? get(/databases/$(database)/documents/examProgress/$(examProgressId)).data.attemptsUsed
         : 0;
       let lectureProgressId = request.auth.uid + '_' + exam.lectureId;
+      // معرّف المحاولة السابقة بنفس طريقة بناء المعرّف في المتصفح
+      let previousId = request.auth.uid + '_' + d.examId + '_' + string(d.attemptNumber - 1);
 
       return validAttemptShape(attemptId)
         && exam.published == true
@@ -264,6 +282,7 @@ service cloud.firestore {
         // الرقم التالي بعد آخر محاولة (المحاولات المنتهية بدون تسليم لا تُحتسب في عدّاد التصحيح)
         && d.attemptNumber > used
         && d.attemptNumber <= exam.attemptsAllowed
+        && previousAttemptAllowsNew(previousId, d.attemptNumber)
         && isEnrolled(d.courseId)
         // الامتحان مقفول حتى يشاهد الطالب النسبة المطلوبة من فيديو المحاضرة
         && exists(/databases/$(database)/documents/progress/$(lectureProgressId))

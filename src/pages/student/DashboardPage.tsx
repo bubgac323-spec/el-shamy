@@ -23,7 +23,8 @@ import { getMyGroups, getOpenSessions } from '@/services/attendance';
 import { isProfileComplete } from '@/services/users';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
-import { Alert, Avatar, Badge, ButtonLink, Card, EmptyState, ErrorState, PageLoader, ProgressBar, StatCard } from '@/components/ui';
+import { Alert, Avatar, Badge, ButtonLink, Card, EmptyState, ErrorState, PageLoader, StatCard } from '@/components/ui';
+import { CourseCompletionBar } from '@/components/student/CourseCompletionBar';
 import { GRADE_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '@/lib/constants';
 import { courseImageUrl, daysRemaining, formatDate, formatDuration, formatNumber, formatRelativeTime } from '@/lib/utils';
 import type { AttendanceSession, CourseBundle, CourseProgress, ExamAttempt, Group, GroupMember, PaymentRequest, Subscription, WatchState } from '@/types/models';
@@ -257,11 +258,11 @@ export default function DashboardPage() {
                     </div>
                   </div>
 
-                  <ProgressBar
-                    value={card.progress?.percent ?? 0}
-                    showLabel
-                    label={`${card.progress?.completedLectures ?? 0} من ${card.bundle.lectures.length} محاضرة`}
+                  <CourseCompletionBar
+                    completed={card.progress?.completedLectures ?? 0}
+                    total={card.bundle.lectures.length}
                     className="mt-4"
+                    compact
                   />
 
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">

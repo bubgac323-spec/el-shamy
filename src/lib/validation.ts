@@ -157,7 +157,7 @@ export const examSchema = z.object({
   attemptsAllowed: z.coerce.number({ invalid_type_error: 'أدخل عدداً صحيحاً' }).int('أدخل عدداً صحيحاً').min(1, 'محاولة واحدة على الأقل').max(10, '10 محاولات كحد أقصى'),
   minWatchPercent: z.coerce.number({ invalid_type_error: 'أدخل نسبة صحيحة' }).int('أدخل عدداً صحيحاً').min(0, '0% على الأقل').max(100, '100% كحد أقصى'),
   passPercent: z.coerce.number({ invalid_type_error: 'أدخل نسبة صحيحة' }).int('أدخل عدداً صحيحاً').min(1, '1% على الأقل').max(100, '100% كحد أقصى'),
-  revealAnswers: z.boolean(),
+  revealMode: z.enum(['after_first', 'after_last'], { errorMap: () => ({ message: 'اختر وقت إظهار الإجابات' }) }),
   published: z.boolean(),
 });
 
@@ -165,12 +165,18 @@ export type ExamValues = z.infer<typeof examSchema>;
 
 export const questionSchema = z
   .object({
-    text: z.string().trim().min(5, 'نص السؤال مطلوب'),
+    // السؤال نص و/أو صورة — واحد منهم على الأقل (ملف الصورة يتفحص في الفورم نفسه)
+    text: z.string().trim().max(1000, 'نص السؤال طويل جداً'),
+    imageUrl: z.string().optional(),
     type: z.enum(['mcq', 'true_false'], { errorMap: () => ({ message: 'اختر نوع السؤال' }) }),
     options: z.array(z.string().trim().min(1, 'لا تترك خياراً فارغاً')),
     correctIndex: z.coerce.number({ invalid_type_error: 'حدد الإجابة الصحيحة' }).int().min(0, 'حدد الإجابة الصحيحة'),
     explanation: z.string().trim().max(600, 'الشرح طويل جداً'),
     marks: z.coerce.number({ invalid_type_error: 'أدخل درجة صحيحة' }).int('أدخل عدداً صحيحاً').min(1, 'درجة واحدة على الأقل').max(20, '20 درجة كحد أقصى'),
+  })
+  .refine((data) => data.text.trim().length > 0 || Boolean(data.imageUrl), {
+    path: ['text'],
+    message: 'اكتب نص السؤال أو ارفع صورة له',
   })
   .refine((data) => data.correctIndex < data.options.length, {
     path: ['correctIndex'],
