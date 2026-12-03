@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CreditCard, Eye, Receipt, Trash2, X } from 'lucide-react';
+import { CreditCard, Eye, Receipt, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { cancelPaymentRequest, subscribeMyPaymentRequests } from '@/services/payments';
 import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '@/lib/constants';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
-import { Alert, Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState, Modal } from '@/components/ui';
+import { Alert, Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState } from '@/components/ui';
+import { ReceiptPreviewModal } from '@/components/payments/ReceiptPreviewModal';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 import { getErrorMessage } from '@/lib/errors';
 import type { PaymentRequest } from '@/types/models';
@@ -16,7 +17,7 @@ export default function StudentPaymentsPage() {
   const toast = useToast();
   const [requests, setRequests] = useState<PaymentRequest[]>([]);
   const [loading, setLoading] = useState(true);
-  const [preview, setPreview] = useState<{ url: string; request: PaymentRequest } | null>(null);
+  const [preview, setPreview] = useState<PaymentRequest | null>(null);
   const [cancelTarget, setCancelTarget] = useState<PaymentRequest | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -44,7 +45,7 @@ export default function StudentPaymentsPage() {
       toast.error('لا توجد صورة إيصال مرفقة بهذا الطلب.');
       return;
     }
-    setPreview({ url: request.receiptUrl, request });
+    setPreview(request);
   };
 
   const handleCancel = async () => {
@@ -136,20 +137,19 @@ export default function StudentPaymentsPage() {
         )}
       </div>
 
-      <Modal
+      <ReceiptPreviewModal
         open={Boolean(preview)}
         onClose={() => setPreview(null)}
-        title="إيصال التحويل"
-        description={preview ? `${preview.request.courseTitle} — ${formatCurrency(preview.request.amount)}` : undefined}
-        size="lg"
-      >
-        {preview && <img src={preview.url} alt="إيصال التحويل" className="mx-auto max-h-[70vh] w-auto rounded-2xl border border-line object-contain" />}
-        <div className="mt-4 flex justify-end">
-          <Button variant="ghost" onClick={() => setPreview(null)} icon={<X className="h-4 w-4" aria-hidden />}>
-            إغلاق
-          </Button>
-        </div>
-      </Modal>
+        receiptUrl={preview?.receiptUrl}
+        description={preview ? `${preview.courseTitle} — ${formatCurrency(preview.amount)}` : undefined}
+        footer={
+          <div className="flex justify-end">
+            <Button variant="ghost" onClick={() => setPreview(null)}>
+              إغلاق
+            </Button>
+          </div>
+        }
+      />
 
       <ConfirmDialog
         open={Boolean(cancelTarget)}

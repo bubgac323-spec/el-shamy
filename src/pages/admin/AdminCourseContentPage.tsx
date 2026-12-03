@@ -42,6 +42,7 @@ import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { emitStatsRefresh } from '@/lib/events';
 import { Alert, Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState, ErrorState, Field, Input, LoadingBlock, Modal, Select, Switch, Textarea } from '@/components/ui';
 import { cn } from '@/lib/utils';
+import { UnlistedNotice } from '@/components/admin/AdminFields';
 import { getErrorMessage } from '@/lib/errors';
 import type { Attachment, CourseBundle, CourseSection, Lecture, LectureSecret } from '@/types/models';
 
@@ -237,12 +238,13 @@ function LectureModal({
           </Field>
         </div>
 
+        <UnlistedNotice />
         <Field
           label="رابط أو معرّف فيديو يوتيوب"
           error={errors.videoId?.message}
           required
           htmlFor="lecture-video"
-          hint="يقبل أي رابط يوتيوب (watch أو youtu.be أو embed أو shorts) أو المعرّف مباشرة — الفيديو يجب أن يكون Unlisted (غير مدرج) ومسموحاً بالتضمين"
+          hint="يقبل أي رابط يوتيوب (watch أو youtu.be أو embed أو shorts) أو المعرّف مباشرة — ومسموحاً بالتضمين"
         >
           <Input id="lecture-video" dir="ltr" placeholder="dQw4w9WgXcQ" className="text-start font-mono" invalid={Boolean(errors.videoId)} {...register('videoId')} />
         </Field>

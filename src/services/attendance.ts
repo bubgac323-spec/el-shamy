@@ -24,14 +24,34 @@ export interface GroupInput {
   active: boolean;
 }
 
+/** أبجدية كود الحضور: أرقام وحروف إنجليزية بلا الحروف المتشابهة (O/0، I/1، L) لتفادي أخطاء الكتابة */
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+/** طول كود الحضور — 6 حروف/أرقام على الأقل (8 مواضع = احتمال تخمين أقل من 1 من 10^11) */
+export const ATTENDANCE_CODE_LENGTH = 8;
+
+/**
+ * كود عشوائي آمن تشفيرياً بـ crypto.getRandomValues مع رفض القيم الخارجة عن المضاعف
+ * (rejection sampling) حتى لا تكون بعض الحروف أكثر احتمالاً من غيرها.
+ */
 function generateCode(): string {
-  const array = new Uint32Array(1);
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(array);
-  } else {
-    array[0] = Math.floor(Math.random() * 1_000_000_000);
+  const size = CODE_ALPHABET.length;
+  const highest = Math.floor(256 / size) * size;
+  let code = '';
+  while (code.length < ATTENDANCE_CODE_LENGTH) {
+    const bytes = new Uint8Array(CODE_ALPHABET.length);
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      crypto.getRandomValues(bytes);
+    } else {
+      // بيئة بلا crypto (نادرة جداً) — نتوقف بخطأ واضح بدل توليد كود ضعيف قابل للتخمين
+      throw new Error('تعذّر توليد كود حضور آمن في هذا المتصفح. حدّث المتصفح ثم أعد المحاولة.');
+    }
+    for (const byte of bytes) {
+      if (byte >= highest) continue;
+      code += CODE_ALPHABET[byte % size];
+      if (code.length === ATTENDANCE_CODE_LENGTH) break;
+    }
   }
-  return String(100_000 + (array[0] % 900_000));
+  return code;
 }
 
 async function generateUniqueCode(): Promise<string> {
@@ -94,7 +114,8 @@ export async function submitAttendanceCode(
     sessionTitle: session.title,
     uid: user.uid,
     userName: user.name,
-    code: code.trim(),
+    // مقارنة القواعد حرفية: نطبّع الكود لحروف كبيرة حتى لا يختلف A7k2 عن A7K2
+    code: code.trim().toUpperCase(),
     createdAt: db.serverTimestamp(),
     points: 0,
   });

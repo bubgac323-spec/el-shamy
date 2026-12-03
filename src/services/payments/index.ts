@@ -2,6 +2,7 @@ import { backend } from '@/lib/backend';
 import { where, type DocData, type Unsubscribe } from '@/lib/db/types';
 import { byNewest, paginate } from '@/lib/db/clientQuery';
 import { formatDate, generateId } from '@/lib/utils';
+import { MAX_PENDING_PAYMENT_REQUESTS } from '@/lib/constants';
 import { manualTransferProvider } from './manualProvider';
 import { buildSubscription } from '../subscriptions';
 import type { AppUser, Course, Page, PaymentRequest, PaymentStatus, Subscription } from '@/types/models';
@@ -37,7 +38,20 @@ paymentService.register(manualTransferProvider);
 paymentService.setActive(manualTransferProvider.id);
 
 export async function submitPayment(input: CreatePaymentInput): Promise<PaymentSubmission> {
+  // حد أقصى للطلبات المفتوحة: يمنع إغراق لوحة المراجعة وتكرار الصور في مستندات كثيرة
+  const pending = await countPendingRequests(input.user.uid);
+  if (pending >= MAX_PENDING_PAYMENT_REQUESTS) {
+    throw new Error(
+      `لديك ${pending} طلبات دفع قيد المراجعة. انتظر رد الإدارة أو ألغِ طلباً من صفحة «طلبات الدفع» قبل إرسال طلب جديد.`,
+    );
+  }
   return paymentService.active.submit(input);
+}
+
+/** عدد طلبات الدفع قيد المراجعة للطالب (استعلام واحد على uid ثم عدّ في المتصفح) */
+export async function countPendingRequests(uid: string): Promise<number> {
+  const snap = await db.getDocs<PaymentRequest>(db.query(db.collection('paymentRequests'), where('uid', '==', uid)));
+  return snap.docs.filter((doc) => (doc.data() as PaymentRequest).status === 'pending').length;
 }
 
 /**

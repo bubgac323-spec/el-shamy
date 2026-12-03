@@ -103,7 +103,10 @@ export async function ensureUserProfile(seed: AuthProfileSeed): Promise<'created
   });
 }
 
-/** يسجّل هذا الجهاز كجهاز وحيد للحساب (يُخرج أي جهاز آخر) */
+/**
+ * أول تسجيل دخول: يربط هذا الجهاز بالحساب. مسموح مرة واحدة فقط (المستند بلا جهاز،
+ * أو بعد إعادة تعيين الجهاز من الأدمن) — وبعد ذلك تغيير الجهاز من لوحة الأدمن فقط.
+ */
 export async function claimDevice(uid: string): Promise<void> {
   await db.updateDoc(db.doc(`users/${uid}`), {
     deviceId: getDeviceId(),
@@ -111,6 +114,15 @@ export async function claimDevice(uid: string): Promise<void> {
     deviceUpdatedAt: db.serverTimestamp(),
     updatedAt: db.serverTimestamp(),
   });
+}
+
+/**
+ * هل نحتاج ربط هذا الجهاز بالحساب؟
+ * نعم فقط عندما لا يكون للمستند جهاز مسجّل (أول دخول) أو أعاده الأدمن للصفر.
+ * مستند مسجَّل بجهاز مختلف يعني الدخول من جهاز آخر (أو مستند قديم قبل تفعيل القفل) — لا نلمسه.
+ */
+export function needsDeviceClaim(user: Pick<AppUser, 'deviceId'>): boolean {
+  return !user.deviceId || !user.deviceId.trim();
 }
 
 export async function updateUserProfile(uid: string, input: ProfileInput): Promise<void> {

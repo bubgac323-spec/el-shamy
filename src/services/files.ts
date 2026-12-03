@@ -102,6 +102,8 @@ export async function compressImage(file: Blob, options: CompressOptions = {}): 
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
   if (!blob) throw new Error('تعذّر ضغط الصورة.');
+  // بعض المتصفحات القديمة لا تدعم WEBP — نحوّلها JPEG حتى تبقى قاعدة الإيصال (jpeg/png/webp) محققة
+  if (blob.type !== 'image/webp') return new Blob([blob], { type: 'image/jpeg' });
   return blob;
 }
 
@@ -166,11 +168,17 @@ export async function prepareImage(file: File): Promise<string> {
  * حدّ حجم المستند في Firestore هو 1 ميجابايت، لذلك نضغط الصورة ونتحقق من الطول النهائي.
  */
 export async function prepareReceipt(file: File): Promise<string> {
-  if (!file.type.startsWith('image/')) throw new Error('يُرجى اختيار صورة للإيصال (JPG أو PNG).');
+  const type = file.type.toLowerCase();
+  const extensionOk = /\.(jpe?g|png|webp)$/i.test(file.name);
+  if (!ALLOWED_IMAGE_TYPES.includes(type) && !(type === '' && extensionOk)) {
+    throw new Error('يُرجى اختيار صورة الإيصال بصيغة JPG أو PNG أو WEBP فقط.');
+  }
   if (file.size > MAX_RECEIPT_BYTES) throw new Error('حجم الصورة أكبر من 3 ميجابايت.');
 
+  // نبدأ من دقة أوضح لأن لقطة الشاشة تحتاج قراءة الأرقام، ثم نُنزل تدريجياً حتى تدخل في حدّ المستند
   const attempts: CompressOptions[] = [
-    { maxWidth: 1200, maxHeight: 1200, quality: 0.72 },
+    { maxWidth: 1400, maxHeight: 1400, quality: 0.72 },
+    { maxWidth: 1100, maxHeight: 1100, quality: 0.6 },
     { maxWidth: 900, maxHeight: 900, quality: 0.55 },
     { maxWidth: 700, maxHeight: 700, quality: 0.45 },
   ];
@@ -178,7 +186,8 @@ export async function prepareReceipt(file: File): Promise<string> {
   let dataUrl = '';
   for (const options of attempts) {
     dataUrl = await blobToDataUrl(await compressImage(file, options));
-    if (dataUrl.length <= MAX_RECEIPT_DATA_URL_CHARS) return dataUrl;
+    // نحفظ الإيصال كـ data URL ولا نقبل أي رابط آخر — والقواعد ترفض غير صور jpeg/png/webp كذلك
+    if (isImageDataUrl(dataUrl) && dataUrl.length <= MAX_RECEIPT_DATA_URL_CHARS) return dataUrl;
   }
   throw new Error('الصورة كبيرة جداً حتى بعد الضغط. اختر صورة أصغر أو أعد تصوير الإيصال.');
 }

@@ -8,11 +8,11 @@ import { useToast } from '@/contexts/ToastContext';
 import { usePaymentSettings } from '@/hooks/usePaymentSettings';
 import { getCourseBundle } from '@/services/courses';
 import { getMySubscriptions, isSubscriptionActive, subscriptionDurationLabel } from '@/services/subscriptions';
-import { hasPendingRequest, paymentService, submitPayment } from '@/services/payments';
+import { countPendingRequests, hasPendingRequest, paymentService, submitPayment } from '@/services/payments';
 import { prepareReceipt } from '@/services/files';
 import { isProfileComplete } from '@/services/users';
-import { MAX_RECEIPT_BYTES, PAYMENT_METHOD_LABEL } from '@/lib/constants';
-import { checkoutSchema, isImageUrl, type CheckoutValues } from '@/lib/validation';
+import { MAX_PENDING_PAYMENT_REQUESTS, MAX_RECEIPT_BYTES, PAYMENT_METHOD_LABEL } from '@/lib/constants';
+import { checkoutSchema, type CheckoutValues } from '@/lib/validation';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Alert, Badge, Button, ButtonLink, Card, EmptyState, ErrorState, Field, Input, PageLoader } from '@/components/ui';
@@ -24,6 +24,8 @@ interface CheckoutData {
   course: Course;
   alreadyEnrolled: boolean;
   pending: boolean;
+  /** عدد الطلبات المفتوحة للطالب — الحد الأقصى في MAX_PENDING_PAYMENT_REQUESTS */
+  pendingCount: number;
 }
 
 async function copyText(value: string): Promise<boolean> {
@@ -45,14 +47,13 @@ export default function CheckoutPage() {
 
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
-  const [receiptLink, setReceiptLink] = useState('');
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
 
   const { data, loading, error, reload } = useAsync<CheckoutData | null>(async () => {
     if (!profile) throw new Error('سجّل الدخول أولاً.');
-    const [bundle, subscriptions, pending] = await Promise.all([
+    const [bundle, subscriptions, pending, pendingCount] = await Promise.all([
       // كورس غير منشور أو غير موجود → حالة فارغة ودّية بدل رسالة خطأ
       getCourseBundle(courseId).catch((err: unknown) => {
         if (isUnavailableError(err)) return null;
@@ -60,10 +61,12 @@ export default function CheckoutPage() {
       }),
       getMySubscriptions(profile.uid),
       hasPendingRequest(profile.uid, courseId),
+      countPendingRequests(profile.uid),
     ]);
     if (!bundle) return null;
     const subscription = subscriptions.find((item) => item.courseId === courseId) ?? null;
-    return { course: bundle.course, alreadyEnrolled: isSubscriptionActive(subscription), pending };
+    // العدّاد نتيجة مباشرة من الخدمة — لا نمرّره بـ ?? 0 حتى لا يختفي تحذير الحد عند أي فشل
+    return { course: bundle.course, alreadyEnrolled: isSubscriptionActive(subscription), pending, pendingCount };
   }, [courseId, profile?.uid]);
 
   useDocumentMeta({ title: data ? `الاشتراك في ${data.course.title}` : 'الاشتراك', description: 'إتمام الاشتراك في الكورس.', noIndex: true });
@@ -102,8 +105,8 @@ export default function CheckoutPage() {
   const handleFile = (file: File | undefined) => {
     setReceiptError(null);
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setReceiptError('يُرجى اختيار صورة للإيصال (JPG أو PNG).');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type.toLowerCase())) {
+      setReceiptError('يُرجى اختيار صورة للإيصال بصيغة JPG أو PNG أو WEBP.');
       return;
     }
     if (file.size > MAX_RECEIPT_BYTES) {
@@ -121,20 +124,20 @@ export default function CheckoutPage() {
       toast.error('أكمل بيانات حسابك أولاً (رقم الموبايل والصف الدراسي).');
       return;
     }
-    const link = receiptLink.trim();
-    if (!link && !receiptFile) {
-      setReceiptError('اختر صورة إيصال التحويل أو الصق رابطها.');
+    if (tooManyPending) {
+      toast.error(`لديك ${pendingCount} طلبات قيد المراجعة — الحد الأقصى ${MAX_PENDING_PAYMENT_REQUESTS}. انتظر رد الإدارة أو ألغِ طلباً أولاً.`);
       return;
     }
-    if (link && !isImageUrl(link)) {
-      setReceiptError('رابط الإيصال غير صحيح. يجب أن يبدأ بـ https://');
+    if (!receiptFile) {
+      setReceiptError('أرفق صورة إيصال التحويل أولاً.');
       return;
     }
     setReceiptError(null);
     setUploading(true);
     try {
-      // بدون Firebase Storage: الإيصال إما رابط خارجي أو صورة مضغوطة تُحفظ داخل الطلب نفسه
-      const receiptUrl = link || (await prepareReceipt(receiptFile as File));
+      // بدون Firebase Storage: الإيصال صورة تُضغط داخل المتصفح وتُحفظ داخل الطلب نفسه.
+      // لا نقبل روابط خارجية حتى لا تتحول إلى صفحة يمكن أن يفتحها المستر بالخطأ.
+      const receiptUrl = await prepareReceipt(receiptFile);
       const submission = await submitPayment({
         user: profile,
         course: data.course,
@@ -182,7 +185,8 @@ export default function CheckoutPage() {
     );
   }
 
-  const { course, alreadyEnrolled, pending } = data;
+  const { course, alreadyEnrolled, pending, pendingCount } = data;
+  const tooManyPending = pendingCount >= MAX_PENDING_PAYMENT_REQUESTS;
 
   if (alreadyEnrolled && !submittedId) {
     return (
@@ -242,7 +246,17 @@ export default function CheckoutPage() {
           <h1 className="text-2xl font-black sm:text-3xl">الاشتراك في الكورس</h1>
           <p className="mt-2 text-sm text-muted">اتبع الخطوات بالأسفل لإتمام الاشتراك وتفعيل الكورس.</p>
 
-          {pending && (
+          {tooManyPending && (
+            <Alert variant="error" className="mt-5" title={`وصلت للحد الأقصى (${MAX_PENDING_PAYMENT_REQUESTS} طلبات قيد المراجعة)`}>
+              لا يمكن إرسال طلب جديد قبل مراجعة الطلبات الحالية. ألغِ طلباً من{' '}
+              <Link to="/dashboard/payments" className="font-bold underline">
+                صفحة طلبات الدفع
+              </Link>{' '}
+              ثم أعد المحاولة.
+            </Alert>
+          )}
+
+          {pending && !tooManyPending && (
             <Alert variant="warning" className="mt-5" title="لديك طلب قيد المراجعة لهذا الكورس">
               انتظر مراجعة الطلب الحالي قبل إرسال طلب جديد. يمكنك متابعة حالته من{' '}
               <Link to="/dashboard/payments" className="font-bold underline">
@@ -396,21 +410,10 @@ export default function CheckoutPage() {
                   <span className="text-xs text-muted">JPG أو PNG — بحد أقصى 3 ميجابايت</span>
                 </button>
               )}
-              <Field
-                className="mt-4"
-                label="أو الصق رابط صورة الإيصال (اختياري)"
-                htmlFor="receiptLink"
-                hint="لو كتبت رابطاً سيتم استخدامه بدل الصورة المختارة — يُقبل رابط مباشر أو رابط Google Drive."
-              >
-                <Input
-                  id="receiptLink"
-                  dir="ltr"
-                  className="text-start"
-                  placeholder="https://drive.google.com/file/d/.../view"
-                  value={receiptLink}
-                  onChange={(event) => setReceiptLink(event.target.value)}
-                />
-              </Field>
+              <p className="mt-3 flex items-start gap-1.5 text-xs text-muted">
+                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden />
+                الإيصال يُحفظ كصورة داخل طلبك ولا يمكن استبداله برابط خارجي. تأكد أن الصورة تخصّ التحويل فعلاً.
+              </p>
               {receiptError && <p className="mt-2 text-xs font-medium text-red-600 dark:text-red-400">{receiptError}</p>}
             </Card>
 
@@ -420,7 +423,7 @@ export default function CheckoutPage() {
               size="lg"
               fullWidth
               loading={isSubmitting || uploading}
-              disabled={pending || !transferReady}
+              disabled={pending || tooManyPending || !transferReady}
               icon={<Upload className="h-5 w-5" aria-hidden />}
             >
               إرسال طلب الاشتراك

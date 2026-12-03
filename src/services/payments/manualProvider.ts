@@ -1,6 +1,6 @@
 import { backend } from '@/lib/backend';
-import { PAYMENT_METHOD_LABEL } from '@/lib/constants';
-import { generateId, normalizePhone } from '@/lib/utils';
+import { MAX_RECEIPT_DATA_URL_CHARS, PAYMENT_METHOD_LABEL } from '@/lib/constants';
+import { generateId, isReceiptDataUrl, normalizePhone } from '@/lib/utils';
 import type { PaymentMethod } from '@/types/models';
 import type { CreatePaymentInput, PaymentInstructions, PaymentProvider, PaymentSubmission } from './types';
 
@@ -31,6 +31,14 @@ export const manualTransferProvider: PaymentProvider = {
   },
 
   async submit(input: CreatePaymentInput): Promise<PaymentSubmission> {
+    // الإيصال صورة فقط (jpeg/png/webp) — لا روابط خارجية تُعرض للمستر
+    const receipt = input.receiptUrl.trim();
+    if (!isReceiptDataUrl(receipt)) {
+      throw new Error('صورة الإيصال غير صالحة. أرفق صورة JPG أو PNG أو WEBP من جهازك.');
+    }
+    if (receipt.length > MAX_RECEIPT_DATA_URL_CHARS) {
+      throw new Error('حجم الإيصال كبير جداً. اختر صورة أوضح وأصغر ثم أعد المحاولة.');
+    }
     const id = generateId();
     // فودافون كاش: رقم موبايل ← نوحّده. إنستاباي: قد يكون عنوان دفع (name@instapay) ← نحفظه كما هو
     const sender = input.senderNumber.trim();
@@ -47,7 +55,7 @@ export const manualTransferProvider: PaymentProvider = {
       method: input.method,
       senderNumber,
       transactionRef: input.transactionRef.trim(),
-      receiptUrl: input.receiptUrl,
+      receiptUrl: receipt,
       status: 'pending',
       rejectionReason: null,
       createdAt: db.serverTimestamp(),

@@ -168,7 +168,7 @@ function SessionModal({ group, onClose, onCreated }: { group: Group; onClose: ()
       open
       onClose={onClose}
       title="حصة جديدة"
-      description={`${group.name} — سيتم توليد كود حضور من 6 أرقام.`}
+      description={`${group.name} — سيتم توليد كود حضور عشوائي من 8 حروف وأرقام.`}
       size="sm"
       footer={
         <>

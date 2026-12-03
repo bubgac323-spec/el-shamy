@@ -176,6 +176,14 @@ export function isImageDataUrl(value: string): boolean {
   return payload.length > 0 && /^[A-Za-z0-9+/]/.test(payload);
 }
 
+/**
+ * إيصال دفع كصورة base64 فقط — jpeg أو png أو webp.
+ * ممنوع https أو أي رابط آخر: الإيصالات تُعرض كصورة، والرابط الخارجي كان يفتح باب صفحات مزوّرة.
+ */
+export function isReceiptDataUrl(value: string): boolean {
+  return isImageDataUrl(value.trim());
+}
+
 /** الحجم التقريبي للمستند بالبايت كما يحسبه Firestore (UTF-8) */
 export function estimateDocumentBytes(data: unknown): number {
   try {
