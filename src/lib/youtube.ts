@@ -10,6 +10,15 @@ export interface YTPlayerInstance {
   getCurrentTime(): number;
   getDuration(): number;
   getPlayerState(): number;
+  getVideoLoadedFraction(): number;
+  mute(): void;
+  unMute(): void;
+  isMuted(): boolean;
+  setVolume(volume: number): void;
+  getVolume(): number;
+  setPlaybackRate(rate: number): void;
+  getPlaybackRate(): number;
+  getAvailablePlaybackRates(): number[];
   destroy(): void;
 }
 
@@ -100,18 +109,22 @@ export function loadYouTubeApi(): Promise<YTNamespace> {
   return apiPromise;
 }
 
-/** إعدادات المشغل الثابتة حسب المواصفات */
+/**
+ * إعدادات المشغل الثابتة حسب المواصفات:
+ * كل عناصر التحكم مخفية (controls=0) لأن المنصة تستخدم أزرارها الخاصة،
+ * واختصارات يوتيوب معطّلة (disablekb=1)، وبلا اقتراحات (rel=0) وبلا شعارات (modestbranding=1).
+ */
 export const YOUTUBE_HOST = HOST;
 export const YOUTUBE_PLAYER_VARS: Record<string, string | number | undefined> = {
   autoplay: 0,
-  controls: 1,
+  controls: 0,
   rel: 0,
   modestbranding: 1,
   playsinline: 1,
   iv_load_policy: 3,
-  fs: 1,
+  fs: 0,
   enablejsapi: 1,
-  disablekb: 0,
+  disablekb: 1,
 };
 
 export function youtubeErrorMessage(code: number): string {
@@ -132,30 +145,60 @@ export function youtubeErrorMessage(code: number): string {
   }
 }
 
-/** يستخرج معرّف الفيديو من رابط يوتيوب أو المعرّف مباشرة */
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+const YOUTUBE_HOSTS = new Set([
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'music.youtube.com',
+  'youtube-nocookie.com',
+  'www.youtube-nocookie.com',
+]);
+const PATH_MARKERS = new Set(['embed', 'shorts', 'live', 'v', 'e']);
+
+function validId(value: string | null | undefined): string | null {
+  return value && VIDEO_ID.test(value) ? value : null;
+}
+
+/**
+ * يستخرج معرّف الفيديو (11 حرفاً) من أي رابط يوتيوب أو المعرّف مباشرة:
+ * watch?v=…، youtu.be/…، embed/…، shorts/…، live/…، وروابط بدون بروتوكول، وكود تضمين iframe.
+ */
 export function extractYouTubeId(input: string): string | null {
   const value = input.trim();
-  if (/^[A-Za-z0-9_-]{11}$/.test(value)) return value;
+  if (!value) return null;
+  if (VIDEO_ID.test(value)) return value;
 
+  // كود تضمين كامل: <iframe src="https://www.youtube.com/embed/ID" …>
+  const embedMatch = value.match(/youtube(?:-nocookie)?\.com\/embed\/([A-Za-z0-9_-]{11})/);
+  if (embedMatch) return embedMatch[1];
+
+  // رابط بدون بروتوكول: youtube.com/watch?v=… أو youtu.be/…
+  const candidate = /^(https?:)?\/\//i.test(value) ? value : `https://${value}`;
+  let url: URL;
   try {
-    const url = new URL(value);
-    const host = url.hostname.replace(/^www\./, '');
-    if (host === 'youtu.be') {
-      const id = url.pathname.slice(1).split('/')[0];
-      return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
-    }
-    if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
-      const v = url.searchParams.get('v');
-      if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) return v;
-      const parts = url.pathname.split('/').filter(Boolean);
-      const marker = parts.findIndex((part) => part === 'embed' || part === 'shorts' || part === 'live');
-      if (marker >= 0 && parts[marker + 1] && /^[A-Za-z0-9_-]{11}$/.test(parts[marker + 1])) {
-        return parts[marker + 1];
-      }
-    }
+    url = new URL(candidate);
   } catch {
     return null;
   }
+
+  const host = url.hostname.toLowerCase();
+  if (host === 'youtu.be' || host === 'www.youtu.be') {
+    return validId(url.pathname.split('/').filter(Boolean)[0]);
+  }
+  if (!YOUTUBE_HOSTS.has(host)) return null;
+
+  const fromQuery = validId(url.searchParams.get('v'));
+  if (fromQuery) return fromQuery;
+
+  const parts = url.pathname.split('/').filter(Boolean);
+  const marker = parts.findIndex((part) => PATH_MARKERS.has(part));
+  if (marker >= 0) return validId(parts[marker + 1]);
+
+  // روابط مشاركة قديمة: /attribution_link?a=…&u=%2Fwatch%3Fv%3DID
+  const nested = url.searchParams.get('u');
+  if (nested) return extractYouTubeId(`https://www.youtube.com${nested.startsWith('/') ? '' : '/'}${nested}`);
+
   return null;
 }
 

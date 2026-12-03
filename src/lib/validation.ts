@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidEgyptianPhone } from './utils';
+import { isImageDataUrl, isValidEgyptianPhone } from './utils';
 import { extractYouTubeId } from './youtube';
 import type { Grade } from '@/types/models';
 
@@ -101,7 +101,7 @@ export const attendanceCodeSchema = z.object({
 
 /**
  * إضافة كورس: المطلوب فقط العنوان والصف والسعر — والباقي اختياري.
- * صورة الغلاف رابط URL (لا يوجد رفع ملفات)، ورابط يوتيوب اختياري يضيف أول محاضرة تلقائياً.
+ * صورة الغلاف تُرفع من الجهاز وتُصغَّر في المتصفح (بدون Firebase Storage)، ورابط يوتيوب اختياري يضيف أول محاضرة تلقائياً.
  */
 export const courseSchema = z.object({
   title: z.string().trim().min(5, 'عنوان الكورس مطلوب (5 أحرف على الأقل)').max(120, 'العنوان طويل جداً'),
@@ -112,7 +112,7 @@ export const courseSchema = z.object({
   imageUrl: z
     .string()
     .trim()
-    .refine((value) => value === '' || isImageUrl(value), 'أدخل رابط صورة صحيح يبدأ بـ https:// أو مساراً يبدأ بـ /images/'),
+    .refine((value) => value === '' || isImageUrl(value), 'الصورة غير صالحة. اختر صورة من الجهاز (JPG أو PNG أو WEBP).'),
   subscriptionType: z.enum(['monthly', 'term', 'year'], { errorMap: () => ({ message: 'اختر نوع الاشتراك' }) }),
   durationMonths: z.coerce.number({ invalid_type_error: 'أدخل عدد الشهور' }).int('أدخل عدداً صحيحاً').min(1, 'شهر واحد على الأقل').max(24, '24 شهراً كحد أقصى'),
   features: z.array(z.string().trim().min(1, 'لا تترك ميزة فارغة')).max(20, '20 ميزة كحد أقصى'),
@@ -207,7 +207,7 @@ export const settingsSchema = z.object({
   heroImageUrl: z
     .string()
     .trim()
-    .refine((value) => value === '' || isImageUrl(value), 'أدخل رابط صورة صحيح يبدأ بـ https:// أو اتركه فارغاً'),
+    .refine((value) => value === '' || isImageUrl(value), 'الصورة غير صالحة. اختر صورة من الجهاز (JPG أو PNG أو WEBP) أو اتركها فارغة.'),
   aboutTitle: z.string().trim().min(3, 'عنوان النبذة مطلوب'),
   bio: z.string().trim().min(30, 'اكتب نبذة عن المستر'),
   // بيانات التواصل والدفع اختيارية: فارغة = لا تظهر للزوار/الطلاب
@@ -265,11 +265,14 @@ export function arrayFieldError(error: unknown): string | undefined {
   return undefined;
 }
 
-/** رابط صورة: رابط http(s) أو صورة داخل الموقع (/images/...) */
+/**
+ * صورة صالحة: صورة مرفوعة من الجهاز (data URL بصيغة base64)، أو رابط http(s)، أو صورة داخل الموقع (/images/...).
+ */
 export function isImageUrl(value: string): boolean {
   const trimmed = value.trim();
   if (!trimmed) return false;
   if (trimmed.startsWith('/images/')) return true;
+  if (isImageDataUrl(trimmed)) return true;
   try {
     const url = new URL(trimmed);
     return url.protocol === 'https:' || url.protocol === 'http:';
@@ -278,7 +281,9 @@ export function isImageUrl(value: string): boolean {
   }
 }
 
-/** رابط ملف يفتحه الطالب (PDF أو صورة) */
+/** رابط ملف يفتحه الطالب في تبويب جديد (PDF أو صورة) — روابط http(s) فقط */
 export function isFileUrl(value: string): boolean {
-  return isImageUrl(value) && !value.trim().startsWith('/images/');
+  const trimmed = value.trim();
+  if (!isImageUrl(trimmed)) return false;
+  return !trimmed.startsWith('/images/') && !isImageDataUrl(trimmed);
 }

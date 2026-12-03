@@ -1,6 +1,6 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import { COURSE_IMAGE_FALLBACK } from './constants';
+import { COURSE_IMAGE_FALLBACK, MAX_DOCUMENT_BYTES } from './constants';
 import type { Timestamp } from '@/lib/db/types';
 
 export function cn(...inputs: ClassValue[]): string {
@@ -163,6 +163,40 @@ export function normalizeWhatsapp(input: string): string {
 /** رابط صورة الكورس — يعود للصورة الافتراضية إذا لم يحدد الأدمن رابطاً */
 export function courseImageUrl(url: string | null | undefined): string {
   return url?.trim() || COURSE_IMAGE_FALLBACK;
+}
+
+/**
+ * صورة مرفوعة من الجهاز ومخزّنة كـ base64 داخل Firestore (بدون Firebase Storage):
+ * data:image/jpeg;base64,… أو png أو webp.
+ */
+export function isImageDataUrl(value: string): boolean {
+  const match = /^data:image\/(jpeg|png|webp);base64,/.exec(value);
+  if (!match) return false;
+  const payload = value.slice(match[0].length);
+  return payload.length > 0 && /^[A-Za-z0-9+/]/.test(payload);
+}
+
+/** الحجم التقريبي للمستند بالبايت كما يحسبه Firestore (UTF-8) */
+export function estimateDocumentBytes(data: unknown): number {
+  try {
+    const json = JSON.stringify(data);
+    if (!json) return 0;
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(json).length;
+    return json.length;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * حدّ Firestore للمستند الواحد هو 1 ميجابايت — نتحقق قبل الكتابة حتى لا تفشل العملية برسالة إنجليزية غامضة.
+ * يرمي خطأً عربياً واضحاً إذا تجاوز الحجم الحد الآمن.
+ */
+export function assertDocumentSize(data: unknown, label = 'البيانات'): void {
+  const bytes = estimateDocumentBytes(data);
+  if (bytes > MAX_DOCUMENT_BYTES) {
+    throw new Error(`حجم ${label} كبير جداً (${formatFileSize(bytes)}) — الحد الأقصى 1 ميجابايت. اختر صورة أصغر أو قلّل النصوص الطويلة.`);
+  }
 }
 
 export function sleep(ms: number): Promise<void> {

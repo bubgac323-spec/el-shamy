@@ -207,6 +207,7 @@ export default function LecturePlayerPage() {
             <YouTubePlayer
               key={lectureId}
               videoId={secret.videoId}
+              title={lecture.title}
               watermarkText={`${profile?.name ?? ''} — ${formatPhone(profile?.phone ?? '')}`}
               initialPosition={lectureProgress?.lastPosition ?? 0}
               initialWatchedSeconds={lectureProgress?.watchedSeconds ?? 0}

@@ -173,7 +173,7 @@ export default function AdminSettingsPage() {
             value={heroImageUrl}
             onChange={(url) => setValue('heroImageUrl', url, { shouldValidate: true, shouldDirty: true })}
             error={errors.heroImageUrl?.message}
-            hint="اختياري — رابط صورة شخصية طولية (https://) أو رابط Google Drive. اتركه فارغاً لتظهر بطاقة بالاسم فقط"
+            hint="اختياري — صورة شخصية طولية. اتركها فارغة لتظهر بطاقة بالاسم فقط"
             aspect="aspect-[4/5]"
           />
         </div>
