@@ -176,7 +176,7 @@ function CourseFormModal({
           value={imageUrl}
           onChange={(url) => setValue('imageUrl', url, { shouldValidate: true })}
           error={errors.imageUrl?.message}
-          hint="اختياري — رابط صورة مباشر (https://) أو رابط Google Drive. بدون رابط تُستخدم صورة غلاف افتراضية"
+          hint="اختياري — بدون صورة تُستخدم صورة غلاف افتراضية"
         />
 
         <StringListField
@@ -197,7 +197,12 @@ function CourseFormModal({
               <Field label="عنوان المحاضرة" error={errors.firstLectureTitle?.message} htmlFor="course-lecture-title">
                 <Input id="course-lecture-title" placeholder="مثال: المحاضرة الأولى" invalid={Boolean(errors.firstLectureTitle)} {...register('firstLectureTitle')} />
               </Field>
-              <Field label="رابط فيديو يوتيوب" error={errors.firstLectureVideo?.message} htmlFor="course-lecture-video">
+              <Field
+                label="رابط فيديو يوتيوب"
+                error={errors.firstLectureVideo?.message}
+                htmlFor="course-lecture-video"
+                hint="يقبل أي رابط يوتيوب (watch أو youtu.be أو embed أو shorts). الفيديو يجب أن يكون Unlisted (غير مدرج) ومسموحاً بالتضمين"
+              >
                 <Input
                   id="course-lecture-video"
                   dir="ltr"

@@ -115,10 +115,38 @@ export const COURSE_IMAGE_FALLBACK = '/images/course-placeholder.svg';
  */
 export const ADMIN_BOOTSTRAP_DOMAINS: string[] = [];
 
+/* ───────────────────────────── مشغل الفيديو المخصّص ───────────────────────────── */
+
+/** مهلة إخفاء أزرار المشغل بعد آخر حركة للمستخدم */
+export const PLAYER_CONTROLS_HIDE_MS = 3000;
+/** مقدار التقديم والتأخير (بأزرار المشغل وبأسهم الكيبورد) بالثواني */
+export const PLAYER_SEEK_SECONDS = 10;
+/** سرعات التشغيل المتاحة في المشغل */
+export const PLAYER_SPEEDS: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+
+/* ───────────────────────────── رفع الصور من الجهاز ───────────────────────────── */
+
+/** أقصى عرض للصورة بعد التصغير في المتصفح (بالبكسل) */
+export const MAX_IMAGE_WIDTH = 800;
+/** جودة JPEG بعد التصغير */
+export const IMAGE_JPEG_QUALITY = 0.8;
+/** أقصى حجم لملف الصورة قبل التصغير */
+export const MAX_IMAGE_FILE_BYTES = 12 * 1024 * 1024;
+/** أقصى طول لـ data URL الصورة (base64) — يترك مساحة لبقية حقول المستند */
+export const MAX_IMAGE_DATA_URL_CHARS = 700_000;
+/** أقصى حجم آمن لمستند Firestore (الحد الحقيقي 1 MiB = 1,048,576 بايت) */
+export const MAX_DOCUMENT_BYTES = 900_000;
+/** أنواع الصور المقبولة */
+export const ALLOWED_IMAGE_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
+
 /** مفاتيح التخزين المحلي */
 export const STORAGE_KEYS = {
   deviceId: 'el-shamy:device-id',
   theme: 'el-shamy:theme',
   demoBannerDismissed: 'el-shamy:demo-banner-dismissed',
   cachePrefix: 'el-shamy:cache:',
+  playerVolume: 'el-shamy:player-volume',
+  playerMuted: 'el-shamy:player-muted',
+  playerSpeed: 'el-shamy:player-speed',
+  playerRotateTip: 'el-shamy:player-rotate-tip',
 } as const;

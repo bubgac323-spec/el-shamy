@@ -3,7 +3,7 @@ import { cachedFetch, invalidateCache } from '@/lib/cache';
 import { where } from '@/lib/db/types';
 import { COURSE_IMAGE_FALLBACK } from '@/lib/constants';
 import { extractYouTubeId } from '@/lib/youtube';
-import { generateId } from '@/lib/utils';
+import { assertDocumentSize, generateId } from '@/lib/utils';
 import { deleteExamCascade } from './exams';
 import { deletePaths } from './collections';
 import type {
@@ -139,17 +139,20 @@ export async function createCourse(input: CourseInput): Promise<string> {
   const now = db.serverTimestamp();
   const videoId = extractYouTubeId(input.firstLectureVideo ?? '');
   const { firstLectureTitle, firstLectureVideo: _video, ...course } = input;
-  await db.setDoc(db.doc(`courses/${id}`), {
+  const courseDoc = {
     ...course,
     id,
-    // بدون رفع ملفات: لو لم يضع الأدمن رابط صورة تُستخدم صورة الغلاف الافتراضية
+    // الصورة مرفوعة من الجهاز (base64) — لو لم يختر الأدمن صورة تُستخدم صورة الغلاف الافتراضية
     imageUrl: input.imageUrl.trim() || COURSE_IMAGE_FALLBACK,
     features: input.features.map((item) => item.trim()).filter(Boolean),
     sectionsCount: 0,
     lecturesCount: 0,
     createdAt: now,
     updatedAt: now,
-  });
+  };
+  // حدّ المستند في Firestore هو 1 ميجابايت — نتحقق قبل الكتابة حتى تظهر رسالة عربية واضحة
+  assertDocumentSize(courseDoc, 'بيانات الكورس');
+  await db.setDoc(db.doc(`courses/${id}`), courseDoc);
   if (videoId) {
     const sectionId = generateId();
     const lectureId = generateId();
@@ -198,7 +201,9 @@ export async function updateCourse(courseId: string, patch: Partial<CourseInput>
   const { firstLectureTitle: _title, firstLectureVideo: _video, ...next } = patch;
   if (next.imageUrl !== undefined) next.imageUrl = next.imageUrl.trim() || COURSE_IMAGE_FALLBACK;
   if (next.features) next.features = next.features.map((item) => item.trim()).filter(Boolean);
-  await db.updateDoc(db.doc(`courses/${courseId}`), { ...next, updatedAt: db.serverTimestamp() });
+  const update = { ...next, updatedAt: db.serverTimestamp() };
+  assertDocumentSize(update, 'بيانات الكورس');
+  await db.updateDoc(db.doc(`courses/${courseId}`), update);
   invalidate();
 }
 

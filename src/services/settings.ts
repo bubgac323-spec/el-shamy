@@ -1,6 +1,7 @@
 import { backend } from '@/lib/backend';
 import { cachedFetch, invalidateCache } from '@/lib/cache';
 import { DEFAULT_PAYMENT_SETTINGS, DEFAULT_SETTINGS, migrateLegacySettings } from '@/lib/defaults';
+import { assertDocumentSize } from '@/lib/utils';
 import type { PaymentSettings, SiteSettings } from '@/types/models';
 
 const { db } = backend;
@@ -26,7 +27,11 @@ export async function getSiteSettings(): Promise<SiteSettings> {
 }
 
 export async function updateSiteSettings(patch: Partial<SiteSettings>): Promise<void> {
-  await db.setDoc(db.doc('settings/site'), { ...patch, updatedAt: db.serverTimestamp() }, { merge: true });
+  const next = { ...patch, updatedAt: db.serverTimestamp() };
+  // صورة المستر تُحفظ كـ base64 داخل نفس المستند — نتحقق من الحجم النهائي قبل الكتابة (حد Firestore 1 ميجابايت)
+  const current = await db.getDoc<SiteSettings>(db.doc('settings/site'));
+  assertDocumentSize({ ...(current.data() ?? {}), ...next }, 'إعدادات المنصة');
+  await db.setDoc(db.doc('settings/site'), next, { merge: true });
   invalidateCache(SETTINGS_KEY);
 }
 

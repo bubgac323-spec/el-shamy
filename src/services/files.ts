@@ -1,9 +1,18 @@
-import { MAX_RECEIPT_BYTES, MAX_RECEIPT_DATA_URL_CHARS } from '@/lib/constants';
+import {
+  ALLOWED_IMAGE_TYPES,
+  IMAGE_JPEG_QUALITY,
+  MAX_IMAGE_DATA_URL_CHARS,
+  MAX_IMAGE_FILE_BYTES,
+  MAX_IMAGE_WIDTH,
+  MAX_RECEIPT_BYTES,
+  MAX_RECEIPT_DATA_URL_CHARS,
+} from '@/lib/constants';
+import { isImageDataUrl } from '@/lib/utils';
 import type { AttachmentType } from '@/types/models';
 
 /**
- * الملفات في هذه المنصة عبارة عن روابط URL — لا يوجد Firebase Storage ولا Cloud Functions.
- *  - صور الكورسات وصورة المستر: رابط مباشر يكتبه الأدمن.
+ * لا يوجد Firebase Storage ولا Cloud Functions في هذه المنصة:
+ *  - صور الكورسات وصورة المستر: يختارها الأدمن من جهازه، تُصغَّر داخل المتصفح (canvas) وتُحفظ كـ base64 في Firestore.
  *  - مرفقات المحاضرات: رابط ملف (PDF أو صورة) يفتحه الطالب في تبويب جديد.
  *  - إيصال التحويل: يُضغط داخل المتصفح ويُحفظ كـ data URL داخل طلب الدفع نفسه (خاص بالطالب والأدمن).
  */
@@ -25,14 +34,15 @@ function driveFileId(url: string): string | null {
 }
 
 /**
- * يحوّل ما يكتبه الأدمن إلى رابط صورة صالح للعرض.
- * يقبل رابطاً مباشراً (https) أو مساراً داخل الموقع (/images/...)، ويحوّل روابط مشاركة Google Drive.
- * يُرجع سلسلة فارغة إذا كان الرابط غير صالح.
+ * يحوّل قيمة حقل الصورة إلى مصدر صورة صالح للعرض.
+ * يقبل صورة مرفوعة من الجهاز (data URL)، أو رابطاً مباشراً (https)، أو مساراً داخل الموقع (/images/...)،
+ * ويحوّل روابط مشاركة Google Drive. يُرجع سلسلة فارغة إذا كانت القيمة غير صالحة.
  */
 export function normalizeImageUrl(value: string): string {
   const trimmed = value.trim();
   if (!trimmed) return '';
   if (trimmed.startsWith('/images/')) return trimmed;
+  if (isImageDataUrl(trimmed)) return trimmed;
   if (!isHttpUrl(trimmed)) return '';
   const id = driveFileId(trimmed);
   return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w1600` : trimmed;
@@ -102,6 +112,53 @@ function blobToDataUrl(blob: Blob): Promise<string> {
     reader.onerror = () => reject(new Error('تعذّر قراءة الصورة.'));
     reader.readAsDataURL(blob);
   });
+}
+
+/* ───────────────────────────── صور الأدمن (من الجهاز) ───────────────────────────── */
+
+/**
+ * يحوّل صورة اختارها الأدمن من جهازه إلى data URL مضغوط يُحفظ داخل مستند Firestore نفسه:
+ *  - يقبل JPG و PNG و WEBP فقط ويرفض أي نوع آخر
+ *  - يصغّر الصورة بعرض أقصى 800 بكسل (بدون تكبير) ويحوّلها إلى JPEG بجودة 0.8
+ *  - يتحقق أن طول الصورة بعد التصغير لا يتجاوز الحصة المتاحة داخل المستند (حد Firestore 1 ميجابايت)
+ */
+export async function prepareImage(file: File): Promise<string> {
+  const type = file.type.toLowerCase();
+  const extensionOk = /\.(jpe?g|png|webp)$/i.test(file.name);
+  if (!ALLOWED_IMAGE_TYPES.includes(type) && !(type === '' && extensionOk)) {
+    throw new Error('يُرجى اختيار صورة بصيغة JPG أو PNG أو WEBP فقط.');
+  }
+  if (file.size > MAX_IMAGE_FILE_BYTES) {
+    throw new Error('حجم الصورة كبير جداً (الحد الأقصى 12 ميجابايت). اختر صورة أصغر.');
+  }
+
+  const image = await loadImage(file);
+  if (!image.naturalWidth || !image.naturalHeight) {
+    throw new Error('تعذّر قراءة الصورة. تأكد أن الملف صورة صحيحة.');
+  }
+
+  const scale = Math.min(1, MAX_IMAGE_WIDTH / image.naturalWidth);
+  const width = Math.max(1, Math.round(image.naturalWidth * scale));
+  const height = Math.max(1, Math.round(image.naturalHeight * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('المتصفح لا يدعم معالجة الصور.');
+  // خلفية بيضاء حتى لا تتحول المناطق الشفافة (PNG/WEBP) إلى اللون الأسود بعد التحويل إلى JPEG
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, width, height);
+  context.drawImage(image, 0, 0, width, height);
+
+  const dataUrl = canvas.toDataURL('image/jpeg', IMAGE_JPEG_QUALITY);
+  if (!dataUrl.startsWith('data:image/jpeg;base64,')) {
+    throw new Error('تعذّر تجهيز الصورة. جرّب صورة أخرى.');
+  }
+  if (dataUrl.length > MAX_IMAGE_DATA_URL_CHARS) {
+    throw new Error('الصورة كبيرة جداً حتى بعد التصغير. اختر صورة أبسط أو اقصّ جزءاً منها ثم أعد المحاولة.');
+  }
+  return dataUrl;
 }
 
 /**

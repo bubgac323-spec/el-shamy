@@ -242,7 +242,7 @@ function LectureModal({
           error={errors.videoId?.message}
           required
           htmlFor="lecture-video"
-          hint="مثال: dQw4w9WgXcQ أو https://www.youtube.com/watch?v=dQw4w9WgXcQ — الفيديو يجب أن يكون Unlisted ومسموحاً بالتضمين"
+          hint="يقبل أي رابط يوتيوب (watch أو youtu.be أو embed أو shorts) أو المعرّف مباشرة — الفيديو يجب أن يكون Unlisted (غير مدرج) ومسموحاً بالتضمين"
         >
           <Input id="lecture-video" dir="ltr" placeholder="dQw4w9WgXcQ" className="text-start font-mono" invalid={Boolean(errors.videoId)} {...register('videoId')} />
         </Field>

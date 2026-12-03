@@ -1,10 +1,27 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, Play, RotateCcw } from 'lucide-react';
-import { PROGRESS_SAVE_INTERVAL_SECONDS } from '@/lib/constants';
-import { loadYouTubeApi, YOUTUBE_HOST, YOUTUBE_PLAYER_VARS, youtubeErrorMessage, type YTPlayerInstance } from '@/lib/youtube';
-import { getErrorMessage } from '@/lib/errors';
-import { formatDuration } from '@/lib/utils';
-import { Button, Spinner } from '@/components/ui';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import {
+  AlertTriangle,
+  Loader2,
+  Maximize,
+  Minimize,
+  Pause,
+  Play,
+  RotateCcw,
+  RotateCw,
+  Volume1,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import {
+  loadYouTubeApi,
+  youtubeErrorMessage,
+  youtubeThumbnail,
+  YOUTUBE_HOST,
+  YOUTUBE_PLAYER_VARS,
+  type YTPlayerInstance,
+} from '@/lib/youtube';
+import { cn } from '@/lib/utils';
+import { PLAYER_CONTROLS_HIDE_MS, PLAYER_SEEK_SECONDS, PLAYER_SPEEDS, PROGRESS_SAVE_INTERVAL_SECONDS, STORAGE_KEYS } from '@/lib/constants';
 import { Watermark } from './Watermark';
 
 export interface WatchProgressPayload {
@@ -15,94 +32,396 @@ export interface WatchProgressPayload {
 
 interface YouTubePlayerProps {
   videoId: string;
+  /** عنوان المحاضرة — يُستخدم لوصف الفيديو في قارئات الشاشة */
+  title?: string;
   /** نص العلامة المائية: اسم الطالب + رقم الهاتف */
   watermarkText: string;
   /** آخر موضع توقف عنده الطالب (بالثواني) */
-  initialPosition: number;
+  initialPosition?: number;
   /** إجمالي الثواني التي شاهدها الطالب سابقاً (حتى لا تضيع نسبة المشاهدة) */
-  initialWatchedSeconds: number;
+  initialWatchedSeconds?: number;
   /** يُستدعى كل 10 ثوانٍ أثناء المشاهدة وعند الإيقاف المؤقت والانتهاء */
-  onProgress: (payload: WatchProgressPayload) => void;
+  onProgress?: (payload: WatchProgressPayload) => void;
   onReady?: (duration: number) => void;
   onEnded?: () => void;
   className?: string;
 }
 
-const OVERLAY_STYLE: React.CSSProperties = {
-  position: 'absolute',
-  background: 'transparent',
-  zIndex: 20,
-  pointerEvents: 'auto',
-};
+const VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
+const TICK_MS = 250;
+const READY_TIMEOUT_MS = 20_000;
+const SHORTCUT_HINT_MS = 8000;
 
-function swallow(event: React.SyntheticEvent) {
-  event.preventDefault();
-  event.stopPropagation();
+function readStored(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function storeValue(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    /* الوضع الخاص في بعض المتصفحات يمنع التخزين — نتجاهله */
+  }
+}
+
+function clampNumber(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(max, Math.max(min, value));
+}
+
+function formatClock(seconds: number): string {
+  const safe = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(secs)}` : `${pad(minutes)}:${pad(secs)}`;
+}
+
+function readPreferences(): { volume: number; muted: boolean; speed: number } {
+  const storedVolume = readStored(STORAGE_KEYS.playerVolume);
+  const parsedVolume = storedVolume === null ? Number.NaN : Number(storedVolume);
+  const speed = Number(readStored(STORAGE_KEYS.playerSpeed));
+  return {
+    volume: Number.isFinite(parsedVolume) ? clampNumber(Math.round(parsedVolume), 0, 100) : 100,
+    muted: readStored(STORAGE_KEYS.playerMuted) === '1',
+    speed: PLAYER_SPEEDS.includes(speed) ? speed : 1,
+  };
+}
+
+interface ControlButtonProps {
+  label: string;
+  onClick: () => void;
+  /** يعيد التركيز إلى المشغل حتى تعمل اختصارات الكيبورد بعد النقر */
+  onActivate?: () => void;
+  className?: string;
+  children: ReactNode;
+}
+
+function ControlButton({ label, onClick, onActivate, className, children }: ControlButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => {
+        onClick();
+        onActivate?.();
+      }}
+      className={cn(
+        'grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white transition hover:bg-white/15 sm:h-10 sm:w-10',
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** صورة مصغّرة للفيديو قبل بدء التشغيل — تُخفي واجهة يوتيوب تماماً */
+function Poster({ videoId }: { videoId: string }) {
+  const [src, setSrc] = useState(() => `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`);
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <div className="absolute inset-0 z-10 overflow-hidden bg-navy-950" aria-hidden>
+      {!failed && (
+        <img
+          src={src}
+          alt=""
+          draggable={false}
+          onError={() => {
+            if (src.includes('maxresdefault')) setSrc(youtubeThumbnail(videoId));
+            else setFailed(true);
+          }}
+          className="h-full w-full object-cover"
+        />
+      )}
+      <div className="absolute inset-0 bg-gradient-to-t from-navy-950 via-navy-950/50 to-navy-950/35" />
+    </div>
+  );
 }
 
 /**
- * مشغل يوتيوب مخصّص:
- *  - youtube-nocookie.com مع rel=0 و modestbranding=1 و controls=1 و playsinline=1 و iv_load_policy=3 و fs=1
- *  - طبقات شفافة فوق هوية يوتيوب (الشريط العلوي + زر المشاركة + الشعار)
- *  - علامة مائية متحركة، ومنع النقر الأيمن على منطقة الفيديو بالكامل
- *  - حفظ الموضع كل 10 ثوانٍ، وسؤال "تكمل منين ما وقفت؟" عند الفتح
+ * مشغل فيديو مخصّص فوق YouTube IFrame Player API:
+ *  - كل عناصر يوتيوب مخفية (controls=0) وطبقة شفافة كاملة تمنع أي نقرة أو كليك يمين يفتح يوتيوب
+ *  - أزرار تحكم خاصة: تشغيل/إيقاف، ±10 ثوانٍ، شريط تقدم قابل للسحب، الصوت، السرعة، ملء الشاشة
+ *  - اختصارات: مسافة = تشغيل، الأسهم = تقديم/تأخير، F = ملء الشاشة
+ *  - شاشة تحميل Skeleton، زر تشغيل كبير، إخفاء تلقائي للأزرار بعد 3 ثوانٍ، ورسالة خطأ عربية واضحة
  */
 export function YouTubePlayer({
   videoId,
+  title,
   watermarkText,
-  initialPosition,
-  initialWatchedSeconds,
+  initialPosition = 0,
+  initialWatchedSeconds = 0,
   onProgress,
   onReady,
   onEnded,
   className,
 }: YouTubePlayerProps) {
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayerInstance | null>(null);
-  const playingRef = useRef(false);
-  const positionRef = useRef(0);
-  const watchedRef = useRef(0);
-  const durationRef = useRef(0);
-  const tickRef = useRef(0);
 
+  const preferences = useMemo(readPreferences, []);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [started, setStarted] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [buffering, setBuffering] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [current, setCurrent] = useState(0);
+  const [seekPreview, setSeekPreview] = useState<number | null>(null);
+  const [volume, setVolume] = useState(preferences.volume);
+  const [muted, setMuted] = useState(preferences.muted);
+  const [speed, setSpeed] = useState(preferences.speed);
+  const [speeds, setSpeeds] = useState<readonly number[]>(PLAYER_SPEEDS);
+  const [speedOpen, setSpeedOpen] = useState(false);
+  const [nativeFullscreen, setNativeFullscreen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [hintVisible, setHintVisible] = useState(false);
+  const [rotateTip, setRotateTip] = useState(false);
   const [resumeAt, setResumeAt] = useState<number | null>(null);
 
-  const latest = useRef({ onProgress, onReady, onEnded, initialPosition, initialWatchedSeconds });
-  latest.current = { onProgress, onReady, onEnded, initialPosition, initialWatchedSeconds };
+  const isFullscreen = nativeFullscreen || expanded;
 
-  const emit = useCallback(() => {
-    const duration = durationRef.current;
-    if (duration <= 0) return;
-    latest.current.onProgress({
-      position: Math.min(positionRef.current, duration),
-      watchedSeconds: watchedRef.current,
-      duration,
+  // قيم تُقرأ داخل المؤقتات ومستمعات الأحداث دون إعادة إنشائها
+  const stateRef = useRef({
+    current: 0,
+    duration: 0,
+    watched: Math.max(0, initialWatchedSeconds || 0),
+    playing: false,
+    started: false,
+    lastTime: 0,
+    lastWall: 0,
+    tick: 0,
+    rate: 1,
+  });
+  const callbacksRef = useRef({ onProgress, onReady, onEnded });
+  callbacksRef.current = { onProgress, onReady, onEnded };
+  const titleRef = useRef(title);
+  titleRef.current = title;
+  const initialRef = useRef({ initialPosition, initialWatchedSeconds });
+  initialRef.current = { initialPosition, initialWatchedSeconds };
+  const resumeRef = useRef<number | null>(null);
+  const hideTimerRef = useRef<number | null>(null);
+  const dragRef = useRef({ active: false, wasPlaying: false });
+
+  const reportProgress = useCallback(() => {
+    const snapshot = stateRef.current;
+    if (!callbacksRef.current.onProgress || snapshot.duration <= 0) return;
+    callbacksRef.current.onProgress({
+      position: Math.min(Math.max(snapshot.current, 0), snapshot.duration),
+      watchedSeconds: Math.round(snapshot.watched),
+      duration: snapshot.duration,
     });
   }, []);
 
+  const showControls = useCallback(() => {
+    setControlsVisible(true);
+    if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = window.setTimeout(() => {
+      setControlsVisible(false);
+      setSpeedOpen(false);
+    }, PLAYER_CONTROLS_HIDE_MS);
+  }, []);
+
+  const focusPlayer = useCallback(() => {
+    wrapperRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  const applyVolume = useCallback((nextVolume: number, nextMuted: boolean) => {
+    const safeVolume = clampNumber(Math.round(nextVolume), 0, 100);
+    setVolume(safeVolume);
+    setMuted(nextMuted);
+    storeValue(STORAGE_KEYS.playerVolume, String(safeVolume));
+    storeValue(STORAGE_KEYS.playerMuted, nextMuted ? '1' : '0');
+    const player = playerRef.current;
+    if (!player) return;
+    try {
+      player.setVolume(safeVolume);
+      if (nextMuted) player.mute();
+      else player.unMute();
+    } catch {
+      /* بعض المتصفحات لا تدعم الصوت قبل بدء التشغيل */
+    }
+  }, []);
+
+  const play = useCallback(
+    (fromStart = false) => {
+      const player = playerRef.current;
+      if (!player) return;
+      try {
+        if (!stateRef.current.started) {
+          const at = fromStart ? 0 : resumeRef.current;
+          if (at !== null && at > 0) {
+            player.seekTo(at, true);
+            stateRef.current.lastTime = at;
+          }
+        } else if (fromStart) {
+          player.seekTo(0, true);
+          stateRef.current.lastTime = 0;
+        }
+        player.playVideo();
+      } catch {
+        /* نتجاهل أخطاء المشغل العابرة */
+      }
+      stateRef.current.started = true;
+      setStarted(true);
+      setHintVisible(false);
+      showControls();
+    },
+    [showControls],
+  );
+
+  const togglePlay = useCallback(() => {
+    const player = playerRef.current;
+    if (!player) return;
+    setSpeedOpen(false);
+    if (stateRef.current.playing) {
+      try {
+        player.pauseVideo();
+      } catch {
+        /* نتجاهل */
+      }
+      showControls();
+    } else {
+      play();
+    }
+  }, [play, showControls]);
+
+  const seekTo = useCallback(
+    (seconds: number) => {
+      const snapshot = stateRef.current;
+      const player = playerRef.current;
+      if (!player || snapshot.duration <= 0) return;
+      const target = clampNumber(seconds, 0, snapshot.duration);
+      snapshot.current = target;
+      snapshot.lastTime = target;
+      setCurrent(target);
+      if (!snapshot.started) {
+        snapshot.started = true;
+        setStarted(true);
+        setHintVisible(false);
+      }
+      try {
+        player.seekTo(target, true);
+      } catch {
+        /* نتجاهل */
+      }
+      showControls();
+    },
+    [showControls],
+  );
+
+  const seekBy = useCallback(
+    (delta: number) => {
+      seekTo(stateRef.current.current + delta);
+    },
+    [seekTo],
+  );
+
+  const toggleFullscreen = useCallback(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+    const doc = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
+    const element = wrapper as HTMLDivElement & { webkitRequestFullscreen?: () => void };
+    try {
+      if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+        if (doc.exitFullscreen) void doc.exitFullscreen();
+        else doc.webkitExitFullscreen?.();
+        return;
+      }
+      if (expanded) {
+        setExpanded(false);
+        return;
+      }
+      if (wrapper.requestFullscreen) {
+        const request = wrapper.requestFullscreen();
+        if (request && typeof request.catch === 'function') {
+          // المتصفح رفض ملء الشاشة (مثل iframe معزول) — نوسّع المشغل داخل الصفحة بدل ذلك
+          request.catch(() => setExpanded(true));
+        }
+      } else if (element.webkitRequestFullscreen) {
+        element.webkitRequestFullscreen();
+      } else {
+        // Safari على iPhone لا يدعم ملء الشاشة للعناصر: نوسّع المشغل داخل الصفحة
+        setExpanded(true);
+      }
+    } catch {
+      setExpanded(true);
+    }
+  }, [expanded]);
+
+  const changeSpeed = useCallback(
+    (rate: number) => {
+      setSpeed(rate);
+      setSpeedOpen(false);
+      stateRef.current.rate = rate;
+      storeValue(STORAGE_KEYS.playerSpeed, String(rate));
+      try {
+        playerRef.current?.setPlaybackRate(rate);
+      } catch {
+        /* سرعة غير مدعومة على هذا الفيديو */
+      }
+      showControls();
+      focusPlayer();
+    },
+    [focusPlayer, showControls],
+  );
+
+  /* ───────────── تحميل الـ API وإنشاء المشغل ───────────── */
   useEffect(() => {
     let cancelled = false;
+    let instance: YTPlayerInstance | null = null;
     let host: HTMLDivElement | null = null;
-    let timer: ReturnType<typeof setInterval> | null = null;
+    let readyTimer: number | null = null;
 
     setReady(false);
     setError(null);
+    setStarted(false);
+    setPlaying(false);
+    setBuffering(false);
     setResumeAt(null);
-    playingRef.current = false;
-    positionRef.current = 0;
-    watchedRef.current = Math.max(0, latest.current.initialWatchedSeconds || 0);
-    durationRef.current = 0;
-    tickRef.current = 0;
+    setHintVisible(false);
+    resumeRef.current = null;
+    stateRef.current = {
+      current: 0,
+      duration: 0,
+      watched: Math.max(0, initialRef.current.initialWatchedSeconds || 0),
+      playing: false,
+      started: false,
+      lastTime: 0,
+      lastWall: 0,
+      tick: 0,
+      rate: 1,
+    };
+
+    if (!VIDEO_ID_PATTERN.test(videoId)) {
+      setError('رابط الفيديو غير صحيح. تواصل مع إدارة المنصة.');
+      return;
+    }
 
     loadYouTubeApi()
       .then((YT) => {
         if (cancelled || !mountRef.current) return;
         host = document.createElement('div');
         mountRef.current.replaceChildren(host);
+        readyTimer = window.setTimeout(() => {
+          if (cancelled) return;
+          setError('استغرق تحميل الفيديو وقتاً طويلاً. تحقق من اتصالك بالإنترنت ثم أعد تحميل الصفحة.');
+          setReady(false);
+        }, READY_TIMEOUT_MS);
 
-        const player = new YT.Player(host, {
+        instance = new YT.Player(host, {
           width: '100%',
           height: '100%',
           videoId,
@@ -111,159 +430,651 @@ export function YouTubePlayer({
           events: {
             onReady: (event) => {
               if (cancelled) return;
-              playerRef.current = event.target;
-              const duration = event.target.getDuration() || 0;
-              durationRef.current = duration;
-              setReady(true);
-              latest.current.onReady?.(duration);
+              if (readyTimer !== null) window.clearTimeout(readyTimer);
+              const player = event.target;
+              playerRef.current = player;
 
-              const saved = latest.current.initialPosition;
-              if (saved > 5 && (duration === 0 || saved < duration - 5)) {
-                setResumeAt(saved);
+              const loadedDuration = player.getDuration();
+              const safeDuration = Number.isFinite(loadedDuration) && loadedDuration > 0 ? loadedDuration : 0;
+              stateRef.current.duration = safeDuration;
+              setDuration(safeDuration);
+
+              const saved = clampNumber(initialRef.current.initialPosition || 0, 0, safeDuration || Number.MAX_SAFE_INTEGER);
+              const canResume = saved > 5 && (safeDuration === 0 || saved < safeDuration - 5);
+              resumeRef.current = canResume ? saved : null;
+              setResumeAt(canResume ? saved : null);
+
+              try {
+                const settings = readPreferences();
+                player.setVolume(settings.volume);
+                if (settings.muted) player.mute();
+                else player.unMute();
+
+                const available = player.getAvailablePlaybackRates?.();
+                const allowed = Array.isArray(available) && available.length > 0 ? PLAYER_SPEEDS.filter((rate) => available.includes(rate)) : [];
+                const supported = allowed.length > 0 ? allowed : PLAYER_SPEEDS;
+                const chosen = supported.includes(settings.speed) ? settings.speed : supported.includes(1) ? 1 : supported[Math.floor(supported.length / 2)];
+                setSpeeds(supported);
+                setSpeed(chosen);
+                stateRef.current.rate = chosen;
+                player.setPlaybackRate(chosen);
+              } catch {
+                /* نتجاهل إعدادات الصوت والسرعة غير المدعومة */
               }
+
+              const iframe = mountRef.current?.querySelector('iframe');
+              if (iframe) {
+                iframe.tabIndex = -1;
+                if (titleRef.current) iframe.title = titleRef.current;
+              }
+
+              setReady(true);
+              setHintVisible(true);
+              if (!document.activeElement || document.activeElement === document.body) {
+                wrapperRef.current?.focus({ preventScroll: true });
+              }
+              callbacksRef.current.onReady?.(safeDuration);
             },
             onStateChange: (event) => {
               if (cancelled) return;
-              if (event.data === YT.PlayerState.PLAYING) {
-                playingRef.current = true;
-                if (!durationRef.current) durationRef.current = event.target.getDuration() || 0;
-                return;
+              const player = event.target;
+              const isPlaying = event.data === YT.PlayerState.PLAYING;
+              const isEnded = event.data === YT.PlayerState.ENDED;
+
+              try {
+                const loadedDuration = player.getDuration();
+                if (Number.isFinite(loadedDuration) && loadedDuration > 0) {
+                  stateRef.current.duration = loadedDuration;
+                  setDuration(loadedDuration);
+                }
+                const time = player.getCurrentTime();
+                if (Number.isFinite(time) && !dragRef.current.active) {
+                  stateRef.current.current = time;
+                  stateRef.current.lastTime = time;
+                  setCurrent(time);
+                }
+              } catch {
+                /* المشغل غير جاهز بعد */
               }
-              const wasPlaying = playingRef.current;
-              playingRef.current = false;
-              if (wasPlaying) {
-                positionRef.current = event.target.getCurrentTime() || positionRef.current;
-                emit();
+
+              stateRef.current.playing = isPlaying;
+              setPlaying(isPlaying);
+              setBuffering(event.data === YT.PlayerState.BUFFERING);
+              if (isPlaying) {
+                stateRef.current.started = true;
+                stateRef.current.lastWall = performance.now();
+                setStarted(true);
+                setHintVisible(false);
+                showControls();
               }
-              if (event.data === YT.PlayerState.ENDED) latest.current.onEnded?.();
+              if (event.data === YT.PlayerState.PAUSED) reportProgress();
+              if (isEnded) {
+                stateRef.current.current = stateRef.current.duration;
+                setCurrent(stateRef.current.duration);
+                if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
+                setControlsVisible(true);
+                setSpeedOpen(false);
+                reportProgress();
+                callbacksRef.current.onEnded?.();
+              }
             },
             onError: (event) => {
               if (cancelled) return;
-              playingRef.current = false;
+              if (readyTimer !== null) window.clearTimeout(readyTimer);
+              stateRef.current.playing = false;
+              setPlaying(false);
+              setBuffering(false);
+              setReady(false);
               setError(youtubeErrorMessage(event.data));
             },
           },
         });
-        playerRef.current = player;
-
-        // عدّاد الثواني: يحسب وقت المشاهدة الفعلي ويحفظ الموضع كل 10 ثوانٍ
-        timer = setInterval(() => {
-          if (!playingRef.current || !playerRef.current) return;
-          const duration = playerRef.current.getDuration() || durationRef.current;
-          if (duration > 0) durationRef.current = duration;
-          positionRef.current = playerRef.current.getCurrentTime() || 0;
-          watchedRef.current = Math.min(watchedRef.current + 1, durationRef.current || Number.MAX_SAFE_INTEGER);
-          tickRef.current += 1;
-          if (tickRef.current % PROGRESS_SAVE_INTERVAL_SECONDS === 0) emit();
-        }, 1000);
       })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(getErrorMessage(err, 'تعذّر تحميل مشغل الفيديو.'));
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        setError(cause instanceof Error ? cause.message : 'تعذّر تحميل مشغل الفيديو.');
       });
 
     return () => {
       cancelled = true;
-      if (timer) clearInterval(timer);
-      emit(); // حفظ أخير قبل مغادرة المحاضرة
-      playingRef.current = false;
-      try {
-        playerRef.current?.destroy();
-      } catch {
-        // المشغل أُغلق بالفعل
-      }
+      if (readyTimer !== null) window.clearTimeout(readyTimer);
       playerRef.current = null;
+      try {
+        instance?.destroy();
+      } catch {
+        /* المشغل أُغلق بالفعل */
+      }
       host?.remove();
     };
-  }, [videoId, emit]);
+  }, [focusPlayer, reportProgress, showControls, videoId]);
 
-  const continueWatching = () => {
-    const at = resumeAt ?? 0;
-    playerRef.current?.seekTo(at, true);
-    playerRef.current?.playVideo();
-    setResumeAt(null);
+  /* ───────────── مؤقت التحديث: الوقت + عدّاد المشاهدة ───────────── */
+  useEffect(() => {
+    if (!ready) return;
+    const timer = window.setInterval(() => {
+      const player = playerRef.current;
+      const snapshot = stateRef.current;
+      if (!player) return;
+      try {
+        const now = performance.now();
+        const elapsed = Math.min(5, Math.max(0, (now - snapshot.lastWall) / 1000));
+        snapshot.lastWall = now;
+
+        const time = player.getCurrentTime();
+        if (Number.isFinite(time)) {
+          // الثواني المشاهَدة تُحسب من زمن الفيديو نفسه (وليس زمن الساعة) حتى تعمل السرعات 0.5×–2× بشكل صحيح،
+          // والقفزات الكبيرة (سحب شريط التقدم) لا تُحتسب مشاهدة.
+          const delta = time - snapshot.lastTime;
+          snapshot.lastTime = time;
+          if (snapshot.playing && delta > 0 && delta <= elapsed * snapshot.rate * 2 + 0.75) {
+            snapshot.watched = Math.min(snapshot.watched + delta, snapshot.duration > 0 ? snapshot.duration : Number.MAX_SAFE_INTEGER);
+          }
+          if (!dragRef.current.active) {
+            snapshot.current = time;
+            setCurrent(time);
+          }
+        }
+
+        if (snapshot.playing) {
+          snapshot.tick += TICK_MS;
+          if (snapshot.tick >= PROGRESS_SAVE_INTERVAL_SECONDS * 1000) {
+            snapshot.tick = 0;
+            reportProgress();
+          }
+        }
+      } catch {
+        /* المشغل غير جاهز بعد */
+      }
+    }, TICK_MS);
+    return () => window.clearInterval(timer);
+  }, [ready, reportProgress]);
+
+  /* ───────────── إرسال آخر تقدم عند الخروج ───────────── */
+  useEffect(() => {
+    return () => {
+      if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
+      reportProgress();
+    };
+  }, [reportProgress]);
+
+  /* ───────────── مراقبة ملء الشاشة ───────────── */
+  useEffect(() => {
+    const sync = () => {
+      const wrapper = wrapperRef.current;
+      const doc = document as Document & { webkitFullscreenElement?: Element };
+      setNativeFullscreen(doc.fullscreenElement === wrapper || doc.webkitFullscreenElement === wrapper);
+    };
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    return () => {
+      document.removeEventListener('fullscreenchange', sync);
+      document.removeEventListener('webkitfullscreenchange', sync);
+    };
+  }, []);
+
+  /* وضع التوسيع داخل الصفحة (بديل ملء الشاشة في المتصفحات التي لا تدعمه) */
+  useEffect(() => {
+    if (!expanded) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [expanded]);
+
+  /* ───────────── اختصارات الكيبورد (Space / الأسهم / F) ───────────── */
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const wrapper = wrapperRef.current;
+      if (!wrapper || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      // حقول الإدخال خارج المشغل (بحث، نماذج) لا نتدخل فيها
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
+      const inside = wrapper.contains(target);
+      if (!isFullscreen && !inside) return;
+      // زر أو شريط صوت مركّز عليه بالكيبورد: نترك للمتصفح سلوكه الطبيعي
+      if (tag === 'BUTTON' || tag === 'A') return;
+
+      switch (event.key) {
+        case ' ':
+        case 'Spacebar':
+        case 'k':
+        case 'K':
+          event.preventDefault();
+          togglePlay();
+          break;
+        case 'ArrowRight':
+        case 'ArrowUp':
+          event.preventDefault();
+          seekBy(PLAYER_SEEK_SECONDS);
+          break;
+        case 'ArrowLeft':
+        case 'ArrowDown':
+          event.preventDefault();
+          seekBy(-PLAYER_SEEK_SECONDS);
+          break;
+        case 'f':
+        case 'F':
+          event.preventDefault();
+          toggleFullscreen();
+          break;
+        case 'Escape':
+          if (expanded) setExpanded(false);
+          setSpeedOpen(false);
+          break;
+        default:
+          break;
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [expanded, isFullscreen, seekBy, toggleFullscreen, togglePlay]);
+
+  /* ───────────── تلميح الاختصارات + تلميح تدوير الهاتف ───────────── */
+  useEffect(() => {
+    if (!hintVisible) return;
+    const timer = window.setTimeout(() => setHintVisible(false), SHORTCUT_HINT_MS);
+    return () => window.clearTimeout(timer);
+  }, [hintVisible]);
+
+  useEffect(() => {
+    const portrait = window.matchMedia?.('(orientation: portrait)').matches ?? false;
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    if (!portrait || !coarse || window.innerWidth >= 900) return;
+    try {
+      if (window.localStorage.getItem(STORAGE_KEYS.playerRotateTip) === '1') return;
+      window.localStorage.setItem(STORAGE_KEYS.playerRotateTip, '1');
+    } catch {
+      /* لا تخزين */
+    }
+    setRotateTip(true);
+    const timer = window.setTimeout(() => setRotateTip(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  /* ───────────── شريط التقدم القابل للسحب ───────────── */
+  const positionFromPointer = useCallback((clientX: number): number | null => {
+    const track = trackRef.current;
+    const total = stateRef.current.duration;
+    if (!track || total <= 0) return null;
+    const rect = track.getBoundingClientRect();
+    if (rect.width <= 0) return null;
+    // شريط التقدم يسير من اليسار لليمين مثل يوتيوب حتى مع اتجاه الصفحة العربي
+    const ratio = clampNumber((clientX - rect.left) / rect.width, 0, 1);
+    return ratio * total;
+  }, []);
+
+  const handleTrackPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const position = positionFromPointer(event.clientX);
+    if (position === null) return;
+    dragRef.current = { active: true, wasPlaying: stateRef.current.playing };
+    if (stateRef.current.playing) {
+      try {
+        playerRef.current?.pauseVideo();
+      } catch {
+        /* نتجاهل */
+      }
+    }
+    setSeekPreview(position);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      /* المتصفح لا يدعم التقاط المؤشر */
+    }
+    showControls();
   };
 
-  const startOver = () => {
-    playerRef.current?.seekTo(0, true);
-    playerRef.current?.playVideo();
-    setResumeAt(null);
+  const handleTrackPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current.active) return;
+    const position = positionFromPointer(event.clientX);
+    if (position !== null) setSeekPreview(position);
   };
+
+  const finishDrag = (event: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    if (!dragRef.current.active) return;
+    const { wasPlaying } = dragRef.current;
+    dragRef.current = { active: false, wasPlaying: false };
+    const position = cancelled ? (seekPreview ?? stateRef.current.current) : (positionFromPointer(event.clientX) ?? seekPreview ?? stateRef.current.current);
+    setSeekPreview(null);
+    seekTo(position);
+    if (wasPlaying) {
+      try {
+        playerRef.current?.playVideo();
+      } catch {
+        /* نتجاهل */
+      }
+    }
+  };
+
+  const displayedTime = seekPreview ?? current;
+  const progressPercent = duration > 0 ? clampNumber((displayedTime / duration) * 100, 0, 100) : 0;
+  const showBigPlay = ready && !error && !playing && !buffering;
+  const hideControls = !controlsVisible && playing && !speedOpen && seekPreview === null;
+
+  const volumeIcon = useMemo(() => {
+    if (muted || volume === 0) return <VolumeX className="h-5 w-5" />;
+    if (volume < 50) return <Volume1 className="h-5 w-5" />;
+    return <Volume2 className="h-5 w-5" />;
+  }, [muted, volume]);
 
   return (
     <div
-      className={`relative aspect-video w-full select-none overflow-hidden rounded-2xl bg-navy-950 shadow-card ${className ?? ''}`}
+      ref={wrapperRef}
+      dir="ltr"
+      tabIndex={0}
+      role="region"
+      aria-label={title ? `مشغل فيديو: ${title}` : 'مشغل فيديو'}
+      onMouseMove={showControls}
+      onMouseLeave={() => {
+        if (stateRef.current.playing && !dragRef.current.active) setControlsVisible(false);
+      }}
+      onTouchStart={showControls}
+      onFocus={showControls}
       onContextMenu={(event) => event.preventDefault()}
       onDragStart={(event) => event.preventDefault()}
-      onMouseDown={(event) => {
-        if (event.button === 2) event.preventDefault();
-      }}
+      className={cn(
+        'relative aspect-video w-full select-none overflow-hidden rounded-2xl bg-navy-950 text-white outline-none focus-visible:ring-2 focus-visible:ring-gold-400',
+        isFullscreen && 'aspect-auto h-full w-full rounded-none',
+        expanded && 'fixed inset-0 z-[90]',
+        hideControls && 'cursor-none',
+        className,
+      )}
     >
-      {/* حاوية الـ iframe */}
-      <div ref={mountRef} className="absolute inset-0 [&>iframe]:absolute [&>iframe]:inset-0 [&>iframe]:h-full [&>iframe]:w-full [&>iframe]:border-0" />
+      {/* حاوية الـ iframe الذي يبنيه YouTube API — بلا أي تفاعل مباشر */}
+      <div
+        ref={mountRef}
+        className="absolute inset-0 h-full w-full [&>iframe]:absolute [&>iframe]:inset-0 [&>iframe]:h-full [&>iframe]:w-full [&>iframe]:border-0 [&>iframe]:pointer-events-none"
+      />
 
-      {/* طبقة شفافة فوق الشريط العلوي: اسم القناة والصورة الرمزية والعنوان */}
-      <div
-        style={{ ...OVERLAY_STYLE, top: 0, left: 0, right: 0, height: '60px' }}
-        onClick={swallow}
-        onContextMenu={swallow}
-        onDoubleClick={swallow}
-        aria-hidden
-      />
-      {/* طبقة صغيرة أسفل اليسار فوق زر المشاركة / "المشاهدة على يوتيوب" (فوق شريط التحكم حتى لا تعطل زر التشغيل) */}
-      <div
-        style={{ ...OVERLAY_STYLE, left: 0, bottom: '48px', width: '132px', height: '46px' }}
-        onClick={swallow}
-        onContextMenu={swallow}
-        onDoubleClick={swallow}
-        aria-hidden
-      />
-      {/* طبقة صغيرة أسفل اليمين فوق شعار يوتيوب (دون تغطية زر ملء الشاشة) */}
-      <div
-        style={{ ...OVERLAY_STYLE, right: '76px', bottom: 0, width: '74px', height: '48px' }}
-        onClick={swallow}
-        onContextMenu={swallow}
-        onDoubleClick={swallow}
-        aria-hidden
-      />
+      {/* شاشة التحميل (Skeleton) قبل جهوزية المشغل */}
+      {!ready && !error && (
+        <div className="absolute inset-0 z-10 flex flex-col justify-between bg-navy-950 p-4 sm:p-6" role="status" aria-live="polite">
+          <div className="flex items-center gap-3" aria-hidden>
+            <div className="player-skeleton h-9 w-9 rounded-full" />
+            <div className="space-y-2">
+              <div className="player-skeleton h-3 w-40 rounded-full" />
+              <div className="player-skeleton h-2.5 w-24 rounded-full" />
+            </div>
+          </div>
+          <div className="flex flex-col items-center gap-3" aria-hidden>
+            <div className="player-skeleton grid h-20 w-20 place-items-center rounded-full">
+              <Loader2 className="h-8 w-8 animate-spin text-gold-400" />
+            </div>
+          </div>
+          <div className="space-y-3" aria-hidden>
+            <div className="player-skeleton h-1.5 w-full rounded-full" />
+            <div className="flex items-center gap-2">
+              <div className="player-skeleton h-9 w-9 rounded-xl" />
+              <div className="player-skeleton h-9 w-9 rounded-xl" />
+              <div className="player-skeleton h-9 w-9 rounded-xl" />
+              <div className="player-skeleton h-9 w-9 rounded-xl" />
+              <div className="player-skeleton ms-2 h-4 w-24 rounded-full" />
+              <div className="flex-1" />
+              <div className="player-skeleton h-9 w-12 rounded-xl" />
+              <div className="player-skeleton h-9 w-9 rounded-xl" />
+            </div>
+          </div>
+          <span className="sr-only">جاري تجهيز المشغل…</span>
+        </div>
+      )}
+
+      {/* صورة مصغّرة قبل أول تشغيل */}
+      {ready && !error && !started && <Poster videoId={videoId} />}
+
+      {/* تعتيم خفيف عند الإيقاف المؤقت لإخفاء واجهة يوتيوب */}
+      {ready && !error && started && !playing && (
+        <div className="pointer-events-none absolute inset-0 z-10 bg-navy-950/65 transition-opacity" aria-hidden />
+      )}
+
+      {/* طبقة شفافة كاملة: تمنع أي نقرة أو كليك يمين تفتح يوتيوب أو تظهر قائمة */}
+      {ready && !error && (
+        <div
+          data-testid="player-shield"
+          className="absolute inset-0 z-10"
+          onClick={() => {
+            togglePlay();
+            focusPlayer();
+          }}
+          onDoubleClick={toggleFullscreen}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+        />
+      )}
 
       <Watermark text={watermarkText} />
 
-      {!ready && !error && (
-        <div className="absolute inset-0 z-10 grid place-items-center bg-navy-950" role="status" aria-live="polite">
-          <div className="flex flex-col items-center gap-3">
-            <Spinner className="h-9 w-9" />
-            <p className="text-sm font-medium text-navy-100/80">جاري تجهيز المحاضرة...</p>
-          </div>
-        </div>
-      )}
-
-      {error && (
-        <div className="absolute inset-0 z-30 grid place-items-center bg-navy-950/95 p-6 text-center" role="alert">
-          <div className="max-w-md">
-            <AlertCircle className="mx-auto h-10 w-10 text-red-400" aria-hidden />
-            <p className="mt-3 text-sm font-bold text-white sm:text-base">{error}</p>
-            <Button variant="outline" size="sm" className="mt-4 border-white/25 bg-white/5 text-white hover:bg-white/10" onClick={() => window.location.reload()}>
-              إعادة تحميل الصفحة
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {resumeAt !== null && !error && (
-        <div className="absolute inset-0 z-30 grid place-items-center bg-navy-950/85 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-surface p-6 text-center shadow-card animate-fade-up">
-            <h3 className="text-lg font-extrabold">تكمل منين ما وقفت؟</h3>
-            <p className="mt-1.5 text-sm text-muted">
-              آخر مرة توقفت عند الدقيقة <span className="font-bold tabular text-fg" dir="ltr">{formatDuration(resumeAt)}</span>
-            </p>
-            <div className="mt-5 flex flex-col gap-2">
-              <Button variant="gold" size="lg" fullWidth onClick={continueWatching} icon={<Play className="h-4 w-4" aria-hidden />}>
-                كمّل من {formatDuration(resumeAt)}
-              </Button>
-              <Button variant="ghost" size="md" fullWidth onClick={startOver} icon={<RotateCcw className="h-4 w-4" aria-hidden />}>
+      {/* زر التشغيل الكبير + خيار «ابدأ من الأول» */}
+      {showBigPlay && (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              play();
+              focusPlayer();
+            }}
+            aria-label="تشغيل الفيديو"
+            className="absolute left-1/2 top-1/2 z-20 grid h-20 w-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-gold-500 text-navy-950 shadow-gold transition-transform duration-300 hover:scale-105 focus-visible:scale-105 sm:h-24 sm:w-24"
+          >
+            <Play className="ms-1 h-9 w-9 fill-current sm:h-11 sm:w-11" />
+          </button>
+          {resumeAt !== null && !started && (
+            <div
+              dir="rtl"
+              className="absolute left-1/2 top-[calc(50%+3.25rem)] z-20 flex w-max max-w-[90%] -translate-x-1/2 flex-col items-center gap-2 sm:top-[calc(50%+4rem)]"
+            >
+              <p className="rounded-full bg-navy-950/75 px-3 py-1 text-xs font-semibold text-white/90 backdrop-blur sm:text-sm">
+                تكمّل من <span dir="ltr" className="tabular-nums font-bold text-gold-300">{formatClock(resumeAt)}</span>
+              </p>
+              <button
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  play(true);
+                  focusPlayer();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur transition hover:bg-white/20 sm:text-sm"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
                 ابدأ من الأول
-              </Button>
+              </button>
             </div>
+          )}
+        </>
+      )}
+
+      {/* مؤشر التحميل المؤقت */}
+      {ready && !error && buffering && (
+        <div className="pointer-events-none absolute left-1/2 top-1/2 z-20 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-navy-950/70 backdrop-blur-sm">
+          <Loader2 className="h-8 w-8 animate-spin text-gold-400" />
+        </div>
+      )}
+
+      {/* رسالة خطأ واضحة بدل الشاشة البيضاء */}
+      {error && (
+        <div
+          role="alert"
+          dir="rtl"
+          className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-navy-950 px-6 text-center"
+        >
+          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-red-500/15 text-red-300">
+            <AlertTriangle className="h-7 w-7" />
+          </span>
+          <h3 className="text-lg font-extrabold text-white">تعذّر تشغيل الفيديو</h3>
+          <p className="max-w-md text-sm leading-relaxed text-white/80">{error}</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-1 rounded-xl bg-gold-500 px-5 py-2.5 text-sm font-bold text-navy-950 transition hover:bg-gold-400"
+          >
+            إعادة تحميل الصفحة
+          </button>
+        </div>
+      )}
+
+      {/* تلميح اختصارات الكيبورد */}
+      {hintVisible && !error && (
+        <div
+          dir="rtl"
+          className="pointer-events-none absolute inset-x-0 top-3 z-30 mx-auto hidden w-fit max-w-[92%] rounded-full bg-navy-950/80 px-4 py-2 text-xs font-semibold text-white/90 backdrop-blur sm:block"
+        >
+          اختصارات الكيبورد: مسافة = تشغيل/إيقاف • الأسهم = تقديم/تأخير • F = ملء الشاشة
+        </div>
+      )}
+
+      {/* تلميح تدوير الهاتف */}
+      {rotateTip && !error && (
+        <div
+          dir="rtl"
+          className="pointer-events-none absolute inset-x-0 top-3 z-30 mx-auto w-fit max-w-[90%] rounded-full bg-navy-950/80 px-4 py-2 text-xs font-semibold text-white backdrop-blur"
+        >
+          لمشاهدة أفضل دوّر الهاتف بالعرض
+        </div>
+      )}
+
+      {/* أزرار التحكم */}
+      {ready && !error && (
+        <div
+          className={cn(
+            'absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-navy-950/95 via-navy-950/60 to-transparent px-3 pb-2.5 pt-10 transition-opacity duration-300 sm:px-5 sm:pb-4',
+            hideControls ? 'pointer-events-none opacity-0' : 'opacity-100',
+          )}
+        >
+          {/* الوقت على شاشات الموبايل */}
+          <div className="mb-0.5 flex items-center justify-between text-[11px] font-semibold tabular-nums text-white/85 sm:hidden">
+            <span>{formatClock(displayedTime)}</span>
+            <span>{formatClock(duration)}</span>
+          </div>
+
+          {/* شريط التقدم */}
+          <div
+            ref={trackRef}
+            role="slider"
+            tabIndex={0}
+            aria-label="شريط تقدم الفيديو"
+            aria-valuemin={0}
+            aria-valuemax={Math.round(duration)}
+            aria-valuenow={Math.round(displayedTime)}
+            aria-valuetext={`${formatClock(displayedTime)} من ${formatClock(duration)}`}
+            onPointerDown={handleTrackPointerDown}
+            onPointerMove={handleTrackPointerMove}
+            onPointerUp={(event) => finishDrag(event, false)}
+            onPointerCancel={(event) => finishDrag(event, true)}
+            className="group/track relative mb-1 flex h-6 cursor-pointer touch-none items-center"
+          >
+            <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-white/25 transition-all group-hover/track:h-2">
+              <div className="absolute inset-y-0 left-0 bg-gold-400" style={{ width: `${progressPercent}%` }} />
+            </div>
+            <span
+              className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-md transition-transform group-hover/track:scale-125"
+              style={{ left: `${progressPercent}%` }}
+            />
+            {seekPreview !== null && (
+              <span
+                className="pointer-events-none absolute bottom-full -translate-x-1/2 rounded-lg bg-navy-950/95 px-2 py-0.5 text-[11px] font-bold tabular-nums text-white shadow"
+                style={{ left: `${progressPercent}%` }}
+              >
+                {formatClock(seekPreview)}
+              </span>
+            )}
+          </div>
+
+          {/* صف الأزرار */}
+          <div className="flex items-center gap-0.5 sm:gap-1.5">
+            <ControlButton label={playing ? 'إيقاف مؤقت' : 'تشغيل'} onClick={togglePlay} onActivate={focusPlayer}>
+              {playing ? <Pause className="h-5 w-5 fill-current" /> : <Play className="h-5 w-5 fill-current" />}
+            </ControlButton>
+
+            <ControlButton
+              label={`رجوع ${PLAYER_SEEK_SECONDS} ثوانٍ`}
+              onClick={() => seekBy(-PLAYER_SEEK_SECONDS)}
+              onActivate={focusPlayer}
+            >
+              <RotateCcw className="h-5 w-5" />
+            </ControlButton>
+
+            <ControlButton
+              label={`تقديم ${PLAYER_SEEK_SECONDS} ثوانٍ`}
+              onClick={() => seekBy(PLAYER_SEEK_SECONDS)}
+              onActivate={focusPlayer}
+            >
+              <RotateCw className="h-5 w-5" />
+            </ControlButton>
+
+            {/* الصوت */}
+            <ControlButton
+              label={muted ? 'إلغاء كتم الصوت' : 'كتم الصوت'}
+              onClick={() => applyVolume(muted ? Math.max(volume, 10) : volume, !muted)}
+              onActivate={focusPlayer}
+            >
+              {volumeIcon}
+            </ControlButton>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={muted ? 0 : volume}
+              aria-label="مستوى الصوت"
+              onChange={(event) => applyVolume(Number(event.target.value), Number(event.target.value) === 0)}
+              onPointerUp={focusPlayer}
+              className="hidden h-1.5 w-20 cursor-pointer accent-gold-400 sm:block"
+            />
+
+            {/* الوقت */}
+            <div className="ms-1.5 hidden items-center gap-1 text-sm font-semibold tabular-nums text-white/90 sm:flex">
+              <span>{formatClock(displayedTime)}</span>
+              <span className="text-white/50">/</span>
+              <span>{formatClock(duration)}</span>
+            </div>
+
+            <div className="flex-1" />
+
+            {/* السرعة */}
+            <div className="relative">
+              <ControlButton
+                label="سرعة التشغيل"
+                onClick={() => {
+                  setSpeedOpen((open) => !open);
+                  showControls();
+                }}
+                onActivate={focusPlayer}
+                className="w-auto min-w-[3rem] px-2 text-sm font-bold tabular-nums"
+              >
+                {speed}×
+              </ControlButton>
+              {speedOpen && (
+                <div
+                  role="menu"
+                  aria-label="سرعة التشغيل"
+                  className="absolute bottom-12 right-0 z-30 w-28 overflow-hidden rounded-xl border border-white/10 bg-navy-950/95 py-1 shadow-card backdrop-blur"
+                >
+                  {speeds.map((rate) => (
+                    <button
+                      key={rate}
+                      type="button"
+                      role="menuitem"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => changeSpeed(rate)}
+                      className={cn(
+                        'flex w-full items-center justify-between px-3 py-2 text-sm font-semibold text-white transition hover:bg-white/10',
+                        rate === speed && 'bg-gold-500/20 text-gold-300',
+                      )}
+                    >
+                      <span>{rate}×</span>
+                      {rate === speed && <span aria-hidden>✓</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* ملء الشاشة */}
+            <ControlButton label={isFullscreen ? 'الخروج من ملء الشاشة' : 'ملء الشاشة'} onClick={toggleFullscreen} onActivate={focusPlayer}>
+              {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
+            </ControlButton>
           </div>
         </div>
       )}
