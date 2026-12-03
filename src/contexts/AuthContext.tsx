@@ -3,7 +3,7 @@ import { backend, isDemoMode } from '@/lib/backend';
 import { consumePendingClaim, isClaimPending, logout } from '@/services/auth';
 import { ensureAdminClaim } from '@/services/adminSetup';
 import { startAutoGrader } from '@/services/grading';
-import { claimDevice, ensureUserProfile, subscribeUser } from '@/services/users';
+import { claimDevice, ensureUserProfile, needsDeviceClaim, subscribeUser } from '@/services/users';
 import { getDeviceId } from '@/lib/device';
 import { getErrorCode, getErrorMessage } from '@/lib/errors';
 import { useToast } from './ToastContext';
@@ -143,9 +143,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const localDeviceId = getDeviceId();
-      if (isClaimPending()) {
+      if (data.role === 'admin') {
+        // حساب المشرف لا يُقيَّد بجهاز: يدخل من أي متصفح (هاتف/لاب/سنتر)
+        if (isClaimPending()) consumePendingClaim();
+      } else if (isClaimPending()) {
         consumePendingClaim();
-        if (data.deviceId !== localDeviceId) {
+        // قفل الجهاز: الربط الذاتي مسموح فقط لأول مرة (مستند بلا جهاز).
+        // أي جهاز آخر بعد ذلك لا يمكنه الاستيلاء على الحساب — الأدمن يعيد تعيين الجهاز.
+        if (needsDeviceClaim(data)) {
           try {
             await claimDevice(authUser.uid);
           } catch (error) {
@@ -153,7 +158,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
           return; // اللقطة التالية ستكمل الإعداد
         }
+        if (data.deviceId !== localDeviceId) {
+          await forceSignOut('هذا الحساب مربوط بجهاز آخر. تواصل مع إدارة المنصة لإعادة تعيين الجهاز.');
+          return;
+        }
       } else if (data.deviceId !== localDeviceId) {
+        // جهاز متغيّر بدون تسجيل دخول جديد = علامة على تلاعب محلي: لا نكمل الجلسة
         await forceSignOut(
           data.deviceId
             ? 'تم تسجيل دخولك من جهاز آخر. يمكنك تسجيل الدخول مرة أخرى من هذا الجهاز.'

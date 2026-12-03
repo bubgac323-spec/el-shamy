@@ -44,9 +44,9 @@ export default function AttendancePage() {
   const attendedIds = new Set(data.records.map((record) => record.sessionId));
 
   const submit = async (session: AttendanceSession) => {
-    const code = (codes[session.id] ?? '').trim();
-    if (!/^\d{6}$/.test(code)) {
-      toast.error('كود الحضور مكوّن من 6 أرقام.');
+    const code = (codes[session.id] ?? '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{6,12}$/.test(code)) {
+      toast.error('كود الحضور مكوّن من 6 حروف أو أرقام على الأقل.');
       return;
     }
     setBusyId(session.id);
@@ -108,18 +108,22 @@ export default function AttendancePage() {
                     <div className="mt-4 flex flex-col gap-3 sm:flex-row">
                       <Input
                         type="text"
-                        inputMode="numeric"
+                        inputMode="text"
+                        autoCapitalize="characters"
+                        autoComplete="off"
+                        autoCorrect="off"
+                        spellCheck={false}
                         dir="ltr"
-                        maxLength={6}
-                        placeholder="000000"
+                        maxLength={12}
+                        placeholder="A7K2M9QX"
                         value={codes[session.id] ?? ''}
                         onChange={(event) =>
                           setCodes((current) => ({
                             ...current,
-                            [session.id]: event.target.value.replace(/\D/g, '').slice(0, 6),
+                            [session.id]: event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12),
                           }))
                         }
-                        className="text-center font-mono text-lg tracking-[0.4em]"
+                        className="text-center font-mono text-lg tracking-[0.3em]"
                         aria-label={`كود الحضور لحصة ${session.title}`}
                       />
                       <Button variant="gold" loading={busyId === session.id} onClick={() => void submit(session)} icon={<UserCheck className="h-4 w-4" aria-hidden />}>

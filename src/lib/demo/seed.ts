@@ -1020,7 +1020,8 @@ export function seedDemoData(store: DemoStore): void {
       method,
       senderNumber: student.phone,
       transactionRef: `TX${String(100000 + Math.abs(daysAgo) * 731 + id.length * 97)}`,
-      receiptUrl: 'https://example.com/demo/receipt-sample.webp',
+      // بيانات المعاينة تحاكي الإيصال الحقيقي: صورة base64 صغيرة (1×1 PNG) — لا روابط خارجية
+      receiptUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
       status,
       rejectionReason,
       createdAt: ts(-daysAgo),

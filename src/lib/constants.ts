@@ -102,6 +102,8 @@ export const WATERMARK_MAX_SECONDS = 30;
 export const MAX_RECEIPT_BYTES = 3 * 1024 * 1024;
 /** أقصى طول لـ data URL الإيصال بعد الضغط (حدّ مستند Firestore 1 ميجابايت) */
 export const MAX_RECEIPT_DATA_URL_CHARS = 450_000;
+/** أقصى عدد طلبات دفع قيد المراجعة للطالب الواحد (حماية من إغراق لوحة المراجعة) */
+export const MAX_PENDING_PAYMENT_REQUESTS = 5;
 
 export const PAGE_SIZE = 12;
 export const ADMIN_PAGE_SIZE = 10;

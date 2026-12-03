@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, CreditCard, Eye, X } from 'lucide-react';
+import { Check, CreditCard, Eye, ShieldAlert, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { approvePaymentRequest, getPaymentRequestsPage, rejectPaymentRequest } from '@/services/payments';
@@ -9,7 +9,8 @@ import { useCursorPagination } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { emitStatsRefresh } from '@/lib/events';
 import { Alert, Badge, Button, Card, EmptyState, ErrorState, Field, LoadingBlock, Modal, Pagination, Tabs, Textarea } from '@/components/ui';
-import { formatCurrency, formatDateTime } from '@/lib/utils';
+import { ReceiptPreviewModal } from '@/components/payments/ReceiptPreviewModal';
+import { formatCurrency, formatDateTime, isReceiptDataUrl } from '@/lib/utils';
 import { getErrorMessage } from '@/lib/errors';
 import type { PaymentRequest, PaymentStatus } from '@/types/models';
 
@@ -17,7 +18,7 @@ export default function AdminPaymentsPage() {
   const { profile } = useAuth();
   const toast = useToast();
   const [status, setStatus] = useState<PaymentStatus>('pending');
-  const [preview, setPreview] = useState<{ url: string; request: PaymentRequest } | null>(null);
+  const [preview, setPreview] = useState<PaymentRequest | null>(null);
   const [rejecting, setRejecting] = useState<PaymentRequest | null>(null);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState<string | null>(null);
@@ -32,7 +33,7 @@ export default function AdminPaymentsPage() {
       toast.error('لا توجد صورة إيصال مرفقة بهذا الطلب.');
       return;
     }
-    setPreview({ url: request.receiptUrl, request });
+    setPreview(request);
   };
 
   const approve = async (request: PaymentRequest) => {
@@ -141,6 +142,12 @@ export default function AdminPaymentsPage() {
                     </div>
                   </dl>
                   <p className="mt-2 text-xs text-muted">{formatDateTime(request.createdAt)}</p>
+                  {request.receiptUrl && !isReceiptDataUrl(request.receiptUrl) && (
+                    <p className="mt-2 inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+                      <ShieldAlert className="h-3.5 w-3.5" aria-hidden />
+                      الإيصال ليس صورة صالحة (رابط أو صيغة غير مسموحة) — اعرضه كتحقق ثم ارفض الطلب
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -182,31 +189,30 @@ export default function AdminPaymentsPage() {
         </div>
       )}
 
-      <Modal
+      <ReceiptPreviewModal
         open={Boolean(preview)}
         onClose={() => setPreview(null)}
-        title="إيصال التحويل"
-        description={preview ? `${preview.request.userName} — ${formatCurrency(preview.request.amount)} — رقم العملية ${preview.request.transactionRef}` : undefined}
-        size="lg"
-      >
-        {preview && <img src={preview.url} alt="إيصال التحويل" className="mx-auto max-h-[70vh] w-auto rounded-2xl border border-line object-contain" />}
-        {preview && preview.request.status === 'pending' && (
-          <div className="mt-4 flex flex-wrap justify-end gap-2">
-            <Button
-              variant="gold"
-              loading={busyId === preview.request.id}
-              onClick={() => {
-                const target = preview.request;
-                setPreview(null);
-                void approve(target);
-              }}
-              icon={<Check className="h-4 w-4" aria-hidden />}
-            >
-              قبول وتفعيل
-            </Button>
-          </div>
-        )}
-      </Modal>
+        receiptUrl={preview?.receiptUrl}
+        description={preview ? `${preview.userName} — ${formatCurrency(preview.amount)} — رقم العملية ${preview.transactionRef}` : undefined}
+        footer={
+          preview && preview.status === 'pending' ? (
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                variant="gold"
+                loading={busyId === preview.id}
+                onClick={() => {
+                  const target = preview;
+                  setPreview(null);
+                  void approve(target);
+                }}
+                icon={<Check className="h-4 w-4" aria-hidden />}
+              >
+                قبول وتفعيل
+              </Button>
+            </div>
+          ) : undefined
+        }
+      />
 
       <Modal
         open={Boolean(rejecting)}

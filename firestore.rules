@@ -149,7 +149,11 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'deviceId', 'deviceLabel', 'deviceUpdatedAt', 'updatedAt'
         ])
+        // قفل الجهاز: التسجيل الذاتي مسموح فقط لأول مرة على مستند بلا جهاز
+        // (أو بعد أن يعيد الأدمن تعيين الجهاز) — بعد ذلك تغييره للأدمن فقط.
+        && (resource.data.deviceId == null || resource.data.deviceId == '')
         && request.resource.data.deviceId is string
+        && request.resource.data.deviceId.size() >= 8
       ) || (
         // الطالب يعدّل بياناته الشخصية فقط — لا الدور ولا الحظر ولا النقاط ولا الجهاز
         isSignedIn()
@@ -400,9 +404,10 @@ service cloud.firestore {
         && d.method in ['vodafone_cash', 'instapay']
         && d.senderNumber is string && d.senderNumber.size() >= 8 && d.senderNumber.size() <= 60
         && d.transactionRef is string && d.transactionRef.size() >= 4 && d.transactionRef.size() <= 40
-        // الإيصال: رابط خارجي أو صورة مضغوطة (data URL) — بحد أقصى ~450 كيلوبايت
+        // الإيصال: صورة مضغوطة (data URL) بحد أقصى ~450 كيلوبايت — jpeg أو png أو webp فقط.
+        // ممنوع الرابط الخارجي: كان يسمح بزرع رابط ضار يُعرض للمستر.
         && d.receiptUrl is string && d.receiptUrl.size() > 0 && d.receiptUrl.size() <= 450000
-        && (d.receiptUrl.matches('https://.*') || d.receiptUrl.matches('data:image/.*'))
+        && (d.receiptUrl.matches('data:image/(jpeg|png|webp);base64,.*'))
         && d.createdAt == request.time;
     }
 

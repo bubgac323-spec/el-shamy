@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
-import { ImagePlus, Loader2, Plus, Trash2 } from 'lucide-react';
+import { EyeOff, ImagePlus, Loader2, Plus, Trash2 } from 'lucide-react';
 import { normalizeImageUrl, prepareImage } from '@/services/files';
 import { getErrorMessage } from '@/lib/errors';
 import { cn, formatFileSize, isImageDataUrl } from '@/lib/utils';
@@ -63,6 +63,22 @@ export function StringListField({
 }
 
 const DEFAULT_HINT = 'JPG أو PNG أو WEBP — يتم تصغير الصورة تلقائياً إلى عرض 800 بكسل وحفظها داخل قاعدة البيانات.';
+
+/**
+ * تنبيه ثابت قبل حقول روابط يوتيوب في لوحة الأدمن.
+ * الفيديوهات الخاصة (Private) لا تعمل داخل المنصة، والروابط المباشرة القابلة للبحث تكشف المحتوى للمشتركين ولغيرهم.
+ */
+export function UnlistedNotice({ className }: { className?: string }) {
+  return (
+    <div className={cn('flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100', className)}>
+      <EyeOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+      <p>
+        <strong className="font-extrabold">الفيديوهات تتحط Unlisted (غير مدرج) على يوتيوب:</strong> فيديو Private لن يعمل داخل المنصة،
+        وفيديو Public يجعل المحاضرة متاحة لأي شخص على يوتيوب. Unlisted يظهر فقط لمن يملك الرابط، فاحتفظ به داخل المنصة ولا تنشره.
+      </p>
+    </div>
+  );
+}
 
 /**
  * رفع صورة من الجهاز — لا يوجد Firebase Storage.

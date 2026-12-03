@@ -11,7 +11,7 @@ import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { emitStatsRefresh } from '@/lib/events';
 import { Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState, ErrorState, Field, Input, LoadingBlock, Modal, Select, Switch, Textarea } from '@/components/ui';
-import { ImageField, StringListField } from '@/components/admin/AdminFields';
+import { ImageField, StringListField, UnlistedNotice } from '@/components/admin/AdminFields';
 import { courseImageUrl, formatCurrency } from '@/lib/utils';
 import { getErrorMessage } from '@/lib/errors';
 import type { Course } from '@/types/models';
@@ -193,6 +193,7 @@ function CourseFormModal({
             <p className="mt-0.5 text-xs text-muted">
               أضف رابط فيديو يوتيوب ليُنشأ أول قسم وأول محاضرة تلقائياً — بدون رفع أي ملفات. يمكنك إضافة باقي المحاضرات لاحقاً.
             </p>
+            <UnlistedNotice className="mt-3" />
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <Field label="عنوان المحاضرة" error={errors.firstLectureTitle?.message} htmlFor="course-lecture-title">
                 <Input id="course-lecture-title" placeholder="مثال: المحاضرة الأولى" invalid={Boolean(errors.firstLectureTitle)} {...register('firstLectureTitle')} />
@@ -201,7 +202,7 @@ function CourseFormModal({
                 label="رابط فيديو يوتيوب"
                 error={errors.firstLectureVideo?.message}
                 htmlFor="course-lecture-video"
-                hint="يقبل أي رابط يوتيوب (watch أو youtu.be أو embed أو shorts). الفيديو يجب أن يكون Unlisted (غير مدرج) ومسموحاً بالتضمين"
+                hint="يقبل أي رابط يوتيوب (watch أو youtu.be أو embed أو shorts) — ومسموحاً بالتضمين"
               >
                 <Input
                   id="course-lecture-video"
