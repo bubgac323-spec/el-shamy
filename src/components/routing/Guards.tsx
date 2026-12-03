@@ -2,13 +2,16 @@ import type { ReactNode } from 'react';
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { PageLoader } from '@/components/ui';
+import SessionErrorScreen from './SessionError';
 
 /** صفحات الطلاب: تتطلب تسجيل الدخول وملفاً محمّلاً */
 export function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { user, profile, loading } = useAuth();
+  const { user, profile, loading, profileError } = useAuth();
   const location = useLocation();
 
   if (loading) return <PageLoader label="جاري التحقق من الجلسة..." />;
+  // فشل تحميل الملف: نعرض الكود الحقيقي بدل إخراج المستخدم وتحويله لصفحة الدخول
+  if (profileError) return <SessionErrorScreen />;
   if (!user || !profile) {
     const redirect = `${location.pathname}${location.search}`;
     return <Navigate to={`/login?redirect=${encodeURIComponent(redirect)}`} replace />;
@@ -18,9 +21,10 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
 
 /** لوحة الأدمن: محمية بدور admin في Firestore (حقل role) */
 export function AdminRoute({ children }: { children: ReactNode }) {
-  const { user, profile, loading, isAdmin } = useAuth();
+  const { user, profile, loading, isAdmin, profileError } = useAuth();
 
   if (loading) return <PageLoader label="جاري التحقق من الصلاحيات..." />;
+  if (profileError) return <SessionErrorScreen />;
   if (!user || !profile) return <Navigate to="/login?redirect=%2Fadmin" replace />;
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
@@ -36,10 +40,11 @@ const GUEST_PATHS = ['/login', '/register'];
  *  • غادرها بالفعل        → لا نعيد التوجيه (الراوتر سيلحق بالعنوان الجديد).
  */
 export function GuestRoute({ children }: { children: ReactNode }) {
-  const { user, profile, loading, isAdmin } = useAuth();
+  const { user, profile, loading, isAdmin, profileError } = useAuth();
   const [searchParams] = useSearchParams();
 
   if (loading) return <PageLoader label="جاري التحقق من الجلسة..." />;
+  if (user && profileError) return <SessionErrorScreen />;
   if (user && profile) {
     const current = typeof window === 'undefined' ? null : window.location;
     const onGuestPage = current ? GUEST_PATHS.includes(current.pathname) : true;

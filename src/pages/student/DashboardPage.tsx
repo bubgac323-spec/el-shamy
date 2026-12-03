@@ -20,6 +20,7 @@ import { getMyRank } from '@/services/leaderboard';
 import { subscribeMyPaymentRequests } from '@/services/payments';
 import { getPendingAttempts } from '@/services/exams';
 import { getMyGroups, getOpenSessions } from '@/services/attendance';
+import { isProfileComplete } from '@/services/users';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Alert, Avatar, Badge, ButtonLink, Card, EmptyState, ErrorState, PageLoader, ProgressBar, StatCard } from '@/components/ui';
@@ -132,7 +133,7 @@ export default function DashboardPage() {
           <div>
             <h1 className="text-xl font-black sm:text-2xl">أهلاً يا {profile.name.split(' ')[0]} 👋</h1>
             <p className="mt-1 text-sm text-muted">
-              {GRADE_LABEL[profile.grade]} • {profile.governorate}
+              {profile.grade ? GRADE_LABEL[profile.grade] : 'الصف غير محدد'} • {profile.governorate || 'المحافظة غير محددة'}
             </p>
           </div>
         </div>
@@ -140,6 +141,18 @@ export default function DashboardPage() {
           تصفّح الكورسات
         </ButtonLink>
       </div>
+
+      {/* حساب أُنشئ مباشرة في Firebase Authentication: يكمل بياناته قبل الاشتراك */}
+      {!isProfileComplete(profile) && (
+        <Alert variant="warning" title="أكمل بيانات حسابك">
+          رقم الموبايل والصف الدراسي والمحافظة مطلوبة قبل الاشتراك في أي كورس.
+          <div className="mt-3">
+            <ButtonLink to="/dashboard/profile" variant="outline" size="sm">
+              إكمال البيانات الآن
+            </ButtonLink>
+          </div>
+        </Alert>
+      )}
 
       {/* الإحصائيات */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

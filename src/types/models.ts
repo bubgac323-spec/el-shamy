@@ -17,7 +17,8 @@ export interface AppUser {
   email: string;
   phone: string;
   parentPhone: string;
-  grade: Grade;
+  /** null لحساب أُنشئ مباشرة في Firebase Authentication ولم يُكمل بياناته بعد */
+  grade: Grade | null;
   governorate: string;
   role: UserRole;
   blocked: boolean;

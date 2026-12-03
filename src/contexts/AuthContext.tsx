@@ -1,14 +1,21 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { backend, isDemoMode } from '@/lib/backend';
 import { consumePendingClaim, isClaimPending, logout } from '@/services/auth';
 import { ensureAdminClaim } from '@/services/adminSetup';
 import { startAutoGrader } from '@/services/grading';
-import { claimDevice, subscribeUser } from '@/services/users';
+import { claimDevice, ensureUserProfile, subscribeUser } from '@/services/users';
 import { getDeviceId } from '@/lib/device';
-import { getErrorMessage } from '@/lib/errors';
+import { getErrorCode, getErrorMessage } from '@/lib/errors';
 import { useToast } from './ToastContext';
 import type { AuthUser } from '@/lib/auth/types';
 import type { AppUser } from '@/types/models';
+
+export interface ProfileIssue {
+  /** رسالة عربية مختصرة */
+  message: string;
+  /** كود الخطأ الحقيقي من Firebase (مثل permission-denied) — يُعرض كما هو */
+  code: string | null;
+}
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -18,34 +25,54 @@ interface AuthContextValue {
   /** رسالة تظهر بعد تسجيل خروج إجباري (جهاز آخر / حظر / إعادة تعيين الجهاز) */
   notice: string | null;
   clearNotice: () => void;
+  /** فشل تحميل أو إنشاء ملف الحساب — المستخدم يبقى مسجّل الدخول ويرى الكود الحقيقي */
+  profileError: ProfileIssue | null;
+  retryProfile: () => void;
   signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/** مهلة انتظار قبل إنشاء ملف مفقود (أول حدث من المستمع قد يكون من الذاكرة المؤقتة) */
+const ENSURE_DELAY_MS = 1500;
+/** مهلة احتياطية لو لم يصل المستند بعد محاولة الإنشاء */
+const PROFILE_WAIT_MS = 8000;
+
 /**
  * يدير الجلسة وملف المستخدم وسياسة "جهاز واحد لكل حساب":
  *  - عند كل تسجيل دخول جديد يُسجَّل معرّف هذا الجهاز في Firestore.
  *  - أي جهاز آخر يفتح الحساب يُخرَج تلقائياً مع رسالة واضحة.
+ *  - حساب موجود في Firebase Authentication بلا مستند users/{uid} يُنشأ له ملف طالب تلقائياً.
+ *  - فشل تحميل الملف لا يُخرج المستخدم: تظهر رسالة بالكود الحقيقي مع زر إعادة المحاولة.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [profile, setProfile] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<ProfileIssue | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const toast = useToast();
-  const mounted = useRef(true);
 
   useEffect(() => {
-    mounted.current = true;
     let unsubscribeProfile: (() => void) | null = null;
-    let missingTimer: ReturnType<typeof setTimeout> | null = null;
+    let ensureTimer: ReturnType<typeof setTimeout> | null = null;
+    let waitTimer: ReturnType<typeof setTimeout> | null = null;
     let disposed = false;
+    let ensuring = false;
+    let currentUid: string | null = null;
 
-    const clearMissingTimer = () => {
-      if (missingTimer) {
-        clearTimeout(missingTimer);
-        missingTimer = null;
+    const clearEnsureTimer = () => {
+      if (ensureTimer) {
+        clearTimeout(ensureTimer);
+        ensureTimer = null;
+      }
+    };
+
+    const clearWaitTimer = () => {
+      if (waitTimer) {
+        clearTimeout(waitTimer);
+        waitTimer = null;
       }
     };
 
@@ -63,18 +90,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    const handleProfile = async (uid: string, data: AppUser | null) => {
+    /** فشل تحميل/إنشاء ملف الحساب: نعرض الكود الحقيقي ولا نُخرج المستخدم من جلسته */
+    const failProfile = (error: unknown, fallback: string) => {
+      if (disposed) return;
+      clearEnsureTimer();
+      clearWaitTimer();
+      setProfileError({ message: getErrorMessage(error, fallback), code: getErrorCode(error) });
+      setLoading(false);
+    };
+
+    /**
+     * الحساب موجود في Firebase Authentication لكن بلا مستند users/{uid}:
+     * نتحقق بقراءة مباشرة للمستند (بدون استعلام) ثم ننشئه داخل معاملة.
+     */
+    const ensureProfile = async (authUser: AuthUser) => {
+      if (disposed || ensuring) return;
+      ensuring = true;
+      try {
+        await ensureUserProfile(authUser);
+        if (disposed || currentUid !== authUser.uid) return;
+        // المستمع سيسلّم المستند الجديد؛ مهلة احتياطية لو لم يصل
+        clearWaitTimer();
+        waitTimer = setTimeout(() => {
+          failProfile(null, 'تم تجهيز ملف الحساب لكن تعذّر تحميله. اضغط «إعادة المحاولة».');
+        }, PROFILE_WAIT_MS);
+      } catch (error) {
+        if (disposed || currentUid !== authUser.uid) return;
+        failProfile(error, 'تعذّر إنشاء ملف الحساب تلقائياً.');
+      } finally {
+        ensuring = false;
+      }
+    };
+
+    const handleProfile = async (authUser: AuthUser, data: AppUser | null) => {
       if (disposed) return;
 
       if (!data) {
-        // أثناء التسجيل الملف لم يُنشأ بعد — ننتظر قليلاً ثم نخرج
-        clearMissingTimer();
-        missingTimer = setTimeout(() => {
-          void forceSignOut('تعذّر تحميل بيانات الحساب. سجّل الدخول مرة أخرى.');
-        }, 8000);
+        // المستند غير موجود: قد يكون حدثاً من الذاكرة المؤقتة، أو حساباً بلا مستند users/{uid}
+        clearEnsureTimer();
+        ensureTimer = setTimeout(() => {
+          void ensureProfile(authUser);
+        }, ENSURE_DELAY_MS);
         return;
       }
-      clearMissingTimer();
+      clearEnsureTimer();
+      clearWaitTimer();
+      setProfileError(null);
 
       if (data.blocked) {
         await forceSignOut('تم حظر هذا الحساب. تواصل مع إدارة المنصة.');
@@ -86,7 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         consumePendingClaim();
         if (data.deviceId !== localDeviceId) {
           try {
-            await claimDevice(uid);
+            await claimDevice(authUser.uid);
           } catch (error) {
             await forceSignOut(getErrorMessage(error, 'تعذّر تسجيل الدخول على هذا الجهاز.'));
           }
@@ -109,11 +170,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (disposed) return;
       unsubscribeProfile?.();
       unsubscribeProfile = null;
-      clearMissingTimer();
+      clearEnsureTimer();
+      clearWaitTimer();
+      currentUid = authUser?.uid ?? null;
       setUser(authUser);
 
       if (!authUser) {
         setProfile(null);
+        setProfileError(null);
         setLoading(false);
         return;
       }
@@ -122,22 +186,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       unsubscribeProfile = subscribeUser(
         authUser.uid,
         (data) => {
-          void handleProfile(authUser.uid, data);
+          void handleProfile(authUser, data);
         },
         (error) => {
-          void forceSignOut(getErrorMessage(error, 'تعذّر تحميل بيانات الحساب.'));
+          failProfile(error, 'تعذّر تحميل بيانات الحساب.');
         },
       );
     });
 
     return () => {
       disposed = true;
-      mounted.current = false;
-      clearMissingTimer();
+      clearEnsureTimer();
+      clearWaitTimer();
       unsubscribeAuth();
       unsubscribeProfile?.();
     };
-  }, [toast]);
+  }, [toast, attempt]);
 
   // التصحيح التلقائي ونقاط الحضور يعملان من متصفح المستر (بدون Cloud Functions).
   // في وضع المعاينة يُفترض أن المستر متصل دائماً، فيعمل التصحيح لأي زائر.
@@ -156,8 +220,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const clearNotice = useCallback(() => setNotice(null), []);
 
+  const retryProfile = useCallback(() => {
+    setProfileError(null);
+    setProfile(null);
+    setLoading(true);
+    setAttempt((value) => value + 1);
+  }, []);
+
   const signOut = useCallback(async () => {
     setNotice(null);
+    setProfileError(null);
     await logout();
   }, []);
 
@@ -169,9 +241,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin: profile?.role === 'admin',
       notice,
       clearNotice,
+      profileError,
+      retryProfile,
       signOut,
     }),
-    [user, profile, loading, notice, clearNotice, signOut],
+    [user, profile, loading, notice, clearNotice, profileError, retryProfile, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

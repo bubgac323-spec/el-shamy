@@ -37,6 +37,33 @@ export function isBootstrapEmailAllowed(email: string | null | undefined): boole
   return ADMIN_BOOTSTRAP_DOMAINS.some((item) => item.trim().toLowerCase() === domain);
 }
 
+function normalizeEmail(email: string | null | undefined): string {
+  return (email ?? '').trim().toLowerCase();
+}
+
+/**
+ * هل بريد هذا الحساب مُدرج في قائمة المشرفين `settings/adminEmails` (الحقل `emails`)؟
+ * قواعد Firestore تسمح بقراءة هذا المستند لمن بريده مُدرج فيه فقط، وترفض الترقية لغيره.
+ */
+export async function isEmailListedAsAdmin(email: string | null | undefined): Promise<boolean> {
+  const target = normalizeEmail(email);
+  if (!target) return false;
+  try {
+    const snap = await db.getDoc<{ emails?: unknown }>(db.doc('settings/adminEmails'));
+    const list = snap.data()?.emails;
+    return Array.isArray(list) && list.some((item) => normalizeEmail(String(item)) === target);
+  } catch {
+    // غير مسموح بالقراءة (أو المستند غير موجود) = غير مُدرج
+    return false;
+  }
+}
+
+/** يرفع دور الحساب الحالي إلى مشرف — مسموح في القواعد فقط لمن بريده في settings/adminEmails */
+export async function promoteSelfToAdmin(uid: string): Promise<void> {
+  await db.updateDoc(db.doc(`users/${uid}`), { role: 'admin' });
+  invalidateAdminClaim();
+}
+
 /**
  * يثبّت حجز المشرف لحساب هو مشرف بالفعل (مشروع قديم رُقّي حسابه يدوياً من الكونسول).
  * يُستدعى عند دخول المشرف حتى تُغلق صفحة /setup ولا يسبقها إليها حساب آخر.
