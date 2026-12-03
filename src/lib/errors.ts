@@ -5,7 +5,7 @@ const FIRESTORE_MESSAGES: Record<string, string> = {
   'not-found': 'العنصر المطلوب غير موجود أو تم حذفه.',
   unavailable: 'تعذّر الاتصال بالخادم. تحقّق من اتصالك بالإنترنت وحاول مرة أخرى.',
   'resource-exhausted': 'الخدمة مزدحمة الآن. انتظر لحظات ثم حاول مرة أخرى.',
-  'failed-precondition': 'يوجد فهرس مركّب غير منشور في قاعدة البيانات (Firestore Indexes). تواصل مع إدارة المنصة لنشره.',
+  'failed-precondition': 'تعذّر إتمام الطلب. حدّث الصفحة وحاول مرة أخرى.',
   'already-exists': 'هذا العنصر موجود بالفعل.',
   cancelled: 'تم إلغاء العملية.',
   'deadline-exceeded': 'استغرق الطلب وقتاً طويلاً. حاول مرة أخرى.',
@@ -28,6 +28,15 @@ function errorCode(error: unknown): string | null {
     return code || null;
   }
   return null;
+}
+
+/**
+ * العنصر غير متاح لهذا المستخدم (غير موجود أو لا يملك صلاحية قراءته).
+ * يُعامل كحالة فارغة ودّية في الصفحات بدل رسالة خطأ.
+ */
+export function isUnavailableError(error: unknown): boolean {
+  const code = errorCode(error);
+  return code === 'permission-denied' || code === 'not-found';
 }
 
 /** يحوّل أي خطأ من Firebase إلى رسالة عربية واضحة للمستخدم */

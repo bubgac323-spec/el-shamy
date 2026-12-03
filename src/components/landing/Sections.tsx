@@ -26,6 +26,7 @@ import { ButtonLink, EmptyState, ErrorState, SectionHeader, Skeleton } from '@/c
 import { CourseCard } from '@/components/course/CourseCard';
 import { Reveal } from '@/components/common/Reveal';
 import { cn, formatNumber, formatPhone } from '@/lib/utils';
+import { normalizeImageUrl } from '@/services/files';
 import type { Course, FaqItem, SiteSettings, Testimonial } from '@/types/models';
 
 /* ───────────────────────────── الإحصائيات ───────────────────────────── */
@@ -68,6 +69,7 @@ export function StatsSection({ stats }: { stats: SiteSettings['stats'] }) {
 /* ───────────────────────────── عن المستر ───────────────────────────── */
 
 export function AboutSection({ settings }: { settings: SiteSettings }) {
+  const heroImage = normalizeImageUrl(settings.heroImageUrl);
   return (
     <section id="about" className="scroll-mt-24 py-16 sm:py-24">
       <div className="container-app grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
@@ -96,13 +98,22 @@ export function AboutSection({ settings }: { settings: SiteSettings }) {
               «هدفي إن كل طالب يفهم اللغة الإنجليزية فعلاً مش يحفظها — ومع المتابعة والامتحانات المستمرة، التفوق بيبقى مسألة وقت.»
             </blockquote>
             <div className="mt-6 flex items-center gap-3 border-t border-white/10 pt-5">
-              <img
-                src={settings.heroImageUrl}
-                alt={settings.teacherName}
-                className="h-12 w-12 rounded-full object-cover object-top ring-2 ring-gold-400/60"
-                loading="lazy"
-                decoding="async"
-              />
+              {heroImage ? (
+                <img
+                  src={heroImage}
+                  alt={settings.teacherName}
+                  className="h-12 w-12 rounded-full object-cover object-top ring-2 ring-gold-400/60"
+                  loading="lazy"
+                  decoding="async"
+                />
+              ) : (
+                <span
+                  className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gold-500/20 text-lg font-black text-gold-300 ring-2 ring-gold-400/60"
+                  aria-hidden
+                >
+                  {settings.teacherName.trim().charAt(0)}
+                </span>
+              )}
               <div>
                 <p className="text-sm font-extrabold">{settings.teacherName}</p>
                 <p className="text-xs text-gold-300">{settings.teacherTitle}</p>

@@ -29,9 +29,9 @@ import { getLectureProgress } from '@/services/progress';
 import { getMySubscriptions, isSubscriptionActive } from '@/services/subscriptions';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
-import { Alert, Badge, Button, ButtonLink, Card, ConfirmDialog, ErrorState, PageLoader, ProgressBar, Spinner } from '@/components/ui';
+import { Alert, Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState, ErrorState, PageLoader, ProgressBar, Spinner } from '@/components/ui';
 import { cn, formatDateTime, formatDuration } from '@/lib/utils';
-import { getErrorMessage } from '@/lib/errors';
+import { getErrorMessage, isUnavailableError } from '@/lib/errors';
 import { EXAM_SUBMIT_GRACE_MINUTES } from '@/lib/constants';
 import type { Exam, ExamAttempt, ExamProgress, LectureProgress, Question } from '@/types/models';
 
@@ -74,16 +74,14 @@ export default function ExamPage() {
   const [gradingNotice, setGradingNotice] = useState<string | null>(null);
   const submittedRef = useRef(false);
 
-  const { data, loading, error, reload } = useAsync<ExamIntro>(async () => {
+  const { data, loading, error, reload } = useAsync<ExamIntro | null>(async () => {
     if (!profile) throw new Error('سجّل الدخول أولاً.');
+    // غير مشترك في الكورس أو الامتحان غير منشور → حالة فارغة ودّية بدل رسالة خطأ
     const exam = await getExam(examId).catch((err: unknown) => {
-      const code = (err as { code?: string }).code;
-      if (code === 'permission-denied') {
-        throw new Error('هذا الامتحان متاح لطلاب الكورس المشتركين فقط. اشترك في الكورس ثم أعد المحاولة.');
-      }
+      if (isUnavailableError(err)) return null;
       throw err;
     });
-    if (!exam) throw new Error('الامتحان غير متاح حالياً.');
+    if (!exam || (!exam.published && profile.role !== 'admin')) return null;
     const [progress, attempts, lectureProgress, subscriptions] = await Promise.all([
       getExamProgress(profile.uid, exam.id),
       getAttempts(profile.uid, exam.id),
@@ -214,15 +212,31 @@ export default function ExamPage() {
   const answeredCount = useMemo(() => Object.keys(answers).length, [answers]);
 
   if (loading && !data) return <PageLoader label="جاري تحميل الامتحان..." />;
-  if (error || !data) {
+  if (error) {
     return (
       <div className="container-app py-12">
-        <ErrorState message={error ?? 'الامتحان غير متاح.'} onRetry={reload} />
+        <ErrorState message={error} onRetry={reload} />
         <div className="mt-4 text-center">
           <ButtonLink to="/dashboard" variant="outline">
             لوحة الطالب
           </ButtonLink>
         </div>
+      </div>
+    );
+  }
+  if (!data) {
+    return (
+      <div className="container-app py-12">
+        <EmptyState
+          icon={<ClipboardList className="h-7 w-7" aria-hidden />}
+          title="الامتحان غير متاح"
+          description="هذا الامتحان متاح لطلاب الكورس المشتركين فقط، أو قد يكون غير منشور حالياً."
+          action={
+            <ButtonLink to="/courses" variant="gold">
+              تصفّح الكورسات
+            </ButtonLink>
+          }
+        />
       </div>
     );
   }

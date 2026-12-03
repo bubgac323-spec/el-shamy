@@ -1,31 +1,4 @@
 {
-  "indexes": [
-    { "collectionGroup": "users", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "role", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] },
-
-    { "collectionGroup": "paymentRequests", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] },
-    { "collectionGroup": "paymentRequests", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "uid", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] },
-    { "collectionGroup": "paymentRequests", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "uid", "order": "ASCENDING" }, { "fieldPath": "courseId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }] },
-
-    { "collectionGroup": "subscriptions", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "endAt", "order": "ASCENDING" }] },
-
-    { "collectionGroup": "progress", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "uid", "order": "ASCENDING" }, { "fieldPath": "courseId", "order": "ASCENDING" }] },
-    { "collectionGroup": "courseProgress", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "uid", "order": "ASCENDING" }, { "fieldPath": "updatedAt", "order": "DESCENDING" }] },
-
-    { "collectionGroup": "exams", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "lectureId", "order": "ASCENDING" }, { "fieldPath": "published", "order": "ASCENDING" }] },
-    { "collectionGroup": "exams", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "courseId", "order": "ASCENDING" }, { "fieldPath": "published", "order": "ASCENDING" }] },
-    { "collectionGroup": "exams", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "courseId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] },
-
-    { "collectionGroup": "examAttempts", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "uid", "order": "ASCENDING" }, { "fieldPath": "examId", "order": "ASCENDING" }, { "fieldPath": "attemptNumber", "order": "DESCENDING" }] },
-    { "collectionGroup": "examAttempts", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "uid", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "submittedAt", "order": "DESCENDING" }] },
-    { "collectionGroup": "examAttempts", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "uid", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }] },
-    { "collectionGroup": "examAttempts", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "examId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "scorePercent", "order": "DESCENDING" }] },
-
-    { "collectionGroup": "attendanceSessions", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "groupId", "order": "ASCENDING" }, { "fieldPath": "isOpen", "order": "ASCENDING" }] },
-    { "collectionGroup": "attendanceSessions", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "groupId", "order": "ASCENDING" }, { "fieldPath": "sessionDate", "order": "DESCENDING" }] },
-
-    { "collectionGroup": "attendanceRecords", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "uid", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] },
-
-    { "collectionGroup": "items", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "read", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] }
-  ],
+  "indexes": [],
   "fieldOverrides": []
 }

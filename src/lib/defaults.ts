@@ -17,7 +17,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   heroTitle: 'الإنجليزية ببساطة.. مع مستر رامي الشامي',
   heroSubtitle:
     'محاضرات مسجّلة بجودة عالية، امتحانات إلكترونية بتصحيح فوري، متابعة مستمرة لتقدّمك، ومجموعات سنتر وأونلاين — كل ده في مكان واحد.',
-  heroImageUrl: '/images/teacher.webp',
+  // صورة المستر: رابط مباشر يضعه المستر من الإعدادات — فارغة تعني بطاقة بالاسم فقط
+  heroImageUrl: '',
   aboutTitle: 'عن مستر رامي الشامي',
   bio: 'مدرّس اللغة الإنجليزية للثانوية العامة. أؤمن أن اللغة ليست حفظاً للقواعد بل فهماً وتطبيقاً؛ لذلك صممت منصة الشامي لتجمع بين الشرح المبسّط، التدريب المستمر، والمتابعة الدقيقة لكل طالب في القواعد والمفردات والقراءة والكتابة.',
   bioHighlights: [
@@ -159,6 +160,9 @@ export function migrateLegacySettings(settings: SiteSettings): SiteSettings {
   next.testimonials = next.testimonials.filter(
     (item) => !LEGACY_DEFAULTS.testimonials.some((legacy) => legacy.id === item.id && legacy.text === item.text),
   );
+
+  // صورة المستر المولّدة سابقاً لم تعد موجودة في الموقع — يُفرَّغ الرابط القديم حتى يضع المستر رابط صورته
+  if (typeof next.heroImageUrl === 'string' && next.heroImageUrl.includes('teacher.webp')) next.heroImageUrl = '';
 
   // أرقام وروابط تواصل وهمية كانت افتراضية → فارغة
   if (next.phone === LEGACY_DEFAULTS.phone) next.phone = '';

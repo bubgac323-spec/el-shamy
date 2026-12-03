@@ -1,5 +1,6 @@
 import { backend } from '@/lib/backend';
 import { where, type DocData, type Timestamp } from '@/lib/db/types';
+import { timeOf } from '@/lib/db/clientQuery';
 import type { AppUser, Course, Subscription, SubscriptionSource } from '@/types/models';
 
 const { db } = backend;
@@ -87,12 +88,9 @@ export async function cancelSubscription(subscriptionId: string): Promise<void> 
   });
 }
 
+/** عدد الاشتراكات النشطة غير المنتهية — استعلام واحد فقط (status)؛ تاريخ الانتهاء يُفحص في المتصفح */
 export async function countActiveSubscriptions(): Promise<number> {
-  return db.getCount(
-    db.query(
-      db.collection('subscriptions'),
-      where('status', '==', 'active'),
-      where('endAt', '>', db.Timestamp.fromDate(new Date())),
-    ),
-  );
+  const snap = await db.getDocs<Subscription>(db.query(db.collection('subscriptions'), where('status', '==', 'active')));
+  const now = Date.now();
+  return snap.docs.filter((doc) => timeOf(doc.data()?.endAt) > now).length;
 }

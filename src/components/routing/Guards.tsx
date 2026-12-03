@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { PageLoader } from '@/components/ui';
 
@@ -26,11 +26,26 @@ export function AdminRoute({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/** صفحات الدخول والتسجيل: تُحوّل المستخدم المسجّل إلى لوحته */
+const GUEST_PATHS = ['/login', '/register'];
+
+/**
+ * صفحات الدخول والتسجيل: تُحوّل المستخدم المسجّل إلى لوحته — أو إلى الصفحة التي طلبها (?redirect=).
+ *
+ * حالة الراوتر تتأخر أحياناً عن عنوان المتصفح أثناء الانتقال (transition)، لذلك نقرأ العنوان من المتصفح:
+ *  • ما زال على صفحة ضيف  → نوجّهه إلى ?redirect= أو إلى لوحته.
+ *  • غادرها بالفعل        → لا نعيد التوجيه (الراوتر سيلحق بالعنوان الجديد).
+ */
 export function GuestRoute({ children }: { children: ReactNode }) {
   const { user, profile, loading, isAdmin } = useAuth();
+  const [searchParams] = useSearchParams();
 
   if (loading) return <PageLoader label="جاري التحقق من الجلسة..." />;
-  if (user && profile) return <Navigate to={isAdmin ? '/admin' : '/dashboard'} replace />;
+  if (user && profile) {
+    const current = typeof window === 'undefined' ? null : window.location;
+    const onGuestPage = current ? GUEST_PATHS.includes(current.pathname) : true;
+    const redirect = current ? new URLSearchParams(current.search).get('redirect') : searchParams.get('redirect');
+    const safeRedirect = redirect && redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : null;
+    if (onGuestPage) return <Navigate to={safeRedirect ?? (isAdmin ? '/admin' : '/dashboard')} replace />;
+  }
   return <>{children}</>;
 }

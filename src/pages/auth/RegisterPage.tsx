@@ -7,6 +7,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { getAuthErrorMessage } from '@/lib/auth/types';
 import { getErrorMessage } from '@/lib/errors';
 import { register as registerAccount } from '@/services/auth';
+import { getAdminClaim } from '@/services/adminSetup';
 import { registerSchema, type RegisterValues } from '@/lib/validation';
 import { GOVERNORATES, GRADES } from '@/lib/constants';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
@@ -57,9 +58,16 @@ export default function RegisterPage() {
   const onSubmit = async (values: RegisterValues) => {
     setServerError(null);
     try {
+      // أول حساب يُسجَّل في منصة جديدة: بعد التسجيل يُفتح له إعداد المشرف بدل لوحة الطالب.
+      // نحدّد الوجهة قبل التسجيل ونكتبها في ?redirect= حتى يتفق معها التحويل التلقائي لصفحة الضيف.
+      const claim = await getAdminClaim().catch(() => null);
+      const destination = claim && !claim.claimed ? '/setup' : '/dashboard';
+      if (destination !== '/dashboard') {
+        navigate(`/register?redirect=${encodeURIComponent(destination)}`, { replace: true });
+      }
       await registerAccount(values);
       toast.success('تم إنشاء حسابك بنجاح! مرحباً بك في المنصة.');
-      navigate('/dashboard', { replace: true });
+      navigate(destination, { replace: true });
     } catch (error) {
       const code = (error as { code?: string }).code;
       setServerError(code ? getAuthErrorMessage(code) : getErrorMessage(error, 'تعذّر إنشاء الحساب. حاول مرة أخرى.'));

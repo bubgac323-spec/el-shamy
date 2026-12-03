@@ -1,5 +1,5 @@
 import { backend } from '@/lib/backend';
-import { limit, orderBy, where } from '@/lib/db/types';
+import { where } from '@/lib/db/types';
 import type { LeaderboardEntry } from '@/types/models';
 
 const { db } = backend;
@@ -9,14 +9,16 @@ export interface LeaderboardPage {
   total: number;
 }
 
+/** لوحة شرف الكورس — بلا فهرس مركّب: الترتيب حسب النقاط يتم في المتصفح */
 export async function getLeaderboard(courseId: string, pageSize = 50): Promise<LeaderboardPage> {
   const [snap, total] = await Promise.all([
-    db.getDocs<LeaderboardEntry>(
-      db.query(db.collection(`leaderboards/${courseId}/students`), orderBy('points', 'desc'), limit(pageSize)),
-    ),
+    db.getDocs<LeaderboardEntry>(db.query(db.collection(`leaderboards/${courseId}/students`))),
     db.getCount(db.query(db.collection(`leaderboards/${courseId}/students`))),
   ]);
-  return { entries: snap.docs.map((doc) => doc.data() as LeaderboardEntry), total };
+  const entries = snap.docs
+    .map((doc) => doc.data() as LeaderboardEntry)
+    .sort((a, b) => (b.points ?? 0) - (a.points ?? 0));
+  return { entries: entries.slice(0, pageSize), total };
 }
 
 export interface MyRank {

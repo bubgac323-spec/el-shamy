@@ -298,8 +298,10 @@ function StudentDetailsModal({ student, onClose }: { student: AppUser; onClose: 
     <Modal open onClose={onClose} title={student.name} description={`${GRADE_SHORT_LABEL[student.grade]} • ${student.governorate}`} size="lg">
       {loading ? (
         <LoadingBlock rows={3} />
-      ) : error || !data ? (
-        <ErrorState message={error ?? 'تعذّر تحميل البيانات.'} />
+      ) : error ? (
+        <ErrorState message={error} />
+      ) : !data ? (
+        <EmptyState title="لا توجد بيانات" description="لم يُسجَّل لهذا الطالب أي نشاط بعد." />
       ) : (
         <div className="space-y-6">
           <section>

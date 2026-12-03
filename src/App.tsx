@@ -10,6 +10,7 @@ const CourseDetailPage = lazy(() => import('@/pages/public/CourseDetailPage'));
 const NotFoundPage = lazy(() => import('@/pages/public/NotFoundPage'));
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
 const RegisterPage = lazy(() => import('@/pages/auth/RegisterPage'));
+const AdminSetupPage = lazy(() => import('@/pages/auth/AdminSetupPage'));
 
 const DashboardPage = lazy(() => import('@/pages/student/DashboardPage'));
 const ProfilePage = lazy(() => import('@/pages/student/ProfilePage'));
@@ -57,6 +58,8 @@ export default function App() {
               </GuestRoute>
             }
           />
+          {/* إعداد حساب المشرف الأول — متاح دائماً، ويُغلق تلقائياً بعد أول استخدام */}
+          <Route path="setup" element={<AdminSetupPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
 

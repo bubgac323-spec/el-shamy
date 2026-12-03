@@ -12,7 +12,7 @@ import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { emitStatsRefresh } from '@/lib/events';
 import { Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState, ErrorState, Field, Input, LoadingBlock, Modal, Select, Switch, Textarea } from '@/components/ui';
 import { ImageField, StringListField } from '@/components/admin/AdminFields';
-import { formatCurrency } from '@/lib/utils';
+import { courseImageUrl, formatCurrency } from '@/lib/utils';
 import { getErrorMessage } from '@/lib/errors';
 import type { Course } from '@/types/models';
 
@@ -25,9 +25,11 @@ const DEFAULT_VALUES: CourseValues = {
   imageUrl: '',
   subscriptionType: 'monthly',
   durationMonths: 1,
-  features: [''],
+  features: [],
   published: true,
   order: 0,
+  firstLectureTitle: '',
+  firstLectureVideo: '',
 };
 
 function CourseFormModal({
@@ -66,6 +68,8 @@ function CourseFormModal({
           features: course.features,
           published: course.published,
           order: course.order,
+          firstLectureTitle: '',
+          firstLectureVideo: '',
         }
       : { ...DEFAULT_VALUES, order: nextOrder },
   });
@@ -79,7 +83,7 @@ function CourseFormModal({
     const input: CourseInput = {
       ...values,
       durationMonths: values.subscriptionType === 'monthly' ? 1 : values.durationMonths,
-      features: values.features.map((item) => item.trim()),
+      features: values.features.map((item) => item.trim()).filter(Boolean),
     };
     try {
       if (course) {
@@ -122,7 +126,7 @@ function CourseFormModal({
         <Field label="عنوان فرعي مختصر" error={errors.subtitle?.message} htmlFor="course-subtitle">
           <Input id="course-subtitle" invalid={Boolean(errors.subtitle)} {...register('subtitle')} />
         </Field>
-        <Field label="وصف الكورس" error={errors.description?.message} required htmlFor="course-description">
+        <Field label="وصف الكورس" error={errors.description?.message} htmlFor="course-description" hint="اختياري — يظهر في صفحة تفاصيل الكورس">
           <Textarea id="course-description" rows={4} invalid={Boolean(errors.description)} {...register('description')} />
         </Field>
 
@@ -172,16 +176,40 @@ function CourseFormModal({
           value={imageUrl}
           onChange={(url) => setValue('imageUrl', url, { shouldValidate: true })}
           error={errors.imageUrl?.message}
-          hint="يفضل مقاس 16:9 — ضع رابط الصورة المباشر (https://) أو رابط Google Drive"
+          hint="اختياري — رابط صورة مباشر (https://) أو رابط Google Drive. بدون رابط تُستخدم صورة غلاف افتراضية"
         />
 
         <StringListField
-          label="مميزات الكورس"
+          label="مميزات الكورس (اختياري)"
           values={features}
           onChange={(next) => setValue('features', next, { shouldValidate: true })}
           error={arrayFieldError(errors.features)}
           placeholder="مثال: امتحان بعد كل محاضرة"
         />
+
+        {!course && (
+          <div className="rounded-2xl border border-line bg-surface-2/60 p-4">
+            <p className="text-sm font-extrabold">أول محاضرة (اختياري)</p>
+            <p className="mt-0.5 text-xs text-muted">
+              أضف رابط فيديو يوتيوب ليُنشأ أول قسم وأول محاضرة تلقائياً — بدون رفع أي ملفات. يمكنك إضافة باقي المحاضرات لاحقاً.
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <Field label="عنوان المحاضرة" error={errors.firstLectureTitle?.message} htmlFor="course-lecture-title">
+                <Input id="course-lecture-title" placeholder="مثال: المحاضرة الأولى" invalid={Boolean(errors.firstLectureTitle)} {...register('firstLectureTitle')} />
+              </Field>
+              <Field label="رابط فيديو يوتيوب" error={errors.firstLectureVideo?.message} htmlFor="course-lecture-video">
+                <Input
+                  id="course-lecture-video"
+                  dir="ltr"
+                  className="text-start"
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  invalid={Boolean(errors.firstLectureVideo)}
+                  {...register('firstLectureVideo')}
+                />
+              </Field>
+            </div>
+          </div>
+        )}
 
         <Switch
           checked={published}
@@ -249,7 +277,7 @@ export default function AdminCoursesPage() {
         <div className="grid gap-4 xl:grid-cols-2">
           {courses.map((course) => (
             <Card key={course.id} className="flex flex-col gap-4 p-4 sm:flex-row">
-              <img src={course.imageUrl} alt={course.title} className="aspect-[16/9] w-full shrink-0 rounded-xl object-cover sm:w-44" loading="lazy" />
+              <img src={courseImageUrl(course.imageUrl)} alt={course.title} className="aspect-[16/9] w-full shrink-0 rounded-xl object-cover sm:w-44" loading="lazy" />
               <div className="flex min-w-0 flex-1 flex-col">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="navy">{GRADE_LABEL[course.grade]}</Badge>

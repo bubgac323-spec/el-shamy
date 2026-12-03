@@ -1,5 +1,6 @@
 import { backend } from '@/lib/backend';
-import { limit, orderBy, startAfter, where, type DocData, type QueryConstraint, type Unsubscribe } from '@/lib/db/types';
+import { where, type DocData, type Unsubscribe } from '@/lib/db/types';
+import { byNewest, paginate } from '@/lib/db/clientQuery';
 import { formatDate, generateId } from '@/lib/utils';
 import { manualTransferProvider } from './manualProvider';
 import { buildSubscription } from '../subscriptions';
@@ -7,6 +8,8 @@ import type { AppUser, Course, Page, PaymentRequest, PaymentStatus, Subscription
 import type { CreatePaymentInput, PaymentProvider, PaymentSubmission } from './types';
 
 const { db } = backend;
+
+const byNewestRequest = byNewest<PaymentRequest>('createdAt');
 
 class PaymentService {
   private readonly providers = new Map<string, PaymentProvider>();
@@ -37,39 +40,36 @@ export async function submitPayment(input: CreatePaymentInput): Promise<PaymentS
   return paymentService.active.submit(input);
 }
 
-/** طلبات دفع الطالب — مستمع لحظي على طلبات الطالب نفسه فقط (مسموح) */
+/**
+ * طلبات دفع الطالب — مستمع لحظي على طلبات الطالب نفسه فقط (مسموح).
+ * استعلام واحد فقط (uid)؛ الترتيب في المتصفح.
+ */
 export function subscribeMyPaymentRequests(
   uid: string,
   next: (requests: PaymentRequest[]) => void,
   error?: (error: Error) => void,
 ): Unsubscribe {
   return db.onSnapshot<PaymentRequest>(
-    db.query(db.collection('paymentRequests'), where('uid', '==', uid), orderBy('createdAt', 'desc'), limit(50)),
+    db.query(db.collection('paymentRequests'), where('uid', '==', uid)),
     (snap) => {
       const docs = 'docs' in snap ? snap.docs : [];
-      next(docs.map((doc) => doc.data() as PaymentRequest));
+      next(docs.map((doc) => doc.data() as PaymentRequest).sort(byNewestRequest).slice(0, 50));
     },
     error,
   );
 }
 
 export async function getMyPaymentRequests(uid: string): Promise<PaymentRequest[]> {
-  const snap = await db.getDocs<PaymentRequest>(
-    db.query(db.collection('paymentRequests'), where('uid', '==', uid), orderBy('createdAt', 'desc'), limit(50)),
-  );
-  return snap.docs.map((doc) => doc.data() as PaymentRequest);
+  const snap = await db.getDocs<PaymentRequest>(db.query(db.collection('paymentRequests'), where('uid', '==', uid)));
+  return snap.docs.map((doc) => doc.data() as PaymentRequest).sort(byNewestRequest).slice(0, 50);
 }
 
 export async function hasPendingRequest(uid: string, courseId: string): Promise<boolean> {
-  const snap = await db.getDocs<PaymentRequest>(
-    db.query(
-      db.collection('paymentRequests'),
-      where('uid', '==', uid),
-      where('courseId', '==', courseId),
-      where('status', '==', 'pending'),
-    ),
-  );
-  return !snap.empty;
+  const snap = await db.getDocs<PaymentRequest>(db.query(db.collection('paymentRequests'), where('uid', '==', uid)));
+  return snap.docs.some((doc) => {
+    const request = doc.data() as PaymentRequest;
+    return request.courseId === courseId && request.status === 'pending';
+  });
 }
 
 export async function getPaymentRequest(id: string): Promise<PaymentRequest | null> {
@@ -77,27 +77,17 @@ export async function getPaymentRequest(id: string): Promise<PaymentRequest | nu
   return snap.data() ?? null;
 }
 
-/** قائمة طلبات الدفع للأدمن — ترقيم صفحات بالمؤشر */
+/**
+ * قائمة طلبات الدفع للأدمن — ترقيم صفحات.
+ * استعلام واحد فقط (status)؛ الترتيب والترقيم في المتصفح.
+ */
 export async function getPaymentRequestsPage(
   status: PaymentStatus,
   cursor: unknown[] | null,
   pageSize: number,
 ): Promise<Page<PaymentRequest>> {
-  const constraints: QueryConstraint[] = [
-    where('status', '==', status),
-    orderBy('createdAt', 'desc'),
-    limit(pageSize + 1),
-  ];
-  if (cursor) constraints.push(startAfter(...cursor));
-  const snap = await db.getDocs<PaymentRequest>(db.query(db.collection('paymentRequests'), ...constraints));
-  const hasMore = snap.size > pageSize;
-  const docs = snap.docs.slice(0, pageSize);
-  const last = docs[docs.length - 1]?.data();
-  return {
-    items: docs.map((doc) => doc.data() as PaymentRequest),
-    cursor: hasMore && last ? [last.createdAt] : null,
-    hasMore,
-  };
+  const snap = await db.getDocs<PaymentRequest>(db.query(db.collection('paymentRequests'), where('status', '==', status)));
+  return paginate(snap.docs.map((doc) => doc.data() as PaymentRequest).sort(byNewestRequest), cursor, pageSize);
 }
 
 /** موافقة الأدمن: تحديث الطلب + تفعيل الاشتراك فوراً + إشعار للطالب — في معاملة واحدة */

@@ -14,9 +14,9 @@ import { MAX_RECEIPT_BYTES, PAYMENT_METHOD_LABEL } from '@/lib/constants';
 import { checkoutSchema, isImageUrl, type CheckoutValues } from '@/lib/validation';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
-import { Alert, Badge, Button, ButtonLink, Card, ErrorState, Field, Input, PageLoader } from '@/components/ui';
-import { cn, formatCurrency, formatFileSize, formatPhone } from '@/lib/utils';
-import { getErrorMessage } from '@/lib/errors';
+import { Alert, Badge, Button, ButtonLink, Card, EmptyState, ErrorState, Field, Input, PageLoader } from '@/components/ui';
+import { cn, courseImageUrl, formatCurrency, formatFileSize, formatPhone } from '@/lib/utils';
+import { getErrorMessage, isUnavailableError } from '@/lib/errors';
 import type { Course, PaymentMethod } from '@/types/models';
 
 interface CheckoutData {
@@ -49,14 +49,18 @@ export default function CheckoutPage() {
   const [uploading, setUploading] = useState(false);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
 
-  const { data, loading, error, reload } = useAsync<CheckoutData>(async () => {
+  const { data, loading, error, reload } = useAsync<CheckoutData | null>(async () => {
     if (!profile) throw new Error('سجّل الدخول أولاً.');
     const [bundle, subscriptions, pending] = await Promise.all([
-      getCourseBundle(courseId),
+      // كورس غير منشور أو غير موجود → حالة فارغة ودّية بدل رسالة خطأ
+      getCourseBundle(courseId).catch((err: unknown) => {
+        if (isUnavailableError(err)) return null;
+        throw err;
+      }),
       getMySubscriptions(profile.uid),
       hasPendingRequest(profile.uid, courseId),
     ]);
-    if (!bundle) throw new Error('الكورس غير متاح حالياً.');
+    if (!bundle) return null;
     const subscription = subscriptions.find((item) => item.courseId === courseId) ?? null;
     return { course: bundle.course, alreadyEnrolled: isSubscriptionActive(subscription), pending };
   }, [courseId, profile?.uid]);
@@ -144,15 +148,31 @@ export default function CheckoutPage() {
   };
 
   if (loading && !data) return <PageLoader label="جاري تجهيز صفحة الاشتراك..." />;
-  if (error || !data) {
+  if (error) {
     return (
       <div className="container-app py-12">
-        <ErrorState message={error ?? 'الكورس غير متاح.'} onRetry={reload} />
+        <ErrorState message={error} onRetry={reload} />
         <div className="mt-4 text-center">
           <ButtonLink to="/courses" variant="outline">
             تصفّح الكورسات
           </ButtonLink>
         </div>
+      </div>
+    );
+  }
+  if (!data) {
+    return (
+      <div className="container-app py-12">
+        <EmptyState
+          icon={<CreditCard className="h-7 w-7" aria-hidden />}
+          title="الكورس غير متاح"
+          description="قد يكون الكورس غير منشور حالياً أو تم حذفه. تصفّح الكورسات المتاحة للاشتراك."
+          action={
+            <ButtonLink to="/courses" variant="gold">
+              تصفّح الكورسات
+            </ButtonLink>
+          }
+        />
       </div>
     );
   }
@@ -399,7 +419,7 @@ export default function CheckoutPage() {
         {/* ملخص الكورس */}
         <aside className="lg:col-span-5">
           <Card className="overflow-hidden lg:sticky lg:top-24">
-            <img src={course.imageUrl} alt={course.title} className="aspect-[16/9] w-full object-cover" loading="lazy" decoding="async" />
+            <img src={courseImageUrl(course.imageUrl)} alt={course.title} className="aspect-[16/9] w-full object-cover" loading="lazy" decoding="async" />
             <div className="p-5 sm:p-6">
               <Badge variant="gold">{subscriptionDurationLabel(course)}</Badge>
               <h2 className="mt-3 text-lg font-extrabold">{course.title}</h2>

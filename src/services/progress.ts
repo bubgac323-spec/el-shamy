@@ -1,18 +1,19 @@
 import { backend } from '@/lib/backend';
 import { LECTURE_COMPLETE_PERCENT } from '@/lib/constants';
-import { orderBy, where } from '@/lib/db/types';
+import { where } from '@/lib/db/types';
+import { byNewest } from '@/lib/db/clientQuery';
 import { clamp } from '@/lib/utils';
 import type { CourseProgress, LectureProgress, WatchState } from '@/types/models';
 
 const { db } = backend;
 
+/** تقدّم محاضرات كورس واحد — استعلام واحد فقط (uid)؛ الكورس يُفلتر في المتصفح */
 export async function getCourseLectureProgress(uid: string, courseId: string): Promise<Record<string, LectureProgress>> {
-  const snap = await db.getDocs<LectureProgress>(
-    db.query(db.collection('progress'), where('uid', '==', uid), where('courseId', '==', courseId)),
-  );
+  const snap = await db.getDocs<LectureProgress>(db.query(db.collection('progress'), where('uid', '==', uid)));
   const out: Record<string, LectureProgress> = {};
   for (const doc of snap.docs) {
     const data = doc.data() as LectureProgress;
+    if (data.courseId !== courseId) continue;
     out[data.lectureId] = data;
   }
   return out;
@@ -97,10 +98,8 @@ export async function saveWatchProgress(input: WatchProgressInput): Promise<void
 }
 
 export async function getMyCourseProgress(uid: string): Promise<CourseProgress[]> {
-  const snap = await db.getDocs<CourseProgress>(
-    db.query(db.collection('courseProgress'), where('uid', '==', uid), orderBy('updatedAt', 'desc')),
-  );
-  return snap.docs.map((doc) => doc.data() as CourseProgress);
+  const snap = await db.getDocs<CourseProgress>(db.query(db.collection('courseProgress'), where('uid', '==', uid)));
+  return snap.docs.map((doc) => doc.data() as CourseProgress).sort(byNewest('updatedAt'));
 }
 
 export async function getWatchState(uid: string): Promise<WatchState | null> {

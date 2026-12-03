@@ -586,6 +586,8 @@ export function seedDemoData(store: DemoStore): void {
     instapayAddress: 'demo@instapay',
     updatedAt: ts(-30),
   });
+  // المشرف الأول محجوز مسبقاً في وضع المعاينة
+  store.put('settings/admin', { claimed: true, uid: DEMO_ADMIN.uid, claimedAt: ts(-400) });
 
   /* المستخدمون */
   store.put('users/admin-ramy', {

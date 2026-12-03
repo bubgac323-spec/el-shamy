@@ -1,35 +1,31 @@
 import { backend } from '@/lib/backend';
-import { limit, orderBy, where, type Unsubscribe } from '@/lib/db/types';
+import { where, type Unsubscribe } from '@/lib/db/types';
+import { byNewest } from '@/lib/db/clientQuery';
 import type { AppNotification } from '@/types/models';
 
 const { db } = backend;
 
-/** مستمع على إشعارات الطالب غير المقروءة (حد أقصى 20 مستنداً) */
+const byNewestNotification = byNewest<AppNotification>('createdAt');
+
+/** مستمع على إشعارات الطالب غير المقروءة — استعلام واحد فقط (read)؛ الترتيب في المتصفح */
 export function subscribeNotifications(
   uid: string,
   next: (notifications: AppNotification[]) => void,
   error?: (error: Error) => void,
 ): Unsubscribe {
   return db.onSnapshot<AppNotification>(
-    db.query(
-      db.collection(`notifications/${uid}/items`),
-      where('read', '==', false),
-      orderBy('createdAt', 'desc'),
-      limit(20),
-    ),
+    db.query(db.collection(`notifications/${uid}/items`), where('read', '==', false)),
     (snap) => {
       const docs = 'docs' in snap ? snap.docs : [];
-      next(docs.map((doc) => doc.data() as AppNotification));
+      next(docs.map((doc) => doc.data() as AppNotification).sort(byNewestNotification).slice(0, 20));
     },
     error,
   );
 }
 
 export async function getNotifications(uid: string): Promise<AppNotification[]> {
-  const snap = await db.getDocs<AppNotification>(
-    db.query(db.collection(`notifications/${uid}/items`), orderBy('createdAt', 'desc'), limit(30)),
-  );
-  return snap.docs.map((doc) => doc.data() as AppNotification);
+  const snap = await db.getDocs<AppNotification>(db.query(db.collection(`notifications/${uid}/items`)));
+  return snap.docs.map((doc) => doc.data() as AppNotification).sort(byNewestNotification).slice(0, 30);
 }
 
 export async function markNotificationRead(uid: string, id: string): Promise<void> {
@@ -38,10 +34,12 @@ export async function markNotificationRead(uid: string, id: string): Promise<voi
 
 export async function markAllNotificationsRead(uid: string): Promise<void> {
   const snap = await db.getDocs<AppNotification>(
-    db.query(db.collection(`notifications/${uid}/items`), where('read', '==', false), limit(50)),
+    db.query(db.collection(`notifications/${uid}/items`), where('read', '==', false)),
   );
   if (snap.empty) return;
-  const batch = db.batch();
-  for (const doc of snap.docs) batch.update(doc.path ? db.doc(doc.path) : db.doc(`notifications/${uid}/items/${doc.id}`), { read: true });
-  await batch.commit();
+  for (let i = 0; i < snap.docs.length; i += 400) {
+    const batch = db.batch();
+    for (const doc of snap.docs.slice(i, i + 400)) batch.update(db.doc(doc.path), { read: true });
+    await batch.commit();
+  }
 }

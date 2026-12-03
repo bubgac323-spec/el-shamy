@@ -1,5 +1,6 @@
 import { backend } from '@/lib/backend';
-import { limit, orderBy, where } from '@/lib/db/types';
+import { limit, where } from '@/lib/db/types';
+import { byNewest, timeOf } from '@/lib/db/clientQuery';
 import { deletePaths } from './collections';
 import type {
   AppUser,
@@ -11,6 +12,9 @@ import type {
 } from '@/types/models';
 
 const { db } = backend;
+
+/** الحد الأقصى لقيم استعلام `in` في Firestore */
+const IN_CHUNK = 30;
 
 export interface GroupInput {
   name: string;
@@ -52,18 +56,24 @@ export async function getMyGroups(uid: string): Promise<Array<{ group: Group; me
     .filter((entry): entry is { membership: GroupMember; group: Group } => Boolean(entry.group));
 }
 
+/**
+ * الحصص المفتوحة لمجموعات الطالب.
+ * استعلام واحد فقط (groupId in …)؛ حالة الفتح والترتيب في المتصفح.
+ */
 export async function getOpenSessions(groupIds: string[]): Promise<AttendanceSession[]> {
-  if (groupIds.length === 0) return [];
-  const snap = await db.getDocs<AttendanceSession>(
-    db.query(
-      db.collection('attendanceSessions'),
-      where('groupId', 'in', groupIds.slice(0, 30)),
-      where('isOpen', '==', true),
+  const unique = Array.from(new Set(groupIds)).filter(Boolean);
+  if (unique.length === 0) return [];
+  const chunks: string[][] = [];
+  for (let i = 0; i < unique.length; i += IN_CHUNK) chunks.push(unique.slice(i, i + IN_CHUNK));
+  const snaps = await Promise.all(
+    chunks.map((chunk) =>
+      db.getDocs<AttendanceSession>(db.query(db.collection('attendanceSessions'), where('groupId', 'in', chunk))),
     ),
   );
-  return snap.docs
-    .map((doc) => doc.data() as AttendanceSession)
-    .sort((a, b) => b.sessionDate.toMillis() - a.sessionDate.toMillis());
+  return snaps
+    .flatMap((snap) => snap.docs.map((doc) => doc.data() as AttendanceSession))
+    .filter((session) => session.isOpen === true)
+    .sort((a, b) => timeOf(b.sessionDate) - timeOf(a.sessionDate));
 }
 
 /**
@@ -91,17 +101,15 @@ export async function submitAttendanceCode(
 }
 
 export async function getMyAttendance(uid: string): Promise<AttendanceRecord[]> {
-  const snap = await db.getDocs<AttendanceRecord>(
-    db.query(db.collection('attendanceRecords'), where('uid', '==', uid), orderBy('createdAt', 'desc'), limit(100)),
-  );
-  return snap.docs.map((doc) => doc.data() as AttendanceRecord);
+  const snap = await db.getDocs<AttendanceRecord>(db.query(db.collection('attendanceRecords'), where('uid', '==', uid)));
+  return snap.docs.map((doc) => doc.data() as AttendanceRecord).sort(byNewest('createdAt')).slice(0, 100);
 }
 
 /* ───────────────────────────── الأدمن ───────────────────────────── */
 
 export async function getGroups(): Promise<Group[]> {
-  const snap = await db.getDocs<Group>(db.query(db.collection('groups'), orderBy('createdAt', 'desc')));
-  return snap.docs.map((doc) => doc.data() as Group);
+  const snap = await db.getDocs<Group>(db.query(db.collection('groups')));
+  return snap.docs.map((doc) => doc.data() as Group).sort(byNewest('createdAt'));
 }
 
 export async function createGroup(input: GroupInput): Promise<string> {
@@ -167,9 +175,9 @@ export async function removeGroupMember(groupId: string, uid: string): Promise<v
 
 export async function getSessions(groupId: string): Promise<AttendanceSession[]> {
   const snap = await db.getDocs<AttendanceSession>(
-    db.query(db.collection('attendanceSessions'), where('groupId', '==', groupId), orderBy('sessionDate', 'desc'), limit(100)),
+    db.query(db.collection('attendanceSessions'), where('groupId', '==', groupId)),
   );
-  return snap.docs.map((doc) => doc.data() as AttendanceSession);
+  return snap.docs.map((doc) => doc.data() as AttendanceSession).sort(byNewest('sessionDate'));
 }
 
 export async function getSessionCode(sessionId: string): Promise<string | null> {
@@ -226,8 +234,6 @@ export async function getGroupRecords(groupId: string): Promise<AttendanceRecord
 }
 
 export async function getStudentAttendance(uid: string): Promise<AttendanceRecord[]> {
-  const snap = await db.getDocs<AttendanceRecord>(
-    db.query(db.collection('attendanceRecords'), where('uid', '==', uid), orderBy('createdAt', 'desc'), limit(200)),
-  );
-  return snap.docs.map((doc) => doc.data() as AttendanceRecord);
+  const snap = await db.getDocs<AttendanceRecord>(db.query(db.collection('attendanceRecords'), where('uid', '==', uid)));
+  return snap.docs.map((doc) => doc.data() as AttendanceRecord).sort(byNewest('createdAt')).slice(0, 200);
 }

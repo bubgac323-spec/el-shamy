@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isValidEgyptianPhone } from './utils';
+import { extractYouTubeId } from './youtube';
 import type { Grade } from '@/types/models';
 
 const email = z
@@ -98,21 +99,31 @@ export const attendanceCodeSchema = z.object({
 
 /* ───────────────────────────── نماذج الأدمن ───────────────────────────── */
 
+/**
+ * إضافة كورس: المطلوب فقط العنوان والصف والسعر — والباقي اختياري.
+ * صورة الغلاف رابط URL (لا يوجد رفع ملفات)، ورابط يوتيوب اختياري يضيف أول محاضرة تلقائياً.
+ */
 export const courseSchema = z.object({
   title: z.string().trim().min(5, 'عنوان الكورس مطلوب (5 أحرف على الأقل)').max(120, 'العنوان طويل جداً'),
   subtitle: z.string().trim().max(160, 'العنوان الفرعي طويل جداً'),
-  description: z.string().trim().min(20, 'اكتب وصفاً للكورس (20 حرفاً على الأقل)'),
+  description: z.string().trim().max(4000, 'الوصف طويل جداً'),
   grade: z.enum(['first', 'second', 'third', 'all'], { errorMap: () => ({ message: 'اختر الصف الدراسي' }) }),
   price: z.coerce.number({ invalid_type_error: 'أدخل سعراً صحيحاً' }).min(0, 'السعر لا يمكن أن يكون سالباً').max(100000, 'السعر كبير جداً'),
   imageUrl: z
     .string()
     .trim()
-    .refine((value) => isImageUrl(value), 'أدخل رابط صورة صحيح يبدأ بـ https:// أو مساراً يبدأ بـ /images/'),
+    .refine((value) => value === '' || isImageUrl(value), 'أدخل رابط صورة صحيح يبدأ بـ https:// أو مساراً يبدأ بـ /images/'),
   subscriptionType: z.enum(['monthly', 'term', 'year'], { errorMap: () => ({ message: 'اختر نوع الاشتراك' }) }),
   durationMonths: z.coerce.number({ invalid_type_error: 'أدخل عدد الشهور' }).int('أدخل عدداً صحيحاً').min(1, 'شهر واحد على الأقل').max(24, '24 شهراً كحد أقصى'),
-  features: z.array(z.string().trim().min(1, 'لا تترك ميزة فارغة')).min(1, 'أضف ميزة واحدة على الأقل'),
+  features: z.array(z.string().trim().min(1, 'لا تترك ميزة فارغة')).max(20, '20 ميزة كحد أقصى'),
   published: z.boolean(),
   order: z.coerce.number({ invalid_type_error: 'أدخل ترتيباً صحيحاً' }).int('أدخل عدداً صحيحاً').min(0, 'الترتيب لا يمكن أن يكون سالباً'),
+  // المحاضرة الأولى (اختيارية) — تُضاف فقط عند إنشاء كورس جديد
+  firstLectureTitle: z.string().trim().max(120, 'عنوان المحاضرة طويل جداً'),
+  firstLectureVideo: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || extractYouTubeId(value) !== null, 'رابط أو معرّف فيديو يوتيوب غير صحيح'),
 });
 
 export type CourseValues = z.infer<typeof courseSchema>;
@@ -196,7 +207,7 @@ export const settingsSchema = z.object({
   heroImageUrl: z
     .string()
     .trim()
-    .refine((value) => isImageUrl(value), 'أدخل رابط صورة صحيح يبدأ بـ https:// أو مساراً يبدأ بـ /images/'),
+    .refine((value) => value === '' || isImageUrl(value), 'أدخل رابط صورة صحيح يبدأ بـ https:// أو اتركه فارغاً'),
   aboutTitle: z.string().trim().min(3, 'عنوان النبذة مطلوب'),
   bio: z.string().trim().min(30, 'اكتب نبذة عن المستر'),
   // بيانات التواصل والدفع اختيارية: فارغة = لا تظهر للزوار/الطلاب
@@ -208,8 +219,8 @@ export const settingsSchema = z.object({
     .string()
     .trim()
     .refine(
-      (value) => value === '' || /^20\d{10}$/.test(value.replace(/\D/g, '')),
-      'أدخل رقم واتساب بصيغة 201XXXXXXXXX أو اتركه فارغاً',
+      (value) => value === '' || isValidEgyptianPhone(value),
+      'أدخل رقم واتساب مصري صحيح (01012345678 أو 201012345678) أو اتركه فارغاً',
     ),
   facebook: z.string().trim().url('أدخل رابطاً صحيحاً').or(z.literal('')),
   youtube: z.string().trim().url('أدخل رابطاً صحيحاً').or(z.literal('')),

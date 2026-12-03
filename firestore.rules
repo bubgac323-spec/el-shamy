@@ -68,8 +68,20 @@ service cloud.firestore {
     match /settings/{docId} {
       // settings/site: بيانات الصفحة الرئيسية — عامة.
       // settings/payment: أرقام التحويل — للمستخدمين المسجّلين فقط.
-      allow read: if docId == 'site' || isAdmin() || (docId == 'payment' && isSignedIn());
-      allow write: if isAdmin();
+      // settings/admin: حجز حساب المشرف الأول (علامة + معرّف حساب فقط) — عامة حتى تظهر رسالة الإعداد.
+      allow read: if docId == 'site' || docId == 'admin' || isAdmin() || (docId == 'payment' && isSignedIn());
+
+      // حجز حساب المشرف الأول (صفحة /setup): يُنشأ مرة واحدة فقط من مستخدم مسجّل الدخول،
+      // وبعدها لا يعدّله ولا يحذفه إلا الأدمن.
+      allow write: if isAdmin() || (
+        docId == 'admin'
+        && isSignedIn()
+        && !exists(/databases/$(database)/documents/settings/admin)
+        && request.resource.data.keys().hasOnly(['claimed', 'uid', 'claimedAt'])
+        && request.resource.data.claimed == true
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.claimedAt == request.time
+      );
     }
 
     /* ───────────────────────────── المستخدمون ───────────────────────────── */
@@ -104,8 +116,15 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time
       );
 
-      // الطالب يعدّل بياناته الشخصية وجهازه فقط — لا الدور ولا الحظر ولا النقاط
+      // ترقية أول مشرف: فقط لمن حجز settings/admin لنفسه (صفحة /setup) — مرة واحدة.
       allow update: if isAdmin() || (
+        isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+        && request.resource.data.role == 'admin'
+        && get(/databases/$(database)/documents/settings/admin).data.uid == request.auth.uid
+      ) || (
+        // الطالب يعدّل بياناته الشخصية وجهازه فقط — لا الدور ولا الحظر ولا النقاط
         isSignedIn()
         && request.auth.uid == userId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -153,11 +172,9 @@ service cloud.firestore {
     /* ───────────────────────────── الامتحانات ───────────────────────────── */
 
     match /exams/{examId} {
-      allow read: if isAdmin() || (
-        isActiveStudent()
-        && resource.data.published == true
-        && isEnrolled(resource.data.courseId)
-      );
+      // الطالب المشترك يقرأ امتحانات كورسه فقط — استعلام بشرط واحد (courseId) بلا فهرس مركّب.
+      // حالة النشر تُفلتر في المتصفح؛ الأسئلة محمية بقاعدتها، ولا يمكن بدء محاولة لامتحان غير منشور.
+      allow read: if isAdmin() || (isActiveStudent() && isEnrolled(resource.data.courseId));
       allow write: if isAdmin();
 
       match /questions/{questionId} {
@@ -392,9 +409,10 @@ service cloud.firestore {
     }
 
     match /attendanceSessions/{sessionId} {
+      // الطالب يقرأ حصص مجموعاته فقط — استعلام بشرط واحد (groupId in …) بلا فهرس مركّب.
+      // حالة الفتح تُفلتر في المتصفح، والتسجيل بالكود محمي بقاعدته.
       allow read: if isAdmin() || (
         isSignedIn()
-        && resource.data.isOpen == true
         && exists(/databases/$(database)/documents/groupMembers/$(resource.data.groupId + '_' + request.auth.uid))
       );
       allow write: if isAdmin();

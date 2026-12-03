@@ -5,8 +5,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { getAttempt, getExam, getExamProgress, subscribeAttempt } from '@/services/exams';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
-import { Alert, Badge, Button, ButtonLink, Card, ErrorState, PageLoader, Spinner } from '@/components/ui';
+import { Alert, Badge, Button, ButtonLink, Card, EmptyState, ErrorState, PageLoader, Spinner } from '@/components/ui';
 import { cn, formatDateTime } from '@/lib/utils';
+import { isUnavailableError } from '@/lib/errors';
 import type { Exam, ExamAttempt, ExamProgress } from '@/types/models';
 
 interface ResultData {
@@ -21,15 +22,19 @@ export default function ExamResultPage() {
   const navigate = useNavigate();
   const [live, setLive] = useState<ExamAttempt | null>(null);
 
-  const { data, loading, error, reload } = useAsync<ResultData>(async () => {
+  const { data, loading, error, reload } = useAsync<ResultData | null>(async () => {
     if (!profile) throw new Error('سجّل الدخول أولاً.');
+    const unavailable = (err: unknown) => {
+      if (isUnavailableError(err)) return null;
+      throw err;
+    };
     const [exam, attempt, progress] = await Promise.all([
-      getExam(examId),
-      getAttempt(attemptId),
+      getExam(examId).catch(unavailable),
+      getAttempt(attemptId).catch(unavailable),
       getExamProgress(profile.uid, examId),
     ]);
-    if (!exam) throw new Error('الامتحان غير متاح.');
-    if (!attempt || attempt.uid !== profile.uid) throw new Error('نتيجة هذه المحاولة غير متاحة.');
+    // امتحان أو محاولة غير متاحة لهذا الطالب → حالة فارغة ودّية
+    if (!exam || !attempt || attempt.uid !== profile.uid) return null;
     return { exam, attempt, progress };
   }, [examId, attemptId, profile?.uid]);
 
@@ -54,15 +59,31 @@ export default function ExamResultPage() {
   }, [data]);
 
   if (loading && !data) return <PageLoader label="جاري تحميل النتيجة..." />;
-  if (error || !data) {
+  if (error) {
     return (
       <div className="container-app py-12">
-        <ErrorState message={error ?? 'النتيجة غير متاحة.'} onRetry={reload} />
+        <ErrorState message={error} onRetry={reload} />
         <div className="mt-4 text-center">
           <ButtonLink to="/dashboard" variant="outline">
             لوحة الطالب
           </ButtonLink>
         </div>
+      </div>
+    );
+  }
+  if (!data) {
+    return (
+      <div className="container-app py-12">
+        <EmptyState
+          icon={<Award className="h-7 w-7" aria-hidden />}
+          title="النتيجة غير متاحة"
+          description="لم نتمكن من العثور على نتيجة هذه المحاولة. قد تكون المحاولة غير موجودة أو لا تخص حسابك."
+          action={
+            <ButtonLink to="/dashboard" variant="gold">
+              لوحة الطالب
+            </ButtonLink>
+          }
+        />
       </div>
     );
   }

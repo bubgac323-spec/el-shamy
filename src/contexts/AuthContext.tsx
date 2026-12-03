@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { backend, isDemoMode } from '@/lib/backend';
 import { consumePendingClaim, isClaimPending, logout } from '@/services/auth';
+import { ensureAdminClaim } from '@/services/adminSetup';
 import { startAutoGrader } from '@/services/grading';
 import { claimDevice, subscribeUser } from '@/services/users';
 import { getDeviceId } from '@/lib/device';
@@ -145,6 +146,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!isGrader) return;
     return startAutoGrader();
   }, [isGrader]);
+
+  // حساب مشرف موجود مسبقاً (ترقية يدوية): نثبّت حجز المشرف الأول حتى لا يفعّله حساب آخر من /setup
+  const adminUid = profile?.role === 'admin' ? profile.uid : null;
+  useEffect(() => {
+    if (!adminUid) return;
+    void ensureAdminClaim(adminUid).catch(() => undefined);
+  }, [adminUid]);
 
   const clearNotice = useCallback(() => setNotice(null), []);
 

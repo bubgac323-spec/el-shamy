@@ -1,9 +1,12 @@
 import { ArrowLeft, CheckCircle2, PlayCircle, Sparkles } from 'lucide-react';
 import { ButtonLink } from '@/components/ui';
 import { formatNumber } from '@/lib/utils';
+import { normalizeImageUrl } from '@/services/files';
 import type { SiteSettings } from '@/types/models';
 
 export function Hero({ settings }: { settings: SiteSettings }) {
+  // صورة المستر اختيارية: بدون رابط تظهر بطاقة بالاسم والمسمّى فقط (لا صورة مكسورة)
+  const heroImage = normalizeImageUrl(settings.heroImageUrl);
   return (
     <section className="hero-bg pattern-grid relative overflow-hidden text-white">
       <div className="container-app relative grid items-center gap-12 py-14 sm:py-20 lg:grid-cols-12 lg:gap-10 lg:py-24">
@@ -49,17 +52,28 @@ export function Hero({ settings }: { settings: SiteSettings }) {
               aria-hidden
             />
             <div className="relative overflow-hidden rounded-[2rem] border-2 border-gold-400/50 bg-navy-900 shadow-2xl">
-              <img
-                src={settings.heroImageUrl}
-                alt={settings.teacherName}
-                className="aspect-[4/5] w-full object-cover object-top"
-                fetchPriority="high"
-                decoding="async"
-              />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-navy-950/95 via-navy-950/50 to-transparent p-5">
-                <p className="text-lg font-extrabold text-white">{settings.teacherName}</p>
-                <p className="text-xs font-medium text-gold-300">{settings.teacherTitle}</p>
-              </div>
+              {heroImage ? (
+                <>
+                  <img
+                    src={heroImage}
+                    alt={settings.teacherName}
+                    className="aspect-[4/5] w-full object-cover object-top"
+                    fetchPriority="high"
+                    decoding="async"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-navy-950/95 via-navy-950/50 to-transparent p-5">
+                    <p className="text-lg font-extrabold text-white">{settings.teacherName}</p>
+                    <p className="text-xs font-medium text-gold-300">{settings.teacherTitle}</p>
+                  </div>
+                </>
+              ) : (
+                <div className="hero-bg pattern-grid grid aspect-[4/5] w-full place-items-center p-8 text-center">
+                  <div>
+                    <p className="text-3xl font-black leading-snug text-white sm:text-4xl">{settings.teacherName}</p>
+                    <p className="mt-3 text-sm font-medium text-gold-300">{settings.teacherTitle}</p>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* الشارتان تظهران فقط عند ضبط أرقام حقيقية من الإعدادات، وفي أعلى الصورة حتى لا تغطيا اسم المستر */}
