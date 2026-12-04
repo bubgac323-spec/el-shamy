@@ -260,7 +260,7 @@ service cloud.firestore {
           get(/databases/$(database)/documents/examAttempts/$(previousId)).data.status == 'in_progress'
           && request.time
             > get(/databases/$(database)/documents/examAttempts/$(previousId)).data.expiresAt
-              + duration.value(10, 'minutes')
+              + duration.value(10, 'm')
         );
       // ملاحظة: حالة «submitted» تمنع البدء حتى يصحّحها المستر.
     }
@@ -289,11 +289,11 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/progress/$(lectureProgressId)).data.percent >= exam.minWatchPercent
         && d.startedAt is timestamp
         // تسامح مع اختلاف ساعة جهاز الطالب عن ساعة الخادم
-        && d.startedAt <= request.time + duration.value(1, 'minutes')
-        && d.startedAt >= request.time - duration.value(2, 'minutes')
+        && d.startedAt <= request.time + duration.value(1, 'm')
+        && d.startedAt >= request.time - duration.value(2, 'm')
         && d.expiresAt is timestamp
         && d.expiresAt > request.time
-        && d.expiresAt <= request.time + duration.value(exam.durationMinutes, 'minutes') + duration.value(2, 'minutes');
+        && d.expiresAt <= request.time + duration.value(exam.durationMinutes, 'm') + duration.value(2, 'm');
     }
 
     match /examAttempts/{attemptId} {
@@ -309,7 +309,7 @@ service cloud.firestore {
         && resource.data.status == 'in_progress'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers', 'status', 'submittedAt'])
         && request.resource.data.answers is map && request.resource.data.answers.size() <= 300
-        && request.time <= resource.data.expiresAt + duration.value(10, 'minutes')
+        && request.time <= resource.data.expiresAt + duration.value(10, 'm')
         && (
           (request.resource.data.status == 'in_progress'
             && request.resource.data.submittedAt == resource.data.submittedAt)
@@ -357,8 +357,8 @@ service cloud.firestore {
         && resource.data.uid == request.auth.uid
         && validProgressShape(progressId)
         && request.resource.data.watchedSeconds >= resource.data.watchedSeconds
-        && (request.time - resource.data.updatedAt) + duration.value(15, 'seconds')
-          >= duration.value(request.resource.data.watchedSeconds - resource.data.watchedSeconds, 'seconds')
+        && (request.time - resource.data.updatedAt) + duration.value(15, 's')
+          >= duration.value(request.resource.data.watchedSeconds - resource.data.watchedSeconds, 's')
       );
 
       allow delete: if isAdmin();
