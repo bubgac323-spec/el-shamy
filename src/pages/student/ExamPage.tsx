@@ -159,8 +159,9 @@ export default function ExamPage() {
       } catch {
         // تجاهل
       }
-      // ننقل الطالب لصفحة النتيجة فوراً: تعرض «تم تسليم امتحانك» وتتحدث تلقائياً
-      // لحد ما المستر يراجع — بدل شاشة انتظار توهم إن التصحيح فوري.
+      // ننقل الطالب لصفحة النتيجة فوراً: تعرض «تم تسليم امتحانك» وتتحدث تلقائياً.
+      // التصحيح تلقائي لكنه يعمل من لوحة المستر (لا Cloud Functions)، فلو اللوحة
+      // مقفولة يستنى الطالب لحد ما تُفتح — لا نوعد بتصحيح فوري.
       navigate(`/exams/${attempt.examId}/result/${attempt.id}`, { replace: true });
     } catch (err) {
       submittedRef.current = false;
@@ -402,7 +403,7 @@ export default function ExamPage() {
           title="تسليم الامتحان؟"
           description={
             answeredCount === questions.length
-              ? 'بعد التسليم لن تتمكن من تعديل إجاباتك. النتيجة تظهر بعد ما المستر يراجع محاولتك.'
+              ? 'بعد التسليم لن تتمكن من تعديل إجاباتك. التصحيح تلقائي، والنتيجة بتظهر لك بعد التسليم أول ما المحاولة تتصحّح.'
               : `لديك ${questions.length - answeredCount} سؤال بدون إجابة. هل تريد التسليم الآن؟`
           }
           confirmLabel="تسليم الآن"
@@ -456,7 +457,7 @@ export default function ExamPage() {
         <ul className="mt-6 space-y-2 text-sm text-muted">
           <li className="flex items-start gap-2">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-gold-600 dark:text-gold-300" aria-hidden />
-            النتيجة تظهر بعد ما المستر يراجع محاولتك.
+            التصحيح تلقائي، والنتيجة بتظهر لك بعد التسليم أول ما المحاولة تتصحّح، ممكن تاخد دقايق.
           </li>
           <li className="flex items-start gap-2">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-gold-600 dark:text-gold-300" aria-hidden />

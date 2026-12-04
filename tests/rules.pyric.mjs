@@ -316,6 +316,46 @@ console.log('\n▶ أكواد التفعيل');
   }
 }
 
+
+console.log('\n▶ طلبات الدفع — الإيصال وحده دليل التحويل');
+{
+  // طالب له صف دراسي (القاعدة تقارن userGrade بملف المستخدم)
+  const seed = { ...BASE(), 'users/stu': { uid: 'stu', role: 'student', blocked: false, name: 'أحمد', phone: '01012345678', grade: 'third', points: 0 } };
+  const { as } = await makeEnv(seed);
+  const RECEIPT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const payment = (over = {}) => ({
+    id: 'pay_1',
+    uid: 'stu',
+    userName: 'أحمد',
+    userPhone: '01012345678',
+    userGrade: 'third',
+    courseId: 'c1',
+    courseTitle: 'كورس',
+    amount: 200,
+    method: 'vodafone_cash',
+    receiptUrl: RECEIPT,
+    status: 'pending',
+    rejectionReason: null,
+    createdAt: serverTimestamp(),
+    reviewedAt: null,
+    reviewedBy: null,
+    ...over,
+  });
+
+  await allow('طالب ينشئ طلب دفع بإيصال فقط (بلا رقم محوّل ولا رقم عملية)',
+    () => setDoc(doc(as('stu'), 'paymentRequests/pay_1'), payment()));
+
+  // توافق خلفي: تبويب قديم مفتوح ما زال يرسل الحقلين
+  await allow('طلب قديم يرسل الحقلين الاختياريين يُقبل',
+    () => setDoc(doc(as('stu'), 'paymentRequests/pay_2'), payment({ id: 'pay_2', senderNumber: '01012345678', transactionRef: 'TX12345' })));
+
+  await deny('إيصال غير صورة (رابط خارجي) يُرفض',
+    () => setDoc(doc(as('stu'), 'paymentRequests/pay_3'), payment({ id: 'pay_3', receiptUrl: 'https://example.com/receipt.png' })));
+
+  await deny('إيصال نصي بلا data URL يُرفض',
+    () => setDoc(doc(as('stu'), 'paymentRequests/pay_4'), payment({ id: 'pay_4', receiptUrl: 'receipt' })));
+}
+
 console.log(`\n${'─'.repeat(60)}`);
 if (failures.length === 0) {
   console.log(`✅ كل اختبارات القواعد نجحت (${passed})`);

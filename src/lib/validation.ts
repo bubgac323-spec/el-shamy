@@ -74,18 +74,9 @@ export const profileSchema = z
 
 export type ProfileValues = z.infer<typeof profileSchema>;
 
+// الدليل الوحيد على التحويل هو صورة الإيصال — لا نطلب رقم المُحوِّل ولا رقم العملية
 export const checkoutSchema = z.object({
   method: z.enum(['vodafone_cash', 'instapay'], { errorMap: () => ({ message: 'اختر طريقة التحويل' }) }),
-  senderNumber: z
-    .string()
-    .trim()
-    .min(8, 'أدخل الرقم أو العنوان الذي تم التحويل منه')
-    .max(60, 'الرقم أو العنوان طويل جداً'),
-  transactionRef: z
-    .string()
-    .trim()
-    .min(4, 'أدخل رقم العملية (4 أحرف أو أرقام على الأقل)')
-    .max(40, 'رقم العملية طويل جداً'),
 });
 
 export type CheckoutValues = z.infer<typeof checkoutSchema>;

@@ -15,7 +15,7 @@ import { MAX_PENDING_PAYMENT_REQUESTS, MAX_RECEIPT_BYTES, PAYMENT_METHOD_LABEL }
 import { checkoutSchema, type CheckoutValues } from '@/lib/validation';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
-import { Alert, Badge, Button, ButtonLink, Card, EmptyState, ErrorState, Field, Input, PageLoader } from '@/components/ui';
+import { Alert, Badge, Button, ButtonLink, Card, EmptyState, ErrorState, PageLoader } from '@/components/ui';
 import { cn, courseImageUrl, formatCurrency, formatFileSize, formatPhone } from '@/lib/utils';
 import { getErrorMessage, isUnavailableError } from '@/lib/errors';
 import type { Course, PaymentMethod } from '@/types/models';
@@ -72,12 +72,11 @@ export default function CheckoutPage() {
   useDocumentMeta({ title: data ? `الاشتراك في ${data.course.title}` : 'الاشتراك', description: 'إتمام الاشتراك في الكورس.', noIndex: true });
 
   const {
-    register,
     handleSubmit,
     watch,
     setValue,
     formState: { errors, isSubmitting },
-  } = useForm<CheckoutValues>({ resolver: zodResolver(checkoutSchema), defaultValues: { method: 'vodafone_cash', senderNumber: '', transactionRef: '' } });
+  } = useForm<CheckoutValues>({ resolver: zodResolver(checkoutSchema), defaultValues: { method: 'vodafone_cash' } });
 
   const method = watch('method') as PaymentMethod;
   const instructions = useMemo(() => {
@@ -142,8 +141,6 @@ export default function CheckoutPage() {
         user: profile,
         course: data.course,
         method: values.method,
-        senderNumber: values.senderNumber,
-        transactionRef: values.transactionRef,
         receiptUrl,
       });
       setSubmittedId(submission.requestId);
@@ -350,34 +347,9 @@ export default function CheckoutPage() {
               )}
             </Card>
 
-            {/* 2) بيانات التحويل */}
+            {/* 2) الإيصال */}
             <Card className="p-5 sm:p-6">
-              <h2 className="text-base font-extrabold">2. أدخل بيانات التحويل</h2>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <Field
-                  label={method === 'vodafone_cash' ? 'الرقم المحوَّل منه' : 'عنوان إنستاباي المحوَّل منه'}
-                  error={errors.senderNumber?.message}
-                  required
-                  htmlFor="senderNumber"
-                >
-                  <Input
-                    id="senderNumber"
-                    dir="ltr"
-                    placeholder={method === 'vodafone_cash' ? '01012345678' : 'username@instapay'}
-                    className="text-start"
-                    invalid={Boolean(errors.senderNumber)}
-                    {...register('senderNumber')}
-                  />
-                </Field>
-                <Field label="رقم العملية (Transaction ID)" error={errors.transactionRef?.message} required htmlFor="transactionRef">
-                  <Input id="transactionRef" dir="ltr" placeholder="مثال: 24091855321" className="text-start" invalid={Boolean(errors.transactionRef)} {...register('transactionRef')} />
-                </Field>
-              </div>
-            </Card>
-
-            {/* 3) الإيصال */}
-            <Card className="p-5 sm:p-6">
-              <h2 className="text-base font-extrabold">3. أرفق صورة الإيصال</h2>
+              <h2 className="text-base font-extrabold">2. أرفق صورة الإيصال</h2>
               <p className="mt-1 text-xs text-muted">صورة واضحة لرسالة التحويل أو لقطة شاشة من تطبيق إنستاباي.</p>
 
               <input

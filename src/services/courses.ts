@@ -81,6 +81,14 @@ export async function getPublishedCourses(): Promise<Course[]> {
   });
 }
 
+/**
+ * يبطل كاش كورس واحد (الباندل فقط) — يُستخدم بعد تفعيل كود حتى تظهر اللوحة فوراً.
+ * لا يمسّ كاش قائمة الكورسات.
+ */
+export function invalidateCourseBundle(courseId: string): void {
+  invalidateCache(courseKey(courseId));
+}
+
 /** الكورس + أقسامه + قائمة المحاضرات (بدون معرّفات الفيديو) — تُكاش 10 دقائق */
 export async function getCourseBundle(courseId: string): Promise<CourseBundle | null> {
   return cachedFetch<CourseBundle | null>(courseKey(courseId), CACHE_TTL, async () => {

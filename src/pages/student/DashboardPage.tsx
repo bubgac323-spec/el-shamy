@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Award,
@@ -13,7 +13,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { getMySubscriptions, isSubscriptionActive } from '@/services/subscriptions';
+import { getMySubscriptions, isSubscriptionActive, subscribeMySubscriptions } from '@/services/subscriptions';
 import { getMyCourseProgress, getWatchState } from '@/services/progress';
 import { getCourseBundle } from '@/services/courses';
 import { getMyRank } from '@/services/leaderboard';
@@ -99,6 +99,35 @@ export default function DashboardPage() {
   }, [profile?.uid, profile?.points]);
 
   const uid = profile?.uid;
+
+  // اشتراكاتي لحظياً: نعيد التحميل فقط لما تتغيّر مجموعة الاشتراكات النشطة
+  // (إضافة كورس، تمديد، انتهاء) — لا لكل لقطة، حتى لا ندخل في حلقة تحديث.
+  const activeSignatureRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!uid) return;
+    return subscribeMySubscriptions(
+      uid,
+      (items) => {
+        const signature = items
+          .filter(isSubscriptionActive)
+          .map((item) => `${item.courseId}:${item.endAt.toMillis()}`)
+          .sort()
+          .join('|');
+        // أول لقطة تطابق ما حمّلته الصفحة — لا نعيد التحميل عليها
+        if (activeSignatureRef.current === null) {
+          activeSignatureRef.current = signature;
+          return;
+        }
+        if (activeSignatureRef.current === signature) return;
+        activeSignatureRef.current = signature;
+        reload();
+      },
+      () => {
+        // فشل المستمع لا يعطّل الصفحة — التحميل العادي كفاية
+      },
+    );
+  }, [uid, reload]);
+
   useEffect(() => {
     if (!uid) return;
     return subscribeMyPaymentRequests(
