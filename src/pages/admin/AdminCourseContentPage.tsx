@@ -806,10 +806,9 @@ export default function AdminCourseContentPage() {
                           <div className="min-w-0">
                             <p className="truncate text-sm font-bold">{lecture.title}</p>
                             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
-                              {formatVideoDuration(lecture.durationMinutes) ? (
+                              {/* المدة تظهر فقط لو معروفة — لا نص بديل ولا فاصل فاضي */}
+                              {formatVideoDuration(lecture.durationMinutes) && (
                                 <span>{formatVideoDuration(lecture.durationMinutes)}</span>
-                              ) : (
-                                <span className="italic text-muted/70">مدة غير معروفة</span>
                               )}
                               {lecture.isPreview && <Badge variant="gold">معاينة مجانية</Badge>}
                               {lecture.hasExam && <Badge variant="info">امتحان</Badge>}

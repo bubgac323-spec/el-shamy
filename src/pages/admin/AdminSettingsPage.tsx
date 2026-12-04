@@ -137,13 +137,7 @@ export default function AdminSettingsPage() {
           <Field label="المسمّى الوظيفي" error={errors.teacherTitle?.message} required htmlFor="s-title">
             <Input id="s-title" {...register('teacherTitle')} />
           </Field>
-          <Field
-            label="المادة"
-            error={errors.subject?.message}
-            required
-            htmlFor="s-subject"
-            hint="تظهر في عنوان تبويب المتصفح: «الشامي — مستر رامي الشامي | اللغة الإنجليزية». لو مكتوبة «الفيزياء» هتظهر زي ما هي."
-          >
+          <Field label="المادة" error={errors.subject?.message} required htmlFor="s-subject">
             <Input id="s-subject" {...register('subject')} />
           </Field>
         </div>

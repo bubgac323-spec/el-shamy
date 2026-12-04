@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, BookOpen, ClipboardCheck, ClipboardList, CreditCard, GraduationCap, TrendingUp, Trophy, Users } from 'lucide-react';
+import { ArrowLeft, BookOpen, ClipboardCheck, ClipboardList, CreditCard, TrendingUp, Trophy, Users } from 'lucide-react';
 import { getDashboardStats } from '@/services/admin';
 import { getPaymentRequestsPage } from '@/services/payments';
 import { useAsync } from '@/hooks/useAsync';
@@ -65,12 +65,6 @@ export default function AdminOverviewPage() {
               value={formatNumber(stats.pendingGrading)}
               hint={stats.pendingGrading > 0 ? 'تُصحَّح تلقائياً الآن' : 'لا توجد محاولات معلّقة'}
             />
-            <StatCard
-              icon={<GraduationCap className="h-5 w-5" aria-hidden />}
-              label="مجموعات السنتر"
-              value="إدارة الحضور"
-              hint={stats.pendingAttendance > 0 ? `${stats.pendingAttendance} حضور بانتظار النقاط` : 'من قائمة مجموعات السنتر'}
-            />
           </div>
         </>
       ) : null}
@@ -119,7 +113,6 @@ export default function AdminOverviewPage() {
               { to: '/admin/courses', label: 'إضافة كورس أو محاضرة', icon: BookOpen },
               { to: '/admin/exams', label: 'إنشاء امتحان وأسئلة', icon: ClipboardList },
               { to: '/admin/students', label: 'إدارة الطلاب والأجهزة', icon: Users },
-              { to: '/admin/groups', label: 'حصص السنتر وكود الحضور', icon: GraduationCap },
             ].map((item) => {
               const Icon = item.icon;
               return (
