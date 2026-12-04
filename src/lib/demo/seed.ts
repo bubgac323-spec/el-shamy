@@ -3,6 +3,7 @@ import { DemoTimestamp } from './timestamp';
 import { DEFAULT_PAYMENT_SETTINGS, DEFAULT_SETTINGS } from '@/lib/defaults';
 import { ATTENDANCE_POINTS, gradeAttempt, type GradableKey, type GradableQuestion, type RevealMode } from '@shared/examGrading';
 import type {
+  ActivationCode,
   AppUser,
   AttendanceRecord,
   AttendanceSession,
@@ -1002,6 +1003,46 @@ export function seedDemoData(store: DemoStore): void {
     };
     store.put(`subscriptions/${subscription.id}`, subscription);
   }
+
+
+  /* أكواد التفعيل — كود متاح للطلاب، وكود مستخدم يوضح الشكل في وضع المعاينة */
+  const demoCodes: ActivationCode[] = [
+    {
+      id: 'DEMOABCDEFGH',
+      code: 'DEMOABCDEFGH',
+      kind: 'subscription',
+      courseId: 'course-foundation',
+      courseTitle: COURSES.find((c) => c.id === 'course-foundation')?.title ?? 'كورس التأسيس',
+      durationDays: 30,
+      status: 'unused',
+      note: 'كود تجريبي للطلاب',
+      expiresAt: null,
+      createdAt: ts(-2),
+      createdBy: 'admin-ramy',
+      usedBy: null,
+      usedByName: null,
+      usedAt: null,
+      subscriptionId: null,
+    },
+    {
+      id: 'DEMOJKLMNPQR',
+      code: 'DEMOJKLMNPQR',
+      kind: 'subscription',
+      courseId: 'course-foundation',
+      courseTitle: COURSES.find((c) => c.id === 'course-foundation')?.title ?? 'كورس التأسيس',
+      durationDays: 30,
+      status: 'used',
+      note: 'اتفعّل في وضع المعاينة',
+      expiresAt: null,
+      createdAt: ts(-6),
+      createdBy: 'admin-ramy',
+      usedBy: 'stu-nour',
+      usedByName: 'نور الهدى سامي',
+      usedAt: ts(-3),
+      subscriptionId: 'stu-nour_course-foundation',
+    },
+  ];
+  for (const code of demoCodes) store.put(`codes/${code.id}`, code);
 
   const payment = (
     id: string,

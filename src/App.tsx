@@ -31,6 +31,9 @@ const AdminExamsPage = lazy(() => import('@/pages/admin/AdminExamsPage'));
 const AdminExamQuestionsPage = lazy(() => import('@/pages/admin/AdminExamQuestionsPage'));
 const AdminPaymentsPage = lazy(() => import('@/pages/admin/AdminPaymentsPage'));
 const AdminStudentsPage = lazy(() => import('@/pages/admin/AdminStudentsPage'));
+const AdminCodesPage = lazy(() => import('@/pages/admin/AdminCodesPage'));
+// صفحة الطباعة خارج AdminLayout حتى لا يظهر أي شريط تنقّل في الورقة
+const CodesPrintPage = lazy(() => import('@/pages/admin/CodesPrintPage'));
 const AdminGroupsPage = lazy(() => import('@/pages/admin/AdminGroupsPage'));
 const AdminSettingsPage = lazy(() => import('@/pages/admin/AdminSettingsPage'));
 
@@ -103,7 +106,17 @@ export default function App() {
           <Route path="admin/students" element={<AdminStudentsPage />} />
           <Route path="admin/groups" element={<AdminGroupsPage />} />
           <Route path="admin/settings" element={<AdminSettingsPage />} />
+          <Route path="admin/codes" element={<AdminCodesPage />} />
         </Route>
+
+        <Route
+          path="admin/codes/print"
+          element={
+            <AdminRoute>
+              <CodesPrintPage />
+            </AdminRoute>
+          }
+        />
       </Routes>
       <DemoBanner />
     </>

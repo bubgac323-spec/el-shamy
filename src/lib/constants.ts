@@ -146,6 +146,17 @@ export const MAX_DOCUMENT_BYTES = 900_000;
 /** أنواع الصور المقبولة */
 export const ALLOWED_IMAGE_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
 
+/** أبجدية أكواد التفعيل — نفس حروف كود الحضور بالظبط (بلا O و0 وI و1 وL) */
+export const ACTIVATION_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+/** طول كود التفعيل — 12 موضعاً (احتمال تخمين أقل من 1 من 10^18) */
+export const ACTIVATION_CODE_LENGTH = 12;
+/** أقصى مدة يفتحها الكود — سنتان */
+export const ACTIVATION_CODE_MAX_DAYS = 730;
+/** أقصى عدد أكواد تُولَّد في دفعة واحدة */
+export const ACTIVATION_CODES_MAX_BATCH = 50;
+/** المدد الجاهزة في نموذج التوليد (بالأيام) */
+export const ACTIVATION_CODE_DURATIONS = [30, 60, 90, 120, 180, 365];
+
 /** مفاتيح التخزين المحلي */
 export const STORAGE_KEYS = {
   deviceId: 'el-shamy:device-id',

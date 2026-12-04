@@ -24,6 +24,7 @@ import { isProfileComplete } from '@/services/users';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Alert, Avatar, Badge, ButtonLink, Card, EmptyState, ErrorState, PageLoader, StatCard } from '@/components/ui';
+import { RedeemCodeCard } from '@/components/student/RedeemCodeCard';
 import { CourseCompletionBar } from '@/components/student/CourseCompletionBar';
 import { GRADE_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '@/lib/constants';
 import { courseImageUrl, daysRemaining, formatDate, formatDuration, formatNumber, formatRelativeTime } from '@/lib/utils';
@@ -168,6 +169,9 @@ export default function DashboardPage() {
         />
       </div>
 
+      {/* كود التفعيل — المكان الوحيد لتفعيل الكود عند الطالب */}
+      <RedeemCodeCard onRedeemed={reload} />
+
       {/* امتحانات بانتظار التصحيح */}
       {data.pendingAttempts.length > 0 && (
         <Alert variant="info" title="امتحان قيد التصحيح">
@@ -227,7 +231,7 @@ export default function DashboardPage() {
           <EmptyState
             icon={<BookOpen className="h-7 w-7" aria-hidden />}
             title="لا توجد كورسات نشطة"
-            description="اشترك في كورس لتبدأ المذاكرة وتظهر محاضراتك وتقدّمك هنا."
+            description="اشترك في كورس لتبدأ المذاكرة وتظهر محاضراتك وتقدّمك هنا. عندك كود تفعيل؟ اكتبه فوق وافتح كورسك."
             action={
               <ButtonLink to="/courses" variant="gold">
                 تصفّح الكورسات

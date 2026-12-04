@@ -12,6 +12,7 @@ import {
   Menu,
   Settings,
   Sparkles,
+  Ticket,
   Users,
   X,
 } from 'lucide-react';
@@ -102,6 +103,7 @@ const ADMIN_LINKS: AdminLink[] = [
   { to: '/admin/courses', label: 'الكورسات', icon: BookOpen },
   { to: '/admin/exams', label: 'الامتحانات', icon: ClipboardList, gradingBadge: true },
   { to: '/admin/payments', label: 'طلبات الدفع', icon: CreditCard, badge: true },
+  { to: '/admin/codes', label: 'أكواد التفعيل', icon: Ticket },
   { to: '/admin/students', label: 'الطلاب', icon: Users },
   { to: '/admin/groups', label: 'مجموعات السنتر', icon: GraduationCap },
   { to: '/admin/settings', label: 'الإعدادات', icon: Settings },

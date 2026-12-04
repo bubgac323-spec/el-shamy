@@ -398,12 +398,118 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    /* ───────────────────────── أكواد التفعيل (الكود = معرّف المستند) ───────────────────────── */
+
+    function codePath(codeId) {
+      return /databases/$(database)/documents/codes/$(codeId);
+    }
+
+    function subPath(subscriptionId) {
+      return /databases/$(database)/documents/subscriptions/$(subscriptionId);
+    }
+
+    // كود صالح: نوعه اشتراك، لسه ما استعملش، ميعاده ما عدّاش، ومدته ورقمه سليمة
+    function codeIsUsable(c) {
+      return c.kind == 'subscription'
+        && c.status == 'unused'
+        && (c.expiresAt == null || c.expiresAt > request.time)
+        && c.durationDays is int && c.durationDays >= 1 && c.durationDays <= 730
+        && c.courseId is string
+        && c.courseTitle is string;
+    }
+
+    // تاريخ النهاية المسموح لما الاشتراك يبدأ من دلوقتي (تسامح 10 دقايق لفرق ساعة الجهاز)
+    function endAtFromNow(endAt, durationDays) {
+      return endAt > request.time + duration.value(durationDays, 'd') - duration.value(10, 'm')
+        && endAt < request.time + duration.value(durationDays, 'd') + duration.value(10, 'm');
+    }
+
+    match /codes/{codeId} {
+      // القائمة فيها أسرار: الأدمن بس. الطالب يقدر يقرأ كود واحد بالمعرّف لو عارفه (get مش list).
+      allow get: if isAdmin() || isActiveStudent();
+      allow list: if isAdmin();
+      allow create, delete: if isAdmin();
+
+      // الطالب: استهلاك الكود مرة واحدة، ومربوط بإنشاء/تمديد اشتراكه في نفس العملية.
+      // نقرأ الأبجدية مرة واحدة فقط (myUser + getAfter الاشتراك) لأن سقف القراءات
+      // في العملية الواحدة 10، وفي الـ batch 20 لكل العمليات معاً.
+      allow update: if isAdmin() || codeConsumedByOwner(codeId, resource.data.courseId);
+    }
+
+
+    /** استهلاك الطالب لكوده هو: الحقول الخمسة فقط + اشتراك مكتوب في نفس العملية */
+    function codeConsumedByOwner(codeId, courseId) {
+      let me = myUser();
+      let after = getAfter(subPath(request.auth.uid + '_' + courseId)).data;
+      return isActiveStudent()
+        && codeIsUsable(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'usedBy', 'usedByName', 'usedAt', 'subscriptionId'
+        ])
+        && request.resource.data.status == 'used'
+        && request.resource.data.usedBy == request.auth.uid
+        && request.resource.data.usedByName == me.name
+        && request.resource.data.usedAt == request.time
+        && request.resource.data.subscriptionId == request.auth.uid + '_' + courseId
+        && after.uid == request.auth.uid
+        && after.courseId == courseId
+        && after.redeemCodeId == codeId;
+    }
+
     /* ───────────────────────────── الاشتراكات وطلبات الدفع ───────────────────────────── */
 
-    // الاشتراكات ينشئها الأدمن فقط (عند قبول طلب دفع أو تفعيل يدوي)
+    // الاشتراكات: الأدمن يكتب أي اشتراك (قبول دفع أو تفعيل يدوي)،
+    // والطالب يكتب اشتراكه فقط باستهلاك كود تفعيل في نفس العملية (الاثنان معاً أو لا شيء).
+    // ميزانية القراءات: Firestore يسمح بـ 10 قراءات في العملية الواحدة و20 في الـ batch
+    // لكل العمليات معاً، فكل مستند يُقرأ مرة واحدة فقط: الكود في `let c`،
+    // ووجود الاشتراك في `let existing`، وما بعد الكتابة عبر getAfter مرة واحدة في القاعدة.
+    function validCodeSubscription(subscriptionId) {
+      let c = get(codePath(request.resource.data.redeemCodeId)).data;
+      let existing = exists(subPath(subscriptionId));
+      return request.resource.data.id == subscriptionId
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.courseId == c.courseId
+        && request.resource.data.courseTitle == c.courseTitle
+        && request.resource.data.userName == myUser().name
+        && request.resource.data.userPhone == myUser().phone
+        && request.resource.data.status == 'active'
+        && request.resource.data.source == 'code'
+        && request.resource.data.paymentRequestId == null
+        && request.resource.data.updatedAt == request.time
+        && codeIsUsable(c)
+        && exists(coursePath(request.resource.data.courseId))
+        && (
+          // أول مرة: من دلوقتي لمدة الكود
+          (!existing
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.startAt == request.time
+            && endAtFromNow(request.resource.data.endAt, c.durationDays))
+          // تمديد لاشتراك نشط: من تاريخ انتهائه الحالي
+          || (existing
+            && resource.data.status == 'active'
+            && resource.data.endAt > request.time
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.startAt == resource.data.startAt
+            && request.resource.data.endAt == resource.data.endAt + duration.value(c.durationDays, 'd'))
+          // اشتراك قديم منتهي: من دلوقتي لمدة الكود
+          || (existing
+            && resource.data.endAt <= request.time
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.startAt == request.time
+            && endAtFromNow(request.resource.data.endAt, c.durationDays))
+        );
+    }
+
     match /subscriptions/{subscriptionId} {
       allow read: if isAdmin() || (isSignedIn() && isMine());
       allow write: if isAdmin();
+      // قراءة الكود مرة واحدة في `let` (لا تُستخدم فيه متغيّرات المسار) ثم فحص ما بعد الكتابة
+      allow create, update: if isActiveStudent()
+        && request.resource.data.redeemCodeId is string
+        && validCodeSubscription(subscriptionId)
+        && getAfter(codePath(request.resource.data.redeemCodeId)).data.status == 'used'
+        && getAfter(codePath(request.resource.data.redeemCodeId)).data.usedBy == request.auth.uid
+        && getAfter(codePath(request.resource.data.redeemCodeId)).data.subscriptionId == subscriptionId;
     }
 
     function validNewPaymentRequest() {
