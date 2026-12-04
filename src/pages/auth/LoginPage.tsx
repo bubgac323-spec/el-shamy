@@ -10,6 +10,8 @@ import { getErrorMessage } from '@/lib/errors';
 import { isDemoMode } from '@/lib/backend';
 import { DEMO_ADMIN, DEMO_STUDENT } from '@/lib/demo/seed';
 import { login, sendPasswordReset } from '@/services/auth';
+import { GoogleButton } from '@/components/auth/GoogleButton';
+import { DEVICE_CONSENT_TEXT, hasDeviceConsent, saveDeviceConsent } from '@/lib/deviceConsent';
 import { getUser } from '@/services/users';
 import { loginSchema, type LoginValues } from '@/lib/validation';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
@@ -29,6 +31,8 @@ export default function LoginPage() {
   const [resetOpen, setResetOpen] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
+  const [consentOpen, setConsentOpen] = useState(false);
+
   // يظهر رابط «إعداد المشرف» فقط إذا لم يُفعَّل حساب مشرف بعد
   const { data: adminClaim } = useAsync(getAdminClaim, []);
 
@@ -46,13 +50,18 @@ export default function LoginPage() {
   } = useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { email: '', password: '' } });
 
   const redirect = searchParams.get('redirect');
-  const onSubmit = async (values: LoginValues) => {
+  const doLogin = async (values: LoginValues) => {
     setServerError(null);
     clearNotice();
     try {
       const authUser = await login(values.email, values.password);
       // الحساب قد يكون بلا مستند users/{uid} بعد — يُنشئه AuthContext تلقائياً، وأي فشل يُعرض بكوده الحقيقي هناك
       const profile = await getUser(authUser.uid).catch(() => null);
+      // أول دخول للحساب من أي جهاز: نوضّح شرط الجهاز الواحد مرة واحدة (بيتحفظ في localStorage)
+      if (profile && !profile.deviceId && !hasDeviceConsent()) {
+        saveDeviceConsent();
+        toast.info(DEVICE_CONSENT_TEXT);
+      }
       toast.success(`أهلاً بك يا ${(profile?.name ?? authUser.displayName ?? 'طالب').split(' ')[0]}!`);
       if (redirect && redirect.startsWith('/')) {
         navigate(redirect, { replace: true });
@@ -64,6 +73,10 @@ export default function LoginPage() {
       const message = code ? getAuthErrorMessage(code) : getErrorMessage(error, 'تعذّر تسجيل الدخول. تأكد من البيانات وحاول مرة أخرى.');
       setServerError(message);
     }
+  };
+
+  const onSubmit = async (values: LoginValues) => {
+    await doLogin(values);
   };
 
   const fillDemo = (email: string, password: string) => {
@@ -129,6 +142,27 @@ export default function LoginPage() {
             <Alert variant="error" className="mt-5">
               {serverError}
             </Alert>
+          )}
+
+          {!notice && (
+            <div className="mt-5">
+              <GoogleButton
+                onBeforeSignIn={() => {
+                  if (hasDeviceConsent()) return true;
+                  setConsentOpen(true);
+                  return false;
+                }}
+                onSuccess={() => {
+                  if (redirect && redirect.startsWith('/')) navigate(redirect, { replace: true });
+                  else navigate('/dashboard', { replace: true });
+                }}
+              />
+              <div className="mt-5 flex items-center gap-3" aria-hidden>
+                <span className="h-px flex-1 bg-line" />
+                <span className="text-xs font-semibold text-muted">أو بالبريد الإلكتروني</span>
+                <span className="h-px flex-1 bg-line" />
+              </div>
+            </div>
           )}
 
           <form id="login-form" onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
@@ -211,6 +245,36 @@ export default function LoginPage() {
           )}
         </div>
       </div>
+
+      {/* موافقة «جهاز واحد» قبل أول دخول بجوجل */}
+      <Modal
+        open={consentOpen}
+        onClose={() => setConsentOpen(false)}
+        title="قبل ما تدخل بحساب جوجل"
+        description="لازم توافق على شرط الجهاز الأول."
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConsentOpen(false)}>
+              إلغاء
+            </Button>
+            <Button
+              variant="gold"
+              onClick={() => {
+                saveDeviceConsent();
+                setConsentOpen(false);
+                toast.success('تم تسجيل موافقتك. اضغط «المتابعة بحساب جوجل» تاني.');
+              }}
+            >
+              موافق، كمّل
+            </Button>
+          </>
+        }
+      >
+        <Alert variant="info" title="حسابك مربوط بجهاز واحد فقط">
+          {DEVICE_CONSENT_TEXT}
+        </Alert>
+      </Modal>
 
       <Modal
         open={resetOpen}

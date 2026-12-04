@@ -1,6 +1,6 @@
 import { Award, CheckCircle2, Sparkles } from 'lucide-react';
 import { ProgressBar } from '@/components/ui';
-import { cn } from '@/lib/utils';
+import { cn, formatLectures } from '@/lib/utils';
 
 /**
  * شريط «أنجزت X% من الكورس» + عدّاد المحاضرات المكتملة + رسالة تشجيع.
@@ -29,7 +29,7 @@ export function CourseCompletionBar({
   let message = '';
   if (safeTotal === 0) message = 'الكورس لسه من غير محاضرات.';
   else if (done) message = 'مبروك! خلّصت الكورس كله 🎉 كمّل امتحاناتك وراجع محاضراتك في أي وقت.';
-  else if (safeCompleted === 0) message = `لسه ما بدأتش — عندك ${safeTotal} محاضرة مستنياك. ابدأ من أول محاضرة.`;
+  else if (safeCompleted === 0) message = `لسه ما بدأتش — عندك ${formatLectures(safeTotal)} مستنياك. ابدأ من أول محاضرة.`;
   else if (remaining === 1) message = 'فاضل لك محاضرة واحدة بس! 💪 خلّصها وكمل الكورس.';
   else if (remaining <= 3) message = `فاضل لك ${remaining} محاضرات! 💪 قرّبت تخلص الكورس.`;
   else message = `فاضل لك ${remaining} محاضرات — كمّل بنفس الحماس.`;
@@ -52,7 +52,7 @@ export function CourseCompletionBar({
           أنجزت {percent}% من الكورس
         </p>
         <p className="text-xs font-bold text-muted">
-          {safeCompleted} من {safeTotal} محاضرة مكتملة
+          {safeCompleted} من {formatLectures(safeTotal)} مكتملة
         </p>
       </div>
       <ProgressBar

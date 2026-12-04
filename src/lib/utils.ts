@@ -87,6 +87,51 @@ export function formatDuration(seconds: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }
 
+/**
+ * صيغة العدد العربي الصحيحة: «قسم واحد»، «قسمان»، «3 أقسام»، «11 قسماً».
+ * تُستخدم لكل الأسماء الظاهرة للطالب بدل «1 أقسام» و«2 محاضرة».
+ */
+export function formatCount(count: number, forms: { one: string; two: string; few: string; many: string }): string {
+  const value = Number.isFinite(count) ? Math.max(0, Math.round(count)) : 0;
+  if (value === 0) return `0 ${forms.many}`;
+  if (value === 1) return forms.one;
+  if (value === 2) return forms.two;
+  if (value >= 3 && value <= 10) return `${value} ${forms.few}`;
+  return `${value} ${forms.many}`;
+}
+
+export const AR = {
+  section: { one: 'قسم واحد', two: 'قسمان', few: 'أقسام', many: 'قسماً' },
+  lecture: { one: 'محاضرة واحدة', two: 'محاضرتان', few: 'محاضرات', many: 'محاضرة' },
+  question: { one: 'سؤال واحد', two: 'سؤالان', few: 'أسئلة', many: 'سؤالاً' },
+  minute: { one: 'دقيقة واحدة', two: 'دقيقتان', few: 'دقائق', many: 'دقيقة' },
+  hour: { one: 'ساعة واحدة', two: 'ساعتان', few: 'ساعات', many: 'ساعة' },
+} as const;
+
+/** عدد المحاضرات — «محاضرة واحدة / محاضرتان / 5 محاضرات» */
+export function formatLectures(count: number): string {
+  return formatCount(count, AR.lecture);
+}
+
+/** عدد الأقسام — «قسم واحد / قسمان / 4 أقسام» */
+export function formatSections(count: number): string {
+  return formatCount(count, AR.section);
+}
+
+/**
+ * مدة بالفيديو: «—» لو غير معروفة (لا نعرض «0 دقيقة» أبداً)،
+ * وإلا «35 دقيقة» أو «ساعة و 20 دقيقة».
+ */
+export function formatVideoDuration(minutes: number | null | undefined): string | null {
+  if (minutes === null || minutes === undefined) return null;
+  if (!Number.isFinite(minutes) || minutes <= 0) return null;
+  if (minutes < 60) return `${Math.round(minutes)} ${minutes === 1 ? 'دقيقة' : minutes === 2 ? 'دقيقتين' : 'دقيقة'}`;
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes % 60);
+  const hoursLabel = h === 1 ? 'ساعة' : h === 2 ? 'ساعتين' : `${h} ساعات`;
+  return m > 0 ? `${hoursLabel} و ${m} دقيقة` : hoursLabel;
+}
+
 export function formatMinutes(minutes: number): string {
   if (!Number.isFinite(minutes) || minutes <= 0) return '—';
   if (minutes < 60) return `${Math.round(minutes)} دقيقة`;

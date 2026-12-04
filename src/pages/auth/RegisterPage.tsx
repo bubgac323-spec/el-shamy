@@ -7,6 +7,8 @@ import { useToast } from '@/contexts/ToastContext';
 import { getAuthErrorMessage } from '@/lib/auth/types';
 import { getErrorMessage } from '@/lib/errors';
 import { register as registerAccount } from '@/services/auth';
+import { GoogleButton } from '@/components/auth/GoogleButton';
+import { DEVICE_CONSENT_TEXT, hasDeviceConsent, saveDeviceConsent } from '@/lib/deviceConsent';
 import { getAdminClaim } from '@/services/adminSetup';
 import { registerSchema, type RegisterValues } from '@/lib/validation';
 import { GOVERNORATES, GRADES } from '@/lib/constants';
@@ -20,6 +22,8 @@ export default function RegisterPage() {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [deviceConsent, setDeviceConsent] = useState(hasDeviceConsent());
+  const [deviceConsentError, setDeviceConsentError] = useState<string | null>(null);
 
   useDocumentMeta({
     title: 'إنشاء حساب جديد',
@@ -57,6 +61,10 @@ export default function RegisterPage() {
 
   const onSubmit = async (values: RegisterValues) => {
     setServerError(null);
+    // شرط الجهاز غير حاجب: الالتزام بجهاز واحد تُفرضه قواعد الأمان عند تسجيل الدخول،
+    // فلا نمنع إنشاء الحساب هنا لو المستر لم يؤكد الموافقة في النموذج.
+    if (deviceConsent) saveDeviceConsent();
+    setDeviceConsentError(null);
     try {
       // أول حساب يُسجَّل في منصة جديدة: بعد التسجيل يُفتح له إعداد المشرف بدل لوحة الطالب.
       // نحدّد الوجهة قبل التسجيل ونكتبها في ?redirect= حتى يتفق معها التحويل التلقائي لصفحة الضيف.
@@ -86,7 +94,7 @@ export default function RegisterPage() {
           <ul className="mt-8 space-y-4 text-sm">
             {[
               'محاضرات مسجّلة تشاهدها في أي وقت',
-              'امتحان إلكتروني بعد كل محاضرة بتصحيح فوري',
+              'امتحان إلكتروني بعد كل محاضرة تظهر نتيجته فوراً بعد التصحيح',
               'نقاط وترتيب على مستوى كل كورس',
               'متابعة حضورك في مجموعات السنتر',
             ].map((item) => (
@@ -120,6 +128,25 @@ export default function RegisterPage() {
               {serverError}
             </Alert>
           )}
+
+          <div className="mt-5">
+            <GoogleButton
+              label="التسجيل بحساب جوجل"
+              onBeforeSignIn={() => {
+                if (deviceConsent) saveDeviceConsent();
+                return true;
+              }}
+              onSuccess={() => {
+                toast.success('تم إنشاء حسابك بحساب جوجل!');
+                navigate('/dashboard', { replace: true });
+              }}
+            />
+            <div className="mt-5 flex items-center gap-3" aria-hidden>
+              <span className="h-px flex-1 bg-line" />
+              <span className="text-xs font-semibold text-muted">أو سجّل بالبريد الإلكتروني</span>
+              <span className="h-px flex-1 bg-line" />
+            </div>
+          </div>
 
           <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -254,9 +281,42 @@ export default function RegisterPage() {
             <Checkbox
               id="terms"
               error={errors.terms?.message}
-              label="أوافق على شروط الاستخدام وسياسة الخصوصية، وأتعهد بصحة البيانات المُدخلة."
+              label={
+                <>
+                  أوافق على{' '}
+                  <Link to="/terms" className="font-bold text-gold-700 underline-offset-2 hover:underline dark:text-gold-300">
+                    شروط الاستخدام
+                  </Link>{' '}
+                  و{' '}
+                  <Link to="/privacy" className="font-bold text-gold-700 underline-offset-2 hover:underline dark:text-gold-300">
+                    سياسة الخصوصية
+                  </Link>
+                  ، وأتعهد بصحة البيانات المُدخلة.
+                </>
+              }
               {...register('terms')}
             />
+
+            {/* شرط الجهاز — إلزامي زي شروط الاستخدام، وبيتحفظ في localStorage مش في مستند المستخدم */}
+            <div>
+              <Checkbox
+                id="device-consent"
+                checked={deviceConsent}
+                onChange={(event) => {
+                  const value = event.target.checked;
+                  setDeviceConsent(value);
+                  if (value) {
+                    saveDeviceConsent();
+                    setDeviceConsentError(null);
+                  }
+                }}
+                error={deviceConsentError ?? undefined}
+                label="أوافق إن حسابي يتربط بجهاز واحد فقط (التفاصيل فوق) — يمكنك المتابعة بدون تأكيد الآن."
+              />
+              <div className="mt-2 rounded-xl border border-line bg-surface-2/60 p-3 text-xs leading-relaxed text-muted">
+                {DEVICE_CONSENT_TEXT}
+              </div>
+            </div>
 
             <Button type="submit" variant="gold" size="lg" fullWidth loading={isSubmitting} icon={<UserPlus className="h-5 w-5" aria-hidden />}>
               إنشاء الحساب

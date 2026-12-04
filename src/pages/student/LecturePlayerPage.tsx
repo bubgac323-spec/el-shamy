@@ -25,7 +25,8 @@ import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { YouTubePlayer, type WatchProgressPayload } from '@/components/player/YouTubePlayer';
 import { AttachmentList } from '@/components/common/AttachmentList';
 import { Alert, Badge, ButtonLink, Card, EmptyState, ErrorState, PageLoader, ProgressBar } from '@/components/ui';
-import { cn, formatDuration, formatPhone } from '@/lib/utils';
+import { cn, formatDuration, formatLectures, formatPhone, formatVideoDuration } from '@/lib/utils';
+import { updateLectureDuration } from '@/services/courses';
 import { getErrorMessage, isUnavailableError } from '@/lib/errors';
 import type { Course, CourseSection, Exam, ExamProgress, Lecture, LectureProgress, LectureSecret } from '@/types/models';
 
@@ -101,6 +102,19 @@ export default function LecturePlayerPage() {
     description: data?.lecture.description || 'مشاهدة المحاضرة على منصة الشامي.',
     noIndex: true,
   });
+
+  // عند جاهزية المشغّل نعرف مدة الفيديو الحقيقية: نحفظها مرة واحدة لو المحاضرة بلا مدة.
+  // (الكتابة على lectures مقصورة على الأدمن في القواعد — فشلها هنا صامت ومقصود.)
+  const handleReady = useCallback(
+    (durationSeconds: number) => {
+      if (!data || !Number.isFinite(durationSeconds) || durationSeconds <= 0) return;
+      if (data.lecture.durationMinutes > 0) return;
+      const minutes = Math.round(durationSeconds / 60);
+      if (minutes < 1) return;
+      void updateLectureDuration(courseId, lectureId, minutes).catch(() => undefined);
+    },
+    [data, courseId, lectureId],
+  );
 
   const handleProgress = useCallback(
     (payload: WatchProgressPayload) => {
@@ -212,6 +226,7 @@ export default function LecturePlayerPage() {
               initialPosition={lectureProgress?.lastPosition ?? 0}
               initialWatchedSeconds={lectureProgress?.watchedSeconds ?? 0}
               onProgress={handleProgress}
+              onReady={handleReady}
             />
           ) : canWatch ? (
             <Alert variant="error" title="تعذّر تحميل الفيديو">
@@ -243,7 +258,8 @@ export default function LecturePlayerPage() {
               <div className="min-w-0">
                 <h1 className="text-xl font-extrabold sm:text-2xl">{lecture.title}</h1>
                 <p className="mt-1 text-xs text-muted">
-                  المحاضرة {currentIndex + 1} من {lectures.length} • {lecture.durationMinutes} دقيقة
+                  المحاضرة {currentIndex + 1} من {lectures.length}
+                  {formatVideoDuration(lecture.durationMinutes) ? ` • ${formatVideoDuration(lecture.durationMinutes)}` : ''}
                 </p>
               </div>
               <div className="w-full sm:w-52">
@@ -339,7 +355,7 @@ export default function LecturePlayerPage() {
             <div className="border-b border-line bg-surface-2/60 px-4 py-3">
               <h2 className="text-sm font-extrabold">قائمة المحاضرات</h2>
               <p className="mt-0.5 text-xs text-muted">
-                {lectures.length} محاضرة • {Object.values(progress).filter((item) => item.completed).length} مكتملة
+                {formatLectures(lectures.length)} • {Object.values(progress).filter((item) => item.completed).length} مكتملة
               </p>
             </div>
             <div className="max-h-[60vh] overflow-y-auto">
@@ -388,7 +404,9 @@ export default function LecturePlayerPage() {
                                   {item.title}
                                 </span>
                                 <span className="mt-0.5 flex items-center gap-2 text-[11px] text-muted">
-                                  <span>{item.durationMinutes} د</span>
+                                  {formatVideoDuration(item.durationMinutes) && (
+                                    <span>{formatVideoDuration(item.durationMinutes)}</span>
+                                  )}
                                   {itemProgress && !itemProgress.completed && itemProgress.lastPosition > 0 && (
                                     <span className="inline-flex items-center gap-1 text-gold-700 dark:text-gold-300">
                                       <PlayCircle className="h-3 w-3" aria-hidden />

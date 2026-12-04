@@ -1,26 +1,48 @@
 import { backend } from '@/lib/backend';
 import { createUserProfile, type ProfileInput } from './users';
-import type { AuthUser } from '@/lib/auth/types';
+import type { AuthUser, GoogleSignInResult } from '@/lib/auth/types';
+import { detectInAppBrowser } from '@/lib/webview';
 
 /**
  * طبقة المصادقة: تجمع بين Firebase Auth وملف المستخدم في Firestore.
  * تدير أيضاً "المطالبة بالجهاز" عند كل تسجيل دخول جديد.
  */
 
-let pendingClaim = false;
+/**
+ * «مطالبة الجهاز» معلّقة لحد ما AuthContext يأكدها على مستند المستخدم.
+ * بتتحفظ في sessionStorage كمان لأن الدخول بجوجل ممكن يعمل redirect ويرجع صفحة جديدة،
+ * والذاكرة بتتصفّر وقتها — من غير كده الحساب هيتفتح من غير ربط بالجهاز.
+ */
+const PENDING_CLAIM_KEY = 'el-shamy:device-claim-pending';
+
+function readSession(): Storage | null {
+  try {
+    return typeof sessionStorage === 'undefined' ? null : sessionStorage;
+  } catch {
+    return null;
+  }
+}
 
 function markPendingClaim(): void {
-  pendingClaim = true;
+  try {
+    readSession()?.setItem(PENDING_CLAIM_KEY, '1');
+  } catch {
+    // تجاهل — الذاكرة كافية
+  }
 }
 
 export function isClaimPending(): boolean {
-  return pendingClaim;
+  return readSession()?.getItem(PENDING_CLAIM_KEY) === '1';
 }
 
 export function consumePendingClaim(): boolean {
-  const value = pendingClaim;
-  pendingClaim = false;
-  return value;
+  const pending = isClaimPending();
+  try {
+    readSession()?.removeItem(PENDING_CLAIM_KEY);
+  } catch {
+    // تجاهل
+  }
+  return pending;
 }
 
 export interface RegisterInput extends ProfileInput {
@@ -33,7 +55,7 @@ export async function login(email: string, password: string): Promise<AuthUser> 
   try {
     return await backend.auth.signIn(email, password);
   } catch (error) {
-    pendingClaim = false;
+    consumePendingClaim();
     throw error;
   }
 }
@@ -45,13 +67,46 @@ export async function register(input: RegisterInput): Promise<AuthUser> {
     await createUserProfile(user.uid, user.email ?? input.email, input);
     return user;
   } catch (error) {
-    pendingClaim = false;
+    consumePendingClaim();
     throw error;
   }
 }
 
+/**
+ * الدخول بجوجل. بترجّع:
+ *  - unsupported: المتصفح WebView (واتساب/إنستجرام…) — من غير أي محاولة دخول
+ *  - redirect: اتحوّل لصفحة جوجل، والـ AuthContext بيكمّل لما يرجع
+ *  - success: دخل فعلاً
+ * المطالبة بالجهاز بتتعلّم **قبل** أي محاولة عشان تفضل معلّقة بعد الـ redirect.
+ */
+export async function loginWithGoogle(): Promise<GoogleSignInResult> {
+  if (detectInAppBrowser()) return { kind: 'unsupported', reason: 'webview' };
+  markPendingClaim();
+  try {
+    const result = await backend.auth.signInWithGoogle();
+    if (result.kind !== 'success') return result;
+    return result;
+  } catch (error) {
+    const code = String((error as { code?: unknown })?.code ?? '');
+    if (code === 'auth/operation-not-supported-in-this-environment') {
+      return { kind: 'unsupported', reason: 'blocked' };
+    }
+    consumePendingClaim();
+    throw error;
+  }
+}
+
+/** استكمال الدخول بعد redirect (getRedirectResult) — يُستدعى مرة عند تحميل التطبيق */
+export async function completeGoogleSignIn(): Promise<AuthUser | null> {
+  const pending = isClaimPending();
+  const user = await backend.auth.completeGoogleRedirect();
+  // لو رجع مستخدم والـ claim مش معلّم (مثلاً فتح تاب جديد) نعلّمه لضمان ربط الجهاز
+  if (user && !pending) markPendingClaim();
+  return user;
+}
+
 export async function logout(): Promise<void> {
-  pendingClaim = false;
+  consumePendingClaim();
   await backend.auth.signOut();
 }
 

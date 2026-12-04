@@ -23,7 +23,7 @@ import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Alert, Badge, Button, ButtonLink, EmptyState, ErrorState, PageLoader, Skeleton } from '@/components/ui';
 import { GRADE_SHORT_LABEL } from '@/lib/constants';
-import { courseImageUrl, formatCurrency, formatDate } from '@/lib/utils';
+import { courseImageUrl, formatCurrency, formatDate, formatLectures, formatSections, formatVideoDuration } from '@/lib/utils';
 import { isUnavailableError } from '@/lib/errors';
 import type { Course, CourseProgress, CourseSection, Exam, Lecture, Subscription } from '@/types/models';
 
@@ -239,7 +239,7 @@ export default function CourseDetailPage() {
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 className="text-lg font-extrabold sm:text-xl">محتوى الكورس</h2>
               <span className="text-xs font-semibold text-muted sm:text-sm">
-                {sections.length} أقسام • {lectures.length} محاضرة
+                {formatSections(sections.length)} • {formatLectures(lectures.length)}
               </span>
             </div>
 
@@ -272,7 +272,9 @@ export default function CourseDetailPage() {
                                   <div className="min-w-0">
                                     <p className="text-sm font-bold text-fg sm:text-base">{lecture.title}</p>
                                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-                                      <span>{lecture.durationMinutes} دقيقة</span>
+                                      {formatVideoDuration(lecture.durationMinutes) && (
+                                        <span>{formatVideoDuration(lecture.durationMinutes)}</span>
+                                      )}
                                       {lecture.attachmentsCount > 0 && (
                                         <span className="inline-flex items-center gap-1">
                                           <FileText className="h-3.5 w-3.5" aria-hidden />
@@ -334,7 +336,7 @@ export default function CourseDetailPage() {
             <ul className="mt-5 space-y-2.5 text-sm">
               <li className="flex items-center gap-2 text-fg">
                 <PlayCircle className="h-4 w-4 text-gold-600 dark:text-gold-300" aria-hidden />
-                {lectures.length} محاضرة مسجّلة
+                {formatLectures(lectures.length)} مسجّلة
               </li>
               <li className="flex items-center gap-2 text-fg">
                 <ClipboardList className="h-4 w-4 text-gold-600 dark:text-gold-300" aria-hidden />

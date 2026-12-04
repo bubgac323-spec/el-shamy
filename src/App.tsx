@@ -8,6 +8,8 @@ const HomePage = lazy(() => import('@/pages/public/HomePage'));
 const CoursesPage = lazy(() => import('@/pages/public/CoursesPage'));
 const CourseDetailPage = lazy(() => import('@/pages/public/CourseDetailPage'));
 const NotFoundPage = lazy(() => import('@/pages/public/NotFoundPage'));
+const PrivacyPage = lazy(() => import('@/pages/public/PrivacyPage'));
+const TermsPage = lazy(() => import('@/pages/public/TermsPage'));
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
 const RegisterPage = lazy(() => import('@/pages/auth/RegisterPage'));
 const AdminSetupPage = lazy(() => import('@/pages/auth/AdminSetupPage'));
@@ -42,6 +44,8 @@ export default function App() {
           <Route index element={<HomePage />} />
           <Route path="courses" element={<CoursesPage />} />
           <Route path="courses/:courseId" element={<CourseDetailPage />} />
+          <Route path="privacy" element={<PrivacyPage />} />
+          <Route path="terms" element={<TermsPage />} />
           <Route
             path="login"
             element={

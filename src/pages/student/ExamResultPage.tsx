@@ -21,6 +21,9 @@ export default function ExamResultPage() {
   const { profile } = useAuth();
   const navigate = useNavigate();
   const [live, setLive] = useState<ExamAttempt | null>(null);
+  // ملاحظة: progress يُقرأ مرة واحدة عند التحميل، فيصبح قديماً بعد التصحيح اللحظي.
+  // نخزّن نسخة محدَّثة تُقرأ من جديد بمجرد وصول حالة «مصحّح».
+  const [freshProgress, setFreshProgress] = useState<ExamProgress | null>(null);
 
   const { data, loading, error, reload } = useAsync<ResultData | null>(async () => {
     if (!profile) throw new Error('سجّل الدخول أولاً.');
@@ -48,7 +51,14 @@ export default function ExamResultPage() {
       (updated) => {
         if (finished || !updated) return;
         setLive(updated);
-        if (updated.status === 'graded') finished = true;
+        if (updated.status === 'graded') {
+          finished = true;
+          // المحاولة صُحِّحت الآن فعلياً — أعِد قراءة التقدّم حتى لا تظل «أفضل نتيجة»
+          // و«المحاولات المتبقية» بقيم ما قبل التصحيح.
+          void getExamProgress(profile?.uid ?? '', examId)
+            .then((fresh) => setFreshProgress(fresh))
+            .catch(() => undefined);
+        }
       },
       () => undefined,
     );
@@ -56,7 +66,7 @@ export default function ExamResultPage() {
       finished = true;
       unsubscribe();
     };
-  }, [data]);
+  }, [data, examId, profile?.uid]);
 
   if (loading && !data) return <PageLoader label="جاري تحميل النتيجة..." />;
   if (error) {
@@ -88,7 +98,8 @@ export default function ExamResultPage() {
     );
   }
 
-  const { exam, progress } = data;
+  const { exam } = data;
+  const progress = freshProgress ?? data.progress;
   const attempt = live ?? data.attempt;
 
   if (attempt.status !== 'graded') {
@@ -98,8 +109,17 @@ export default function ExamResultPage() {
           <CheckCircle2 className="h-8 w-8" aria-hidden />
         </span>
         <h1 className="mt-5 text-xl font-extrabold">تم تسليم امتحانك ✅</h1>
-        <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
-          النتيجة تظهر بعد ما المستر يراجع، وعادةً خلال دقائق. تقدر تقفل الصفحة وتفتحها تاني — النتيجة هتظهر هنا لما تكون جاهزة.
+        <Badge variant="warning" className="mt-3">
+          <RefreshCw className="me-1 h-3.5 w-3.5 animate-spin" aria-hidden />
+          جاري التصحيح…
+        </Badge>
+        <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">
+          إجاباتك وصلت بنجاح. التصحيح بيتم من جهاز المستر: بمجرد ما يفتح لوحة التحكم عنده بتتصحّح محاولتك
+          تلقائياً في ثواني. لو المستر مش فاتح اللوحة دلوقتي، هتستنى لحد ما يفتحها — ودرجتك هتظهر هنا فوراً
+          من غير ما تعمل حاجة.
+        </p>
+        <p className="mt-2 max-w-md text-xs leading-relaxed text-muted">
+          سيب الصفحة مفتوحة لو تحب، أو اقفلها وارجع تاني — هتلاقي النتيجة هنا لما تكون جاهزة.
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <Button variant="gold" onClick={reload} icon={<RefreshCw className="h-4 w-4" aria-hidden />}>
@@ -121,7 +141,10 @@ export default function ExamResultPage() {
     );
   }
 
-  const attemptsLeft = Math.max(0, exam.attemptsAllowed - (progress?.attemptsUsed ?? attempt.attemptNumber));
+  // بعد التصحيح قد يزيد عدّاد المحاولات المستخدمة في examProgress:
+  // نأخذ أكبر الرقمين حتى لا تظهر «محاولة جديدة» متاحة وهي غير مسموحة في القواعد.
+  const usedAttempts = Math.max(progress?.attemptsUsed ?? 0, attempt.attemptNumber);
+  const attemptsLeft = Math.max(0, exam.attemptsAllowed - usedAttempts);
   const percent = attempt.scorePercent ?? 0;
   const passed = Boolean(attempt.passed);
 
@@ -174,7 +197,7 @@ export default function ExamResultPage() {
           <div className="col-span-2 rounded-2xl bg-surface-2 p-4 text-center sm:col-span-1">
             <p className="flex items-center justify-center gap-1 text-lg font-black tabular text-fg">
               <Award className="h-4 w-4 text-gold-600 dark:text-gold-300" aria-hidden />
-              {Math.round(progress?.bestScore ?? percent)}%
+              {Math.round(Math.max(progress?.bestScore ?? 0, percent))}%
             </p>
             <p className="text-xs text-muted">أفضل نتيجة</p>
           </div>

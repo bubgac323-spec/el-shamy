@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -41,7 +41,7 @@ import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { emitStatsRefresh } from '@/lib/events';
 import { Alert, Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState, ErrorState, Field, Input, LoadingBlock, Modal, Select, Switch, Textarea } from '@/components/ui';
-import { cn } from '@/lib/utils';
+import { cn, formatLectures, formatSections, formatVideoDuration } from '@/lib/utils';
 import { UnlistedNotice } from '@/components/admin/AdminFields';
 import { getErrorMessage } from '@/lib/errors';
 import type { Attachment, CourseBundle, CourseSection, Lecture, LectureSecret } from '@/types/models';
@@ -137,6 +137,7 @@ function LectureModal({
 }) {
   const toast = useToast();
   const [loadingSecret, setLoadingSecret] = useState(false);
+  const [fetchingDuration, setFetchingDuration] = useState(false);
   const {
     register,
     handleSubmit,
@@ -154,6 +155,102 @@ function LectureModal({
   const videoInput = watch('videoId');
   const previewId = extractYouTubeId(videoInput ?? '');
   const isPreview = watch('isPreview');
+
+  /**
+   * يقرأ مدة الفيديو الحقيقية من مشغّل يوتيوب مباشرةً (getDuration) بدون أي مفتاح API:
+   * يُنشئ iframe مخفياً للمشغّل، ينتظر onReady، يقرأ المدة ثم يحذف الـ iframe.
+   * يُرجع null لو تعذّر (فيديو خاص، شبكة، إلخ) حتى نعرض رسالة بدل رقم مخترع.
+   */
+  const readYouTubeDurationMinutes = useCallback(async (videoId: string): Promise<number | null> => {
+    if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
+    return new Promise<number | null>((resolve) => {
+      const holder = document.createElement('div');
+      holder.style.position = 'fixed';
+      holder.style.width = '1px';
+      holder.style.height = '1px';
+      holder.style.opacity = '0';
+      holder.style.pointerEvents = 'none';
+      holder.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(holder);
+
+      let settled = false;
+      let player: { destroy: () => void } | null = null;
+      const finish = (value: number | null) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeout);
+        try {
+          player?.destroy();
+        } catch {
+          // تجاهل
+        }
+        holder.remove();
+        resolve(value);
+      };
+      const timeout = window.setTimeout(() => finish(null), 12_000);
+
+      const start = () => {
+        const YT = (window as unknown as { YT?: { Player: new (el: HTMLElement, opts: unknown) => { destroy: () => void } } }).YT;
+        if (!YT?.Player) {
+          finish(null);
+          return;
+        }
+        try {
+          player = new YT.Player(holder, {
+            videoId,
+            playerVars: { autoplay: 0, controls: 0, playsinline: 1 },
+            events: {
+              onReady: (event: { target: { getDuration: () => number } }) => {
+                const seconds = event.target.getDuration();
+                finish(Number.isFinite(seconds) && seconds > 0 ? Math.max(1, Math.round(seconds / 60)) : null);
+              },
+              onError: () => finish(null),
+            },
+          });
+        } catch {
+          finish(null);
+        }
+      };
+
+      if ((window as unknown as { YT?: unknown }).YT) {
+        start();
+        return;
+      }
+      // أول استخدام: نحمّل سكربت واجهة يوتيوب مرة واحدة
+      const existing = document.querySelector<HTMLScriptElement>('script[data-yt-iframe-api]');
+      if (existing) {
+        existing.addEventListener('load', start, { once: true });
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://www.youtube.com/iframe_api';
+      script.async = true;
+      script.dataset.ytIframeApi = 'true';
+      script.addEventListener('load', start, { once: true });
+      script.addEventListener('error', () => finish(null), { once: true });
+      document.head.appendChild(script);
+    });
+  }, []);
+
+  const fetchDurationFromYouTube = async () => {
+    const videoId = extractYouTubeId(watch('videoId') ?? '');
+    if (!videoId) {
+      toast.error('ضع رابط فيديو يوتيوب الصحيح أولاً.');
+      return;
+    }
+    setFetchingDuration(true);
+    try {
+      const minutes = await readYouTubeDurationMinutes(videoId);
+      if (!minutes) {
+        toast.error('تعذّر قراءة مدة الفيديو. تأكد أن الفيديو متاح للتضمين ثم حاول مرة أخرى.');
+        return;
+      }
+      setValue('durationMinutes', minutes, { shouldDirty: true, shouldValidate: true });
+      toast.success(`تم جلب المدة: ${minutes} دقيقة.`);
+    } finally {
+      setFetchingDuration(false);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -233,8 +330,26 @@ function LectureModal({
               ))}
             </Select>
           </Field>
-          <Field label="مدة المحاضرة (دقيقة)" error={errors.durationMinutes?.message} required htmlFor="lecture-duration">
-            <Input id="lecture-duration" type="number" min={0} dir="ltr" className="text-start" invalid={Boolean(errors.durationMinutes)} {...register('durationMinutes')} />
+          <Field
+            label="مدة المحاضرة (دقيقة)"
+            error={errors.durationMinutes?.message}
+            required
+            htmlFor="lecture-duration"
+            hint="اتركها كما هي أو اضغط «جلب من يوتيوب» بعد وضع رابط الفيديو."
+          >
+            <div className="flex gap-2">
+              <Input id="lecture-duration" type="number" min={0} dir="ltr" className="text-start" invalid={Boolean(errors.durationMinutes)} {...register('durationMinutes')} />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                loading={fetchingDuration}
+                onClick={() => void fetchDurationFromYouTube()}
+                className="shrink-0"
+              >
+                جلب من يوتيوب
+              </Button>
+            </div>
           </Field>
         </div>
 
@@ -607,7 +722,7 @@ export default function AdminCourseContentPage() {
           </Link>
           <h1 className="mt-2 text-2xl font-black">{course.title}</h1>
           <p className="mt-1 text-sm text-muted">
-            {orderedSections.length} أقسام • {lectures.length} محاضرة — رتّب المحاضرات بالأزرار أو بالسحب والإفلات.
+            {formatSections(orderedSections.length)} • {formatLectures(lectures.length)} — رتّب المحاضرات بالأزرار أو بالسحب والإفلات.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -691,7 +806,11 @@ export default function AdminCourseContentPage() {
                           <div className="min-w-0">
                             <p className="truncate text-sm font-bold">{lecture.title}</p>
                             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
-                              <span>{lecture.durationMinutes} دقيقة</span>
+                              {formatVideoDuration(lecture.durationMinutes) ? (
+                                <span>{formatVideoDuration(lecture.durationMinutes)}</span>
+                              ) : (
+                                <span className="italic text-muted/70">مدة غير معروفة</span>
+                              )}
                               {lecture.isPreview && <Badge variant="gold">معاينة مجانية</Badge>}
                               {lecture.hasExam && <Badge variant="info">امتحان</Badge>}
                               {lecture.attachmentsCount > 0 && (

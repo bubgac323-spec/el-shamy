@@ -6,10 +6,22 @@ export interface AuthUser {
   displayName: string | null;
 }
 
+/** نتيجة محاولة الدخول بجوجل */
+export type GoogleSignInResult =
+  | { kind: 'success'; user: AuthUser }
+  /** اتحوّل لصفحة جوجل — الحساب هيكمل بعد الرجوع عبر completeGoogleRedirect */
+  | { kind: 'redirect' }
+  /** المتصفح جوه تطبيق (واتساب/إنستجرام/فيسبوك) — جوجل بيرفض disallowed_useragent */
+  | { kind: 'unsupported'; reason: 'webview' | 'blocked' };
+
 export interface AuthAdapter {
   readonly currentUser: AuthUser | null;
   onAuthStateChanged(callback: (user: AuthUser | null) => void): Unsubscribe;
   signIn(email: string, password: string): Promise<AuthUser>;
+  /** الدخول بجوجل — popup مع fallback تلقائي لـ redirect لو المتصفح منع */
+  signInWithGoogle(): Promise<GoogleSignInResult>;
+  /** استكمال الدخول بعد redirect (يُستدعى مرة عند تحميل التطبيق، ويرجع null لو مفيش) */
+  completeGoogleRedirect(): Promise<AuthUser | null>;
   register(email: string, password: string, displayName: string): Promise<AuthUser>;
   signOut(): Promise<void>;
   sendPasswordReset(email: string): Promise<void>;
@@ -40,6 +52,16 @@ const AUTH_MESSAGES: Record<string, string> = {
   'auth/requires-recent-login': 'يرجى تسجيل الدخول مرة أخرى لإتمام هذا الإجراء.',
   'auth/missing-password': 'أدخل كلمة المرور.',
   'auth/demo-unsupported': 'وضع المعاينة لا يرسل رسائل بريد إلكتروني. اربط Firebase لتفعيل استعادة كلمة المرور.',
+  'auth/account-exists-with-different-credential':
+    'البريد ده مسجّل قبل كده بباسورد. سجّل دخول بالبريد وكلمة المرور، وبعدها تقدر تربط جوجل.',
+  'auth/popup-blocked': 'المتصفح منع نافذة جوجل. جرّب تاني أو افتح الصفحة في Chrome أو Safari.',
+  'auth/cancelled-popup-request': 'اتلغى طلب الدخول بجوجل. جرّب تاني.',
+  'auth/popup-closed-by-user': 'قفلت نافذة جوجل قبل ما تخلّص الدخول. جرّب تاني.',
+  'auth/operation-not-allowed':
+    'الدخول بجوجل مش مفعّل حالياً. المستر لازم يفعّل Google في Firebase Console (Authentication ← Sign-in method).',
+  'auth/unauthorized-domain':
+    'الدومين ده مش مسجّل في Firebase. المستر لازم يضيفه في Authentication ← Settings ← Authorized domains.',
+  'auth/network-request-failed-google': 'تعذّر الاتصال بجوجل. تحقّق من النت وحاول تاني.',
 };
 
 /** يحوّل أخطاء Firebase Auth إلى رسالة عربية واضحة */

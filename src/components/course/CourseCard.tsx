@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Layers, PlayCircle } from 'lucide-react';
 import { Badge } from '@/components/ui';
 import { GRADE_SHORT_LABEL } from '@/lib/constants';
-import { courseImageUrl, formatCurrency } from '@/lib/utils';
+import { courseImageUrl, formatCurrency, formatLectures, formatSections } from '@/lib/utils';
 import { subscriptionDurationLabel } from '@/services/subscriptions';
 import type { Course } from '@/types/models';
 
@@ -35,11 +35,11 @@ export function CourseCard({ course }: { course: Course }) {
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-muted">
           <span className="inline-flex items-center gap-1">
             <PlayCircle className="h-3.5 w-3.5 text-gold-600 dark:text-gold-300" aria-hidden />
-            {course.lecturesCount} محاضرة
+            {formatLectures(course.lecturesCount)}
           </span>
           <span className="inline-flex items-center gap-1">
             <Layers className="h-3.5 w-3.5 text-gold-600 dark:text-gold-300" aria-hidden />
-            {course.sectionsCount} أقسام
+            {formatSections(course.sectionsCount)}
           </span>
         </div>
 

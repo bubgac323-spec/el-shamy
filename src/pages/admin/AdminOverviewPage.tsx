@@ -8,7 +8,7 @@ import { useStatsRefresh } from '@/lib/events';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Alert, Badge, ButtonLink, Card, ErrorState, LoadingBlock, StatCard } from '@/components/ui';
 import { isDemoMode } from '@/lib/backend';
-import { formatCurrency, formatDateTime, formatNumber } from '@/lib/utils';
+import { formatCurrency, formatDateTime, formatLectures, formatNumber } from '@/lib/utils';
 import { PAYMENT_METHOD_LABEL } from '@/lib/constants';
 
 export default function AdminOverviewPage() {
@@ -57,7 +57,7 @@ export default function AdminOverviewPage() {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard icon={<BookOpen className="h-5 w-5" aria-hidden />} label="الكورسات" value={stats.courses} hint={`${stats.lectures} محاضرة`} />
+            <StatCard icon={<BookOpen className="h-5 w-5" aria-hidden />} label="الكورسات" value={stats.courses} hint={formatLectures(stats.lectures)} />
             <StatCard icon={<ClipboardList className="h-5 w-5" aria-hidden />} label="الامتحانات" value={stats.exams} />
             <StatCard
               icon={<ClipboardCheck className="h-5 w-5" aria-hidden />}
