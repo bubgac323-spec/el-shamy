@@ -1,6 +1,6 @@
 import { backend } from '@/lib/backend';
 import { cachedFetch, invalidateCache } from '@/lib/cache';
-import { DEFAULT_PAYMENT_SETTINGS, DEFAULT_SETTINGS, migrateLegacySettings } from '@/lib/defaults';
+import { DEFAULT_PAYMENT_SETTINGS, DEFAULT_SETTINGS, migrateLegacyPaymentSettings, migrateLegacySettings } from '@/lib/defaults';
 import { assertDocumentSize } from '@/lib/utils';
 import type { PaymentSettings, SiteSettings } from '@/types/models';
 
@@ -43,7 +43,7 @@ export async function getPaymentSettings(): Promise<PaymentSettings> {
     const snap = await db.getDoc<PaymentSettings>(db.doc('settings/payment'));
     const stored = snap.data();
     if (!stored) return { ...DEFAULT_PAYMENT_SETTINGS };
-    return { ...DEFAULT_PAYMENT_SETTINGS, ...stored };
+    return migrateLegacyPaymentSettings({ ...DEFAULT_PAYMENT_SETTINGS, ...stored });
   });
 }
 

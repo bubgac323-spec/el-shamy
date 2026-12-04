@@ -61,7 +61,7 @@ export const GOVERNORATES = [
 ] as const;
 
 export const SUBSCRIPTION_LABEL: Record<SubscriptionType, string> = {
-  monthly: 'اشتراك شهري متجدد',
+  monthly: 'اشتراك شهري',
   term: 'حتى نهاية الترم',
   year: 'حتى نهاية العام الدراسي',
 };
