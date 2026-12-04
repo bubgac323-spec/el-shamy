@@ -97,9 +97,11 @@ export default function StudentPaymentsPage() {
                   <p className="mt-1 text-xs text-muted">
                     {PAYMENT_METHOD_LABEL[request.method]} • {formatCurrency(request.amount)} • {formatDateTime(request.createdAt)}
                   </p>
-                  <p className="mt-1 text-xs text-muted">
-                    رقم العملية: <span className="font-mono" dir="ltr">{request.transactionRef}</span>
-                  </p>
+                  {request.transactionRef && (
+                    <p className="mt-1 text-xs text-muted">
+                      رقم العملية: <span className="font-mono" dir="ltr">{request.transactionRef}</span>
+                    </p>
+                  )}
                 </div>
                 <Badge variant={request.status === 'approved' ? 'success' : request.status === 'rejected' ? 'danger' : 'warning'}>
                   {PAYMENT_STATUS_LABEL[request.status]}

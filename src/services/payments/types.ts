@@ -13,8 +13,6 @@ export interface CreatePaymentInput {
   user: AppUser;
   course: Course;
   method: PaymentMethod;
-  senderNumber: string;
-  transactionRef: string;
   /** رابط صورة الإيصال (data URL مضغوط أو رابط خارجي) */
   receiptUrl: string;
 }

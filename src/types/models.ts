@@ -269,8 +269,10 @@ export interface PaymentRequest {
   courseTitle: string;
   amount: number;
   method: PaymentMethod;
-  senderNumber: string;
-  transactionRef: string;
+  // اختياريان: الطلبات الجديدة لا ترسلهما (الإيصال وحده الدليل)،
+  // والطلبات القديمة المحفوظة في Firestore قد تحتويهما فتُعرض كما هي.
+  senderNumber?: string;
+  transactionRef?: string;
   /** رابط صورة الإيصال: data URL مضغوط داخل الطلب (خاص) أو رابط خارجي */
   receiptUrl: string;
   status: PaymentStatus;

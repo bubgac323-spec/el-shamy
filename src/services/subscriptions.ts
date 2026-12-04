@@ -1,5 +1,5 @@
 import { backend } from '@/lib/backend';
-import { where, type DocData, type Timestamp } from '@/lib/db/types';
+import { where, type DocData, type Timestamp, type Unsubscribe } from '@/lib/db/types';
 import { timeOf } from '@/lib/db/clientQuery';
 import type { AppUser, Course, Subscription, SubscriptionSource } from '@/types/models';
 
@@ -39,6 +39,25 @@ export async function getSubscription(uid: string, courseId: string): Promise<Su
 export async function getMySubscriptions(uid: string): Promise<Subscription[]> {
   const snap = await db.getDocs<Subscription>(db.query(db.collection('subscriptions'), where('uid', '==', uid)));
   return snap.docs.map((doc) => doc.data() as Subscription);
+}
+
+/**
+ * اشتراكات الطالب — مستمع لحظي (نفس أسلوب subscribeMyPaymentRequests).
+ * يُستخدم في لوحة الطالب حتى يظهر الكورس بعد التفعيل (كود أو دفع) بلا ريفريش.
+ */
+export function subscribeMySubscriptions(
+  uid: string,
+  next: (subscriptions: Subscription[]) => void,
+  error?: (error: Error) => void,
+): Unsubscribe {
+  return db.onSnapshot<Subscription>(
+    db.query(db.collection('subscriptions'), where('uid', '==', uid)),
+    (snap) => {
+      const docs = 'docs' in snap ? snap.docs : [];
+      next(docs.map((doc) => doc.data() as Subscription));
+    },
+    error,
+  );
 }
 
 export interface ActivateSubscriptionParams {

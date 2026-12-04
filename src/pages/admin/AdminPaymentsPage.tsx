@@ -128,18 +128,23 @@ export default function AdminPaymentsPage() {
                       <dt className="inline">طريقة التحويل: </dt>
                       <dd className="inline font-semibold text-fg">{PAYMENT_METHOD_LABEL[request.method]}</dd>
                     </div>
-                    <div>
-                      <dt className="inline">المحوَّل منه: </dt>
-                      <dd className="inline font-mono" dir="ltr">
-                        {request.senderNumber}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="inline">رقم العملية: </dt>
-                      <dd className="inline font-mono font-bold text-fg" dir="ltr">
-                        {request.transactionRef}
-                      </dd>
-                    </div>
+                    {/* الحقلان يظهران فقط في الطلبات القديمة — الطلبات الجديدة تكتفي بالإيصال */}
+                    {request.senderNumber && (
+                      <div>
+                        <dt className="inline">المحوَّل منه: </dt>
+                        <dd className="inline font-mono" dir="ltr">
+                          {request.senderNumber}
+                        </dd>
+                      </div>
+                    )}
+                    {request.transactionRef && (
+                      <div>
+                        <dt className="inline">رقم العملية: </dt>
+                        <dd className="inline font-mono font-bold text-fg" dir="ltr">
+                          {request.transactionRef}
+                        </dd>
+                      </div>
+                    )}
                   </dl>
                   <p className="mt-2 text-xs text-muted">{formatDateTime(request.createdAt)}</p>
                   {request.receiptUrl && !isReceiptDataUrl(request.receiptUrl) && (
@@ -193,7 +198,9 @@ export default function AdminPaymentsPage() {
         open={Boolean(preview)}
         onClose={() => setPreview(null)}
         receiptUrl={preview?.receiptUrl}
-        description={preview ? `${preview.userName} — ${formatCurrency(preview.amount)} — رقم العملية ${preview.transactionRef}` : undefined}
+        description={preview
+          ? `${preview.userName} — ${formatCurrency(preview.amount)}${preview.transactionRef ? ` — رقم العملية ${preview.transactionRef}` : ''}`
+          : undefined}
         footer={
           preview && preview.status === 'pending' ? (
             <div className="flex flex-wrap justify-end gap-2">

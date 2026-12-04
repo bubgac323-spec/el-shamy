@@ -527,8 +527,10 @@ service cloud.firestore {
         && d.userPhone == me.phone
         && d.userGrade == me.grade
         && d.method in ['vodafone_cash', 'instapay']
-        && d.senderNumber is string && d.senderNumber.size() >= 8 && d.senderNumber.size() <= 60
-        && d.transactionRef is string && d.transactionRef.size() >= 4 && d.transactionRef.size() <= 40
+        // الحقلان اختياريان: الطلبات الجديدة لا ترسلهما (الإيصال وحده الدليل)،
+        // والتبويبات القديمة المفتوحة قد ترسلهما فيُقبلان بحدود أطوال فقط.
+        && (!('senderNumber' in d) || (d.senderNumber is string && d.senderNumber.size() <= 60))
+        && (!('transactionRef' in d) || (d.transactionRef is string && d.transactionRef.size() <= 40))
         // الإيصال: صورة مضغوطة (data URL) بحد أقصى ~450 كيلوبايت — jpeg أو png أو webp فقط.
         // ممنوع الرابط الخارجي: كان يسمح بزرع رابط ضار يُعرض للمستر.
         && d.receiptUrl is string && d.receiptUrl.size() > 0 && d.receiptUrl.size() <= 450000

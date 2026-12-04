@@ -1,6 +1,6 @@
 import { backend } from '@/lib/backend';
 import { MAX_RECEIPT_DATA_URL_CHARS, PAYMENT_METHOD_LABEL } from '@/lib/constants';
-import { generateId, isReceiptDataUrl, normalizePhone } from '@/lib/utils';
+import { generateId, isReceiptDataUrl } from '@/lib/utils';
 import type { PaymentMethod } from '@/types/models';
 import type { CreatePaymentInput, PaymentInstructions, PaymentProvider, PaymentSubmission } from './types';
 
@@ -8,7 +8,7 @@ const { db } = backend;
 
 /**
  * مزوّد الدفع اليدوي (الطريقة الشائعة في مصر):
- * تحويل فودافون كاش أو إنستاباي ثم رفع الإيصال ورقم العملية، ومراجعة الأدمن.
+ * تحويل فودافون كاش أو إنستاباي ثم رفع صورة الإيصال (الدليل الوحيد)، ومراجعة الأدمن.
  */
 export const manualTransferProvider: PaymentProvider = {
   id: 'manual-transfer',
@@ -40,9 +40,6 @@ export const manualTransferProvider: PaymentProvider = {
       throw new Error('حجم الإيصال كبير جداً. اختر صورة أوضح وأصغر ثم أعد المحاولة.');
     }
     const id = generateId();
-    // فودافون كاش: رقم موبايل ← نوحّده. إنستاباي: قد يكون عنوان دفع (name@instapay) ← نحفظه كما هو
-    const sender = input.senderNumber.trim();
-    const senderNumber = /^[+\d\s()\-٠-٩]+$/.test(sender) ? normalizePhone(sender) : sender.toLowerCase();
     await db.setDoc(db.doc(`paymentRequests/${id}`), {
       id,
       uid: input.user.uid,
@@ -53,8 +50,6 @@ export const manualTransferProvider: PaymentProvider = {
       courseTitle: input.course.title,
       amount: input.course.price,
       method: input.method,
-      senderNumber,
-      transactionRef: input.transactionRef.trim(),
       receiptUrl: receipt,
       status: 'pending',
       rejectionReason: null,

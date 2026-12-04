@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Ticket } from 'lucide-react';
 import { ActivationCodeError, CODE_ERRORS, normalizeCode, redeemCode } from '@/services/codes';
+import { invalidateCourseBundle } from '@/services/courses';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { Alert, Button, Card, Input } from '@/components/ui';
@@ -56,6 +57,8 @@ export function RedeemCodeCard({ onRedeemed }: { onRedeemed?: () => void }) {
       );
       setSuccess(result);
       setValue('');
+      // الكاش يحتفظ بالباندل 10 دقائق — نبطله حتى تظهر بطاقة الكورس في «كورساتي» فوراً
+      invalidateCourseBundle(result.courseId);
       toast.success(result.extended ? 'تم تمديد اشتراكك بنجاح.' : 'تم فتح الكورس بنجاح.');
       onRedeemed?.();
     } catch (err) {
@@ -91,7 +94,7 @@ export function RedeemCodeCard({ onRedeemed }: { onRedeemed?: () => void }) {
               autoCorrect="off"
               spellCheck={false}
               maxLength={14}
-              placeholder="ABCD-EFGH-JKLM"
+              placeholder="RAMY-12345678"
               className="font-mono text-base tracking-widest sm:flex-1"
               aria-label="كود التفعيل"
               invalid={Boolean(error)}

@@ -19,7 +19,8 @@
     "admin:set": "node scripts/set-admin.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-el-shamy \"node --test tests/rules.test.mjs\"",
     "test:rules:pyric": "node tests/rules.pyric.mjs",
-    "test:settings": "tsx tests/settings-migration.test.mjs"
+    "test:settings": "tsx tests/settings-migration.test.mjs",
+    "test:codes": "node tests/codes.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.2",
