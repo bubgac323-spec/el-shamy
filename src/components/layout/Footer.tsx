@@ -12,6 +12,12 @@ const QUICK_LINKS = [
   { to: '/register', label: 'إنشاء حساب' },
 ];
 
+/** روابط قانونية — تظهر في الفوتر الكامل والمختصر */
+const LEGAL_LINKS = [
+  { to: '/privacy', label: 'سياسة الخصوصية' },
+  { to: '/terms', label: 'شروط الاستخدام' },
+];
+
 const DEVELOPER_WHATSAPP = 'https://wa.me/201012019938';
 
 /** سطر حقوق التطوير — يظهر في الفوتر الكامل والمختصر */
@@ -51,6 +57,13 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
           <p className="text-xs text-muted">
             © {year} {PLATFORM_NAME} — جميع الحقوق محفوظة.
           </p>
+          <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-semibold">
+            {LEGAL_LINKS.map((link) => (
+              <Link key={link.to} to={link.to} className="text-muted transition-colors hover:text-accent">
+                {link.label}
+              </Link>
+            ))}
+          </div>
           <DeveloperCredit onDark={false} />
           <div className="flex items-center gap-4">
             {socials.map((item) => {
@@ -153,6 +166,13 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
           <p>
             © {year} {PLATFORM_NAME} — جميع الحقوق محفوظة.
           </p>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-semibold">
+            {LEGAL_LINKS.map((link) => (
+              <Link key={link.to} to={link.to} className="text-navy-100/70 transition-colors hover:text-gold-300">
+                {link.label}
+              </Link>
+            ))}
+          </div>
           <DeveloperCredit onDark />
         </div>
       </div>

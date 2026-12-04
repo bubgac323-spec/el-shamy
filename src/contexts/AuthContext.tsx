@@ -1,13 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { backend, isDemoMode } from '@/lib/backend';
-import { consumePendingClaim, isClaimPending, logout } from '@/services/auth';
+import { completeGoogleSignIn, consumePendingClaim, isClaimPending, logout } from '@/services/auth';
 import { ensureAdminClaim } from '@/services/adminSetup';
 import { startAutoGrader } from '@/services/grading';
 import { claimDevice, ensureUserProfile, needsDeviceClaim, subscribeUser } from '@/services/users';
 import { getDeviceId } from '@/lib/device';
 import { getErrorCode, getErrorMessage } from '@/lib/errors';
 import { useToast } from './ToastContext';
-import type { AuthUser } from '@/lib/auth/types';
+import { getAuthErrorMessage, type AuthUser } from '@/lib/auth/types';
 import type { AppUser } from '@/types/models';
 
 export interface ProfileIssue {
@@ -53,6 +53,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profileError, setProfileError] = useState<ProfileIssue | null>(null);
   const [attempt, setAttempt] = useState(0);
   const toast = useToast();
+
+  // استكمال الدخول بجوجل بعد redirect: getRedirectResult لازم تُستدعى مرة عند التحميل،
+  // والخطأ بيوصل للمستخدم بنفس رسالة popup (auth/account-exists-with-different-credential…)
+  useEffect(() => {
+    let active = true;
+    void completeGoogleSignIn()
+      .then((redirectUser) => {
+        if (active && redirectUser) setNotice(null);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        toast.error(getAuthErrorMessage(error));
+      });
+    return () => {
+      active = false;
+    };
+    // مرة واحدة عند تحميل التطبيق
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let unsubscribeProfile: (() => void) | null = null;

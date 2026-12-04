@@ -79,6 +79,36 @@ export const auth: AuthAdapter = {
     return toAuthUser(user) as AuthUser;
   },
 
+  /**
+   * وضع المعاينة: بنعمل حساب جوجل تجريبي بالبريد الافتراضي (أو أول حساب طالب موجود)
+   * حتى نقدر نجرّب نفس المسار بدون Firebase. القواعد الحقيقية بتتختبر على الـ emulator.
+   */
+  async signInWithGoogle() {
+    await Promise.resolve();
+    const users = readUsers();
+    const existing = users.find((item) => item.email === 'ahmed@student.demo') ?? users.find((item) => item.uid.startsWith('stu-'));
+    if (existing) {
+      storage()?.setItem(CURRENT_KEY, existing.uid);
+      notify();
+      return { kind: 'success', user: toAuthUser(existing) as AuthUser };
+    }
+    const user: DemoAuthUser = {
+      uid: `demo-google-${generateId(8)}`,
+      email: 'google.student.demo@gmail.com',
+      password: 'Google@123',
+      displayName: 'طالب جوجل',
+    };
+    writeUsers([...users, user]);
+    storage()?.setItem(CURRENT_KEY, user.uid);
+    notify();
+    return { kind: 'success', user: toAuthUser(user) as AuthUser };
+  },
+
+  async completeGoogleRedirect() {
+    await Promise.resolve();
+    return null;
+  },
+
   async register(email, password, displayName) {
     await Promise.resolve();
     const users = readUsers();
