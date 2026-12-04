@@ -36,7 +36,7 @@ export function Hero({ settings }: { settings: SiteSettings }) {
           </div>
 
           <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2.5 text-sm font-medium text-navy-100/90">
-            {['شرح القواعد والمفردات خطوة بخطوة', 'امتحانات إلكترونية بتصحيح فوري', 'متابعة مستمرة لتقدّمك'].map((item) => (
+            {['شرح القواعد والمفردات خطوة بخطوة', 'امتحانات إلكترونية تتصحّح تلقائياً في ثواني', 'متابعة مستمرة لتقدّمك'].map((item) => (
               <li key={item} className="flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-gold-400" aria-hidden />
                 {item}

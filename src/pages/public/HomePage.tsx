@@ -20,7 +20,11 @@ export default function HomePage() {
   const current = settings ?? DEFAULT_SETTINGS;
 
   useDocumentMeta({
-    title: `${current.platformName} — ${current.teacherName} | دروس ${current.subject} للثانوية العامة`,
+    // صياغة عامة تعتمد على إعدادات المنصة كما هي — بلا مادة ثابتة مكتوبة في القالب،
+    // وبلا كلمة «دروس» حتى لا تتناقض مع مادة لم يكتبها المستر (البند 5)
+    title: current.subject
+      ? `${current.platformName} — ${current.teacherName} | ${current.subject}`
+      : `${current.platformName} — ${current.teacherName}`,
     description: current.heroSubtitle,
   });
 

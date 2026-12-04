@@ -30,7 +30,22 @@ import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Alert, Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState, ErrorState, PageLoader, ProgressBar, ZoomableImage } from '@/components/ui';
 import { cn, formatDateTime, formatDuration } from '@/lib/utils';
-import { getErrorMessage, isUnavailableError } from '@/lib/errors';
+import { getErrorCode, getErrorMessage, isUnavailableError } from '@/lib/errors';
+
+/**
+ * سبب رفض بدء الامتحان من قواعد الأمان — برسالة عربية محددة.
+ * لا نغيّر رسالة permission-denied العامة في lib/errors.ts (تعليمات المشروع)،
+ * بل نضيف التفسير هنا في سياق الامتحان فقط.
+ */
+function examPermissionReason(exam: { minWatchPercent: number } | null): string {
+  return (
+    'لم نتمكن من بدء الامتحان. تأكد من:\n'
+    + '• اشتراكك في الكورس سارٍ ولم ينتهِ.\n'
+    + `• مشاهدة نسبة ${exam?.minWatchPercent ?? 50}% على الأقل من فيديو المحاضرة.\n`
+    + '• ضبط ساعة الجهاز على الوقت الصحيح تلقائيًا.\n'
+    + 'ولو استمرت المشكلة راسل المستر.'
+  );
+}
 import { EXAM_SUBMIT_GRACE_MINUTES } from '@/lib/constants';
 import type { Exam, ExamAttempt, ExamProgress, LectureProgress, Question } from '@/types/models';
 
@@ -104,6 +119,11 @@ export default function ExamPage() {
 
   const begin = useCallback(async () => {
     if (!data || !profile) return;
+    // حماية من امتحان منشور بلا أسئلة (البند 6): رسالة عربية بدل محاولة فارغة
+    if (data.exam.questionCount === 0) {
+      toast.error('الامتحان لم تُضَف أسئلته بعد. راسل المستر أو حاول لاحقاً.');
+      return;
+    }
     setStarting(true);
     try {
       const activeAttempt = await startAttempt(data.exam, profile.uid);
@@ -117,7 +137,11 @@ export default function ExamPage() {
       setRemaining(Math.max(0, Math.ceil((activeAttempt.expiresAt.toMillis() - Date.now()) / 1000)));
       setStage('taking');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'تعذّر بدء الامتحان.'));
+      if (getErrorCode(err) === 'permission-denied') {
+        toast.error(examPermissionReason(data?.exam ?? null));
+      } else {
+        toast.error(getErrorMessage(err, 'تعذّر بدء الامتحان.'));
+      }
     } finally {
       setStarting(false);
     }

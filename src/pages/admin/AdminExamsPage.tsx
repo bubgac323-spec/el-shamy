@@ -50,7 +50,8 @@ function ExamModal({
       minWatchPercent: 50,
       passPercent: 50,
       revealMode: 'after_last',
-      published: true,
+      // يبدأ غير منشور: لا يمكن نشر امتحان بلا أسئلة (البند 6)
+      published: false,
     },
   });
 
@@ -84,7 +85,7 @@ function ExamModal({
         minWatchPercent: 50,
         passPercent: 50,
         revealMode: 'after_last',
-        published: true,
+        published: false,
       });
     }
   }, [open, exam, courses, reset]);
@@ -110,6 +111,14 @@ function ExamModal({
 
   const onSubmit = async (values: ExamValues) => {
     try {
+      // لا يُنشر امتحان بلا أسئلة: لو المستر فعّل «منشور» قبل إضافة الأسئلة نمنعه هنا.
+      // (الفحص في الواجهة فقط — لا نضعه داخل updateExam حتى لا يُعطّل الحفظ العادي.)
+      const questionCount = exam?.questionCount ?? 0;
+      if (values.published && questionCount === 0) {
+        toast.error('لا يمكن نشر امتحان بدون أسئلة. أضف سؤالاً واحداً على الأقل ثم انشره.');
+        setValue('published', false, { shouldDirty: true });
+        return;
+      }
       // revealAnswers يبقى للتوافق فقط ومش بيتحكم في أي حاجة — بيتحفظ = after_first أو false
       const payload = { ...values, revealAnswers: values.revealMode === 'after_first' };
       if (exam) {
@@ -206,7 +215,7 @@ function ExamModal({
           checked={published}
           onChange={(value) => setValue('published', value, { shouldDirty: true })}
           label="منشور"
-          description="عند الإيقاف لا يظهر الامتحان للطلاب."
+          description="عند الإيقاف لا يظهر الامتحان للطلاب. لا يمكن النشر قبل إضافة سؤال واحد على الأقل."
         />
       </form>
     </Modal>

@@ -137,10 +137,22 @@ export default function AdminSettingsPage() {
           <Field label="المسمّى الوظيفي" error={errors.teacherTitle?.message} required htmlFor="s-title">
             <Input id="s-title" {...register('teacherTitle')} />
           </Field>
-          <Field label="المادة" error={errors.subject?.message} required htmlFor="s-subject">
+          <Field
+            label="المادة"
+            error={errors.subject?.message}
+            required
+            htmlFor="s-subject"
+            hint="تظهر في عنوان تبويب المتصفح: «الشامي — مستر رامي الشامي | اللغة الإنجليزية». لو مكتوبة «الفيزياء» هتظهر زي ما هي."
+          >
             <Input id="s-subject" {...register('subject')} />
           </Field>
         </div>
+        <p className="mt-4 rounded-xl border border-amber-300/60 bg-amber-50 px-3.5 py-3 text-xs leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+          بنلاحظ تكرار ظهور كلمة «فيزياء» في عنوان الموقع ووصفه. راجع الحقول دي واكتب المادة والمسمّى الصحيحين:
+          <span className="font-bold"> المسمّى الوظيفي</span>، <span className="font-bold">المادة</span>،
+          <span className="font-bold"> الشارة أعلى العنوان</span>، <span className="font-bold">العنوان الرئيسي</span>،
+          و<span className="font-bold"> السيرة</span> — أي حقل مكتوب فيه «فيزياء» هيظهر بها للطلاب وفي تبويب المتصفح وعلى واتساب.
+        </p>
       </Card>
 
       {/* الهيرو */}

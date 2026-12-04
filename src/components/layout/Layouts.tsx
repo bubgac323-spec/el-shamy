@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import type { LucideIcon } from 'lucide-react';
 import {
   BookOpen,
   ClipboardCheck,
@@ -85,10 +86,21 @@ export function StudentLayout() {
   );
 }
 
-const ADMIN_LINKS = [
+type AdminLink = {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  end?: boolean;
+  /** شارة طلبات الدفع المعلّقة */
+  badge?: boolean;
+  /** شارة المحاولات في انتظار التصحيح */
+  gradingBadge?: boolean;
+};
+
+const ADMIN_LINKS: AdminLink[] = [
   { to: '/admin', label: 'نظرة عامة', icon: LayoutDashboard, end: true },
   { to: '/admin/courses', label: 'الكورسات', icon: BookOpen },
-  { to: '/admin/exams', label: 'الامتحانات', icon: ClipboardList },
+  { to: '/admin/exams', label: 'الامتحانات', icon: ClipboardList, gradingBadge: true },
   { to: '/admin/payments', label: 'طلبات الدفع', icon: CreditCard, badge: true },
   { to: '/admin/students', label: 'الطلاب', icon: Users },
   { to: '/admin/groups', label: 'مجموعات السنتر', icon: GraduationCap },
@@ -142,8 +154,10 @@ export function AdminLayout() {
         } else {
           toast.info(`تم إضافة نقاط حضور «${event.sessionTitle}».`);
         }
+        // بعد أي تصحيح: حدِّث العدادات حتى تختفي شارة «في انتظار التصحيح» فوراً
+        reload();
       }),
-    [toast],
+    [toast, reload],
   );
 
   const handleSignOut = async () => {
@@ -194,6 +208,14 @@ export function AdminLayout() {
               {item.badge && stats && stats.pendingPayments > 0 && (
                 <span className="grid h-6 min-w-6 place-items-center rounded-full bg-red-500 px-1.5 text-xs font-bold text-white">
                   {stats.pendingPayments}
+                </span>
+              )}
+              {item.gradingBadge && stats && stats.pendingGrading > 0 && (
+                <span
+                  className="grid h-6 min-w-6 place-items-center rounded-full bg-gold-500 px-1.5 text-xs font-bold text-navy-950"
+                  title={`${stats.pendingGrading} محاولة في انتظار التصحيح`}
+                >
+                  {stats.pendingGrading}
                 </span>
               )}
             </NavLink>
