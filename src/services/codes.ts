@@ -298,7 +298,6 @@ export async function redeemCode(
   const base = active && existing ? existing.endAt.toDate().getTime() : Date.now();
 
   // حساب بالميلي ثانية فقط — setMonth/setDate تتأثر بتوقيت الصيف في مصر
-  const now = new Date();
   const endAtDate = new Date(base + durationDays * DAY_MS);
 
   const subscriptionId = `${user.uid}_${code.courseId}`;
@@ -313,7 +312,7 @@ export async function redeemCode(
     courseId: code.courseId,
     courseTitle: code.courseTitle,
     status: 'active',
-    startAt: active && existing ? existing.startAt : db.Timestamp.fromDate(now),
+    startAt: active && existing ? existing.startAt : (db.serverTimestamp() as unknown as Timestamp),
     endAt: db.Timestamp.fromDate(endAtDate),
     source: 'code',
     paymentRequestId: null,

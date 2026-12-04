@@ -336,7 +336,7 @@ service cloud.firestore {
         && d.watchedSeconds is number && d.watchedSeconds >= 0 && d.watchedSeconds <= d.duration + 1
         && d.lastPosition is number && d.lastPosition >= 0 && d.lastPosition <= d.duration + 1
         && d.percent is number && d.percent >= 0 && d.percent <= 100
-        && d.percent >= ratio.floor() - 1 && d.percent <= ratio.ceil() + 1
+        && d.percent >= math.floor(ratio) - 1 && d.percent <= math.ceil(ratio) + 1
         && d.completed == (d.percent >= 90)
         && d.updatedAt == request.time;
     }
