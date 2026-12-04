@@ -16,7 +16,6 @@ import {
   Star,
   TrendingUp,
   Trophy,
-  UserCheck,
   Users,
   Video,
   Tv,
@@ -191,7 +190,6 @@ const FEATURES = [
   { icon: Zap, title: 'تصحيح تلقائي', description: 'بمجرد ما المستر يفتح لوحة التحكم، محاولتك تتصحّح تلقائياً وتعرف درجتك فوراً.' },
   { icon: LineChart, title: 'متابعة التقدّم', description: 'لوحة خاصة تعرض تقدّمك في كل كورس وآخر محاضرة توقفت عندها.' },
   { icon: Trophy, title: 'نقاط وترتيب', description: 'اكسب نقاطاً من الامتحانات والحضور وتنافس مع زملائك على مستوى الكورس.' },
-  { icon: UserCheck, title: 'حضور السنتر بالكود', description: 'سجّل حضورك في مجموعات السنتر بكود الحصة واحصل على نقاط إضافية.' },
 ];
 
 export function FeaturesSection() {

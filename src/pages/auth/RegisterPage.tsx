@@ -96,7 +96,6 @@ export default function RegisterPage() {
               'محاضرات مسجّلة تشاهدها في أي وقت',
               'امتحان إلكتروني بعد كل محاضرة تظهر نتيجته فوراً بعد التصحيح',
               'نقاط وترتيب على مستوى كل كورس',
-              'متابعة حضورك في مجموعات السنتر',
             ].map((item) => (
               <li key={item} className="flex items-start gap-2.5">
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-gold-400" aria-hidden />

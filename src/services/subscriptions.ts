@@ -10,7 +10,7 @@ export function isSubscriptionActive(subscription: Subscription | null | undefin
   return subscription.endAt.toMillis() > Date.now();
 }
 
-/** يحسب تاريخ الانتهاء: شهري متجدد (شهر واحد) أو المدة المحددة للكورس بالترم/العام */
+/** يحسب تاريخ الانتهاء: شهر واحد للكورس الشهري أو المدة المحددة للكورس بالترم/العام */
 export function computeSubscriptionEnd(from: Date, course: Pick<Course, 'subscriptionType' | 'durationMonths'>): Date {
   const end = new Date(from.getTime());
   const months = course.subscriptionType === 'monthly' ? 1 : Math.max(1, Math.round(course.durationMonths || 1));
@@ -27,7 +27,7 @@ export function formatMonths(months: number): string {
 }
 
 export function subscriptionDurationLabel(course: Pick<Course, 'subscriptionType' | 'durationMonths'>): string {
-  if (course.subscriptionType === 'monthly') return 'شهر واحد — يتجدد شهرياً';
+  if (course.subscriptionType === 'monthly') return 'شهر واحد';
   return `${formatMonths(course.durationMonths)} من تاريخ التفعيل`;
 }
 

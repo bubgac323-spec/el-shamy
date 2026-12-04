@@ -248,6 +248,9 @@ export default function ExamPage() {
     (item) => item.status === 'in_progress' && item.expiresAt.toMillis() + EXAM_SUBMIT_GRACE_MINUTES * 60_000 > Date.now(),
   );
   const gradedAttempts = attempts.filter((item) => item.status === 'graded');
+  // استنفاد المحاولات: نفس قيمة «المحاولات المتبقية» المعروضة للطالب.
+  // لو فيه محاولة جارية لسه في وقتها، الطالب يكمّلها بدل ما نحجبها عنه.
+  const attemptsExhausted = attemptsLeft === 0 && !inProgressAttempt;
   // محاولة سُلّمت ولسه المستر ما صحّحهاش — القاعدة بتقفل بدء محاولة جديدة لحد ما تتصحّح.
   const pendingAttempt = attempts.find((item) => item.status === 'submitted');
   const canStart = enrolled && watchUnlocked && !pendingAttempt && (attemptsLeft > 0 || Boolean(inProgressAttempt));
@@ -480,7 +483,7 @@ export default function ExamPage() {
           </Alert>
         )}
 
-        {enrolled && !watchUnlocked && (
+        {enrolled && !attemptsExhausted && !watchUnlocked && (
           <div className="mt-6">
             <Alert variant="warning" title="الامتحان مقفول">
               يجب مشاهدة {exam.minWatchPercent}% على الأقل من فيديو المحاضرة قبل فتح الامتحان.
@@ -492,9 +495,9 @@ export default function ExamPage() {
           </div>
         )}
 
-        {enrolled && watchUnlocked && attemptsLeft === 0 && !inProgressAttempt && (
-          <Alert variant="info" className="mt-6" title="استنفدت جميع المحاولات">
-            لا يمكنك دخول هذا الامتحان مرة أخرى. يمكنك مراجعة نتائجك السابقة بالأسفل.
+        {enrolled && attemptsExhausted && (
+          <Alert variant="info" className="mt-6" title="استنفدت محاولاتك">
+            <p className="text-xs text-muted">لو محتاج محاولة إضافية كلم المستر</p>
           </Alert>
         )}
 
@@ -510,20 +513,22 @@ export default function ExamPage() {
         )}
 
         <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-          <Button
-            variant="gold"
-            size="lg"
-            onClick={() => void begin()}
-            loading={starting}
-            disabled={!canStart}
-            icon={canStart ? <Play className="h-5 w-5" aria-hidden /> : <Lock className="h-5 w-5" aria-hidden />}
-          >
-            {pendingAttempt
-              ? 'بانتظار تصحيح المستر'
-              : inProgressAttempt
-                ? 'متابعة المحاولة الجارية'
-                : 'ابدأ الامتحان'}
-          </Button>
+          {!attemptsExhausted && (
+            <Button
+              variant="gold"
+              size="lg"
+              onClick={() => void begin()}
+              loading={starting}
+              disabled={!canStart}
+              icon={canStart ? <Play className="h-5 w-5" aria-hidden /> : <Lock className="h-5 w-5" aria-hidden />}
+            >
+              {pendingAttempt
+                ? 'بانتظار تصحيح المستر'
+                : inProgressAttempt
+                  ? 'متابعة المحاولة الجارية'
+                  : 'ابدأ الامتحان'}
+            </Button>
+          )}
           {progress && progress.attemptsUsed > 0 && (
             <span className="inline-flex items-center gap-2 text-sm text-muted">
               <Award className="h-4 w-4 text-gold-600 dark:text-gold-300" aria-hidden />

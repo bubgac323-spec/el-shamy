@@ -243,7 +243,7 @@ export default function AdminPaymentsPage() {
             id="reject-reason"
             value={reason}
             onChange={(event) => setReason(event.target.value)}
-            placeholder="مثال: رقم العملية غير صحيح أو الإيصال غير واضح."
+            placeholder="مثال: الإيصال غير واضح أو الدفع لم يصل."
             invalid={Boolean(reasonError)}
           />
         </Field>

@@ -16,7 +16,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   heroBadge: 'منصة الشامي لتعليم اللغة الإنجليزية',
   heroTitle: 'الإنجليزية ببساطة.. مع مستر رامي الشامي',
   heroSubtitle:
-    'محاضرات مسجّلة بجودة عالية، امتحانات إلكترونية تتصحّح تلقائياً، متابعة مستمرة لتقدّمك، ومجموعات سنتر وأونلاين — كل ده في مكان واحد.',
+    'محاضرات مسجّلة بجودة عالية، امتحانات إلكترونية تتصحّح تلقائياً، ومتابعة مستمرة لتقدّمك — كل ده في مكان واحد.',
   // صورة المستر: رابط مباشر يضعه المستر من الإعدادات — فارغة تعني بطاقة بالاسم فقط
   heroImageUrl: '',
   aboutTitle: 'عن مستر رامي الشامي',
@@ -59,7 +59,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
       id: 'f3',
       question: 'إزاي أشترك في الكورس؟',
       answer:
-        'اختر الكورس المناسب لصفك، ثم حوّل قيمة الاشتراك بفودافون كاش أو إنستاباي على الرقم الموضّح في صفحة الدفع، وارفع صورة الإيصال ورقم العملية. بعد المراجعة يتم تفعيل الكورس فوراً.',
+        'اختر الكورس المناسب لصفك، ثم حوّل قيمة الاشتراك بفودافون كاش أو إنستاباي على الرقم الموضّح في صفحة الدفع، وارفع صورة الإيصال. بعد المراجعة يتم تفعيل الكورس فوراً.',
     },
     {
       id: 'f4',
@@ -102,7 +102,7 @@ export const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
   vodafoneCashNumber: '',
   instapayAddress: '',
   paymentNotes:
-    'بعد إتمام التحويل ارفع صورة الإيصال ورقم العملية، وسيتم مراجعة الطلب وتفعيل الكورس في أسرع وقت.',
+    'بعد إتمام التحويل ارفع صورة الإيصال، وسيتم مراجعة الطلب وتفعيل الكورس في أسرع وقت.',
 };
 
 /* ───────────────────────────── ترقية الإعدادات القديمة ───────────────────────────── */
@@ -141,6 +141,52 @@ function toEnglish(value: string): string {
   return value.replace(/الفيزياء/g, 'اللغة الإنجليزية').replace(/فيزياء/g, 'لغة إنجليزية');
 }
 
+/**
+ * يحذف من نص واحد بقايا «رقم العملية» و«مجموعات السنتر» مع إصلاح علامات الترقيم
+ * حتى لا يبقى «و» معلّقة ولا مسافة مزدوجة ولا فاصلة قبل النقطة.
+ * النصّ الافتراضي القديم يُستبدل بالقيمة الجديدة، وأي نص آخر يُنظَّف بالمقصّ فقط.
+ */
+function stripStaleCopy(value: string, fallback: string): string {
+  if (value === fallback) return value;
+  let text = value;
+  if (text.includes('مجموعات سنتر')) {
+    const cut = text.replace(/،?\s*ومجموعات سنتر وأونلاين/g, '').replace(/،?\s*ومجموعات سنتر/g, '');
+    text = cut.includes('مجموعات سنتر') ? fallback : cut;
+  }
+  text = text
+    .replace(/،?\s*ورقم العملية/g, '')
+    .replace(/\s*،\s*،/g, '،')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([،.])/g, '$1')
+    .trim();
+  return text;
+}
+
+/** يطبّق التنظيف على حقول الصفحة الرئيسية والأسئلة الشائعة */
+function stripStaleSettings(settings: SiteSettings): SiteSettings {
+  const next: SiteSettings = { ...settings };
+  if (typeof next.heroSubtitle === 'string') {
+    next.heroSubtitle = stripStaleCopy(next.heroSubtitle, DEFAULT_SETTINGS.heroSubtitle);
+  }
+  next.faqs = next.faqs.map((item) =>
+    item.id === 'f3' && typeof item.answer === 'string'
+      ? { ...item, answer: stripStaleCopy(item.answer, DEFAULT_SETTINGS.faqs[2].answer) }
+      : item,
+  );
+  return next;
+}
+
+/** ملاحظة صفحة الدفع — نفس التنظيف لمستند settings/payment */
+export function migrateLegacyPaymentSettings(settings: PaymentSettings): PaymentSettings {
+  return {
+    ...settings,
+    paymentNotes:
+      typeof settings.paymentNotes === 'string'
+        ? stripStaleCopy(settings.paymentNotes, DEFAULT_PAYMENT_SETTINGS.paymentNotes)
+        : settings.paymentNotes,
+  };
+}
+
 /** يحوّل الإعدادات المحفوظة القديمة إلى القيم الجديدة (يُستدعى عند كل قراءة للإعدادات) */
 export function migrateLegacySettings(settings: SiteSettings): SiteSettings {
   const next: SiteSettings = { ...settings };
@@ -174,5 +220,6 @@ export function migrateLegacySettings(settings: SiteSettings): SiteSettings {
   if (next.youtube === LEGACY_DEFAULTS.youtube) next.youtube = '';
   if (next.telegram === LEGACY_DEFAULTS.telegram) next.telegram = '';
 
-  return next;
+  // بقايا «مجموعات السنتر» و«رقم العملية» المحفوظة قبل التحديث
+  return stripStaleSettings(next);
 }
