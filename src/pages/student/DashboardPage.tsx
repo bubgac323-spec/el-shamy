@@ -5,12 +5,10 @@ import {
   BookOpen,
   CalendarClock,
   CheckCircle2,
-  ClipboardList,
   CreditCard,
   PlayCircle,
   Sparkles,
   Trophy,
-  UserCheck,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getMySubscriptions, isSubscriptionActive, subscribeMySubscriptions } from '@/services/subscriptions';
@@ -19,7 +17,6 @@ import { getCourseBundle } from '@/services/courses';
 import { getMyRank } from '@/services/leaderboard';
 import { subscribeMyPaymentRequests } from '@/services/payments';
 import { getPendingAttempts } from '@/services/exams';
-import { getMyGroups, getOpenSessions } from '@/services/attendance';
 import { isProfileComplete } from '@/services/users';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
@@ -28,7 +25,7 @@ import { RedeemCodeCard } from '@/components/student/RedeemCodeCard';
 import { CourseCompletionBar } from '@/components/student/CourseCompletionBar';
 import { GRADE_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '@/lib/constants';
 import { courseImageUrl, daysRemaining, formatDate, formatDuration, formatNumber, formatRelativeTime } from '@/lib/utils';
-import type { AttendanceSession, CourseBundle, CourseProgress, ExamAttempt, Group, GroupMember, PaymentRequest, Subscription, WatchState } from '@/types/models';
+import type { CourseBundle, CourseProgress, ExamAttempt, PaymentRequest, Subscription, WatchState } from '@/types/models';
 
 interface CourseCardData {
   subscription: Subscription;
@@ -45,8 +42,6 @@ interface DashboardData {
   completedLectures: number;
   points: number;
   bestRank: number | null;
-  groups: Array<{ group: Group; membership: GroupMember }>;
-  openSessions: AttendanceSession[];
   pendingAttempts: ExamAttempt[];
 }
 
@@ -58,18 +53,16 @@ export default function DashboardPage() {
 
   const { data, loading, error, reload } = useAsync<DashboardData>(async () => {
     if (!profile) throw new Error('سجّل الدخول أولاً.');
-    const [subscriptions, progressList, watch, groups, pendingAttempts] = await Promise.all([
+    const [subscriptions, progressList, watch, pendingAttempts] = await Promise.all([
       getMySubscriptions(profile.uid),
       getMyCourseProgress(profile.uid),
       getWatchState(profile.uid),
-      getMyGroups(profile.uid),
       getPendingAttempts(profile.uid),
     ]);
     const active = subscriptions.filter(isSubscriptionActive);
-    const [bundles, ranks, openSessions] = await Promise.all([
+    const [bundles, ranks] = await Promise.all([
       Promise.all(active.map((subscription) => getCourseBundle(subscription.courseId))),
       Promise.all(active.map((subscription) => getMyRank(subscription.courseId, profile.uid))),
-      getOpenSessions(groups.map((entry) => entry.group.id)),
     ]);
 
     const cards: CourseCardData[] = active
@@ -92,8 +85,6 @@ export default function DashboardPage() {
       completedLectures: progressList.reduce((sum, item) => sum + item.completedLectures, 0),
       points: profile.points,
       bestRank: ranksValues.length > 0 ? Math.min(...ranksValues) : null,
-      groups,
-      openSessions,
       pendingAttempts,
     };
   }, [profile?.uid, profile?.points]);
@@ -358,46 +349,6 @@ export default function DashboardPage() {
           </Card>
         </section>
 
-        <section>
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-extrabold">مجموعات السنتر</h2>
-            <Link to="/dashboard/attendance" className="text-sm font-bold text-gold-700 hover:underline dark:text-gold-300">
-              تسجيل الحضور
-            </Link>
-          </div>
-          <Card className="p-5">
-            {data.groups.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted">لست عضواً في أي مجموعة سنتر حالياً. يضيفك المستر إلى مجموعتك.</p>
-            ) : (
-              <>
-                <ul className="space-y-3">
-                  {data.groups.map(({ group }) => (
-                    <li key={group.id} className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-bold">{group.name}</p>
-                        <p className="mt-0.5 text-xs text-muted">{group.schedule}</p>
-                      </div>
-                      <UserCheck className="h-4 w-4 shrink-0 text-muted" aria-hidden />
-                    </li>
-                  ))}
-                </ul>
-                {data.openSessions.length > 0 && (
-                  <Alert variant="success" className="mt-4 p-3" title="حصة مفتوحة الآن">
-                    <span className="flex items-center gap-2 text-xs">
-                      <ClipboardList className="h-4 w-4 shrink-0" aria-hidden />
-                      {data.openSessions[0].title} — أدخل كود الحضور.
-                    </span>
-                    <div className="mt-2">
-                      <ButtonLink to="/dashboard/attendance" variant="gold" size="sm">
-                        تسجيل الحضور
-                      </ButtonLink>
-                    </div>
-                  </Alert>
-                )}
-              </>
-            )}
-          </Card>
-        </section>
       </div>
     </div>
   );
