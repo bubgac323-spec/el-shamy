@@ -375,6 +375,20 @@ export async function updateLecture(courseId: string, lectureId: string, input: 
   invalidate();
 }
 
+/**
+ * يحفظ مدة الفيديو الحقيقية (بالدقائق) بعد قراءتها من مشغّل يوتيوب.
+ * دالة مستقلة عن updateLecture عمداً: تُستخدم من زر «جلب المدة» في لوحة المستر،
+ * ولا تلمس أي حقل آخر في المحاضرة.
+ */
+export async function updateLectureDuration(courseId: string, lectureId: string, durationMinutes: number): Promise<void> {
+  const minutes = Math.max(1, Math.round(durationMinutes));
+  await db.updateDoc(db.doc(`courses/${courseId}/lectures/${lectureId}`), {
+    durationMinutes: minutes,
+    updatedAt: db.serverTimestamp(),
+  });
+  invalidate();
+}
+
 export async function deleteLecture(courseId: string, lectureId: string): Promise<void> {
   const snap = await db.getDoc<Lecture>(db.doc(`courses/${courseId}/lectures/${lectureId}`));
   const lecture = snap.data();

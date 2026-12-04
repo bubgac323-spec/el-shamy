@@ -12,7 +12,7 @@ import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { emitStatsRefresh } from '@/lib/events';
 import { Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState, ErrorState, Field, Input, LoadingBlock, Modal, Select, Switch, Textarea } from '@/components/ui';
 import { ImageField, StringListField, UnlistedNotice } from '@/components/admin/AdminFields';
-import { courseImageUrl, formatCurrency } from '@/lib/utils';
+import { courseImageUrl, formatCurrency, formatLectures, formatSections } from '@/lib/utils';
 import { getErrorMessage } from '@/lib/errors';
 import type { Course } from '@/types/models';
 
@@ -301,7 +301,7 @@ export default function AdminCoursesPage() {
                 </div>
                 <h2 className="mt-2 truncate text-base font-extrabold">{course.title}</h2>
                 <p className="mt-0.5 text-xs text-muted">
-                  {formatCurrency(course.price)} • {SUBSCRIPTION_LABEL[course.subscriptionType]} • {course.sectionsCount} أقسام • {course.lecturesCount} محاضرة
+                  {formatCurrency(course.price)} • {SUBSCRIPTION_LABEL[course.subscriptionType]} • {formatSections(course.sectionsCount)} • {formatLectures(course.lecturesCount)}
                 </p>
                 <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
                   <ButtonLink to={`/admin/courses/${course.id}`} variant="gold" size="sm" icon={<Layers className="h-4 w-4" aria-hidden />}>
