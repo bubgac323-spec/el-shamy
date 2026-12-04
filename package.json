@@ -16,7 +16,10 @@
     "assets": "node scripts/generate-assets.mjs",
     "deploy:hosting": "npm run build && firebase deploy --only hosting",
     "deploy": "npm run build && firebase deploy",
-    "admin:set": "node scripts/set-admin.mjs"
+    "admin:set": "node scripts/set-admin.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-el-shamy \"node --test tests/rules.test.mjs\"",
+    "test:rules:pyric": "node tests/rules.pyric.mjs",
+    "test:settings": "tsx tests/settings-migration.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.2",
@@ -33,6 +36,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@expo-google-fonts/cairo": "^0.4.2",
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@resvg/resvg-js": "^2.6.2",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
@@ -41,8 +45,10 @@
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.20",
+    "firebase-tools": "^15.38.1",
     "globals": "^17.15.0",
     "postcss": "^8.5.34",
+    "pyric": "^0.1.0-alpha.30.2",
     "sharp": "^0.35.6",
     "tailwindcss": "^3.4.19",
     "typescript": "~5.9.3",
