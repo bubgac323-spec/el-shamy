@@ -325,7 +325,7 @@ service cloud.firestore {
 
     function validProgressShape(progressId) {
       let d = request.resource.data;
-      let ratio = d.watchedSeconds / d.duration * 100;
+      let ratio = float(d.watchedSeconds) * 100.0 / float(d.duration);
       return progressId == request.auth.uid + '_' + d.lectureId
         && d.uid == request.auth.uid
         && d.courseId is string
