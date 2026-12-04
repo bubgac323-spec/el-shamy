@@ -257,7 +257,7 @@ export interface WatchState {
 export type PaymentMethod = 'vodafone_cash' | 'instapay';
 export type PaymentStatus = 'pending' | 'approved' | 'rejected';
 export type SubscriptionStatus = 'active' | 'expired' | 'cancelled';
-export type SubscriptionSource = 'payment' | 'manual' | 'gateway';
+export type SubscriptionSource = 'payment' | 'manual' | 'gateway' | 'code';
 
 export interface PaymentRequest {
   id: string;
@@ -294,6 +294,35 @@ export interface Subscription {
   paymentRequestId: string | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
+  /** معرّف كود التفعيل الذي فتح هذا الاشتراك — اختياري للاشتراكات القديمة */
+  redeemCodeId?: string | null;
+}
+
+/* ───────────────────────────── أكواد التفعيل ───────────────────────────── */
+
+/**
+ * كود تفعيل يفتح كورساً واحداً لمدة يحددها المستر.
+ * معرّف المستند = الكود نفسه (بلا شرطات) حتى لا يحفظ المتصفح قائمة ولا نحتاج فهارس.
+ */
+export interface ActivationCode {
+  /** نفس الكود (بلا شرطات) — معرّف المستند */
+  id: string;
+  /** نفس الكود (بلا شرطات) */
+  code: string;
+  kind: 'subscription';
+  courseId: string;
+  courseTitle: string;
+  durationDays: number;
+  status: 'unused' | 'used';
+  note: string;
+  /** null = بلا تاريخ انتهاء */
+  expiresAt: Timestamp | null;
+  createdAt: Timestamp;
+  createdBy: string;
+  usedBy: string | null;
+  usedByName: string | null;
+  usedAt: Timestamp | null;
+  subscriptionId: string | null;
 }
 
 /* ───────────────────────────── السنتر والحضور ───────────────────────────── */

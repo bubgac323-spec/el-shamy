@@ -19,6 +19,7 @@ export const COL = {
   watchState: 'watchState',
   paymentRequests: 'paymentRequests',
   subscriptions: 'subscriptions',
+  codes: 'codes',
   groups: 'groups',
   groupMembers: 'groupMembers',
   attendanceSessions: 'attendanceSessions',
