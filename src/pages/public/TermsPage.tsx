@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BookOpen, CalendarClock, ShieldCheck, Smartphone, UserX, Wallet } from 'lucide-react';
+import { BookOpen, CalendarClock, ShieldCheck, Smartphone, UserX } from 'lucide-react';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Card } from '@/components/ui';
 
@@ -7,7 +7,7 @@ import { Card } from '@/components/ui';
 export default function TermsPage() {
   useDocumentMeta({
     title: 'شروط الاستخدام',
-    description: 'شروط استخدام منصة الشامي: الحساب، الاشتراك، المحتوى، ومحفظة الرصيد.',
+    description: 'شروط استخدام منصة الشامي: الحساب، الاشتراك، المحتوى، والامتحانات.',
   });
 
   return (
@@ -48,22 +48,12 @@ export default function TermsPage() {
 
         <section>
           <h2 className="flex items-center gap-2 text-lg font-extrabold">
-            <Wallet className="h-5 w-5 text-gold-600 dark:text-gold-300" aria-hidden />
-            محفظة الرصيد
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-muted">
-            رصيد المحفظة يُستخدم داخل المنصة فقط ولا يُسترد نقديًا ولا يتحول إلى نقود، وأي استثناء بقرار إدارة المنصة.
-          </p>
-        </section>
-
-        <section>
-          <h2 className="flex items-center gap-2 text-lg font-extrabold">
             <BookOpen className="h-5 w-5 text-gold-600 dark:text-gold-300" aria-hidden />
             المحتوى والامتحانات
           </h2>
           <ul className="mt-3 space-y-2 text-sm leading-relaxed text-muted">
             <li>• كل المحاضرات والملفات والامتحانات ملك لمنصة الشامي، وممنوع تحميلها أو إعادة نشرها.</li>
-            <li>• المحاولات المسموحة لكل امتحان محددة من المستر، والنتيجة بتظهر بعد مراجعته.</li>
+            <li>• المحاولات المسموحة لكل امتحان محددة من المستر، والتصحيح تلقائي والنتيجة بتظهر بعد التسليم أول ما المحاولة تتصحّح.</li>
             <li>• أي محاولة غش أو تسريب للأسئلة بتعرض الحساب للإيقاف بدون استرداد الاشتراك.</li>
           </ul>
         </section>
