@@ -1,0 +1,5 @@
+User-agent: *
+
+Allow: /
+
+Sitemap: https://el-shamy-xi.vercel.app/sitemap.xml
