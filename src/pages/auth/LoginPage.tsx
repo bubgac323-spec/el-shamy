@@ -120,7 +120,7 @@ export default function LoginPage() {
         <div className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
           <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-gold-300" aria-hidden />
           <p className="text-xs leading-relaxed text-navy-100/80">
-            حسابك محمي ومربوط بجهاز واحد فقط. عند تسجيل الدخول من جهاز جديد يتم إخراج الجهاز القديم تلقائياً حفاظاً على اشتراكك.
+            حسابك محمي ومربوط بجهاز واحد فقط. لو دخلت من جهاز تاني الحساب مش هيفتح عليه، ولازم المستر يعمل «إعادة تعيين الجهاز» من صفحة الطلاب عشان تدخل من الجهاز الجديد.
           </p>
         </div>
       </div>

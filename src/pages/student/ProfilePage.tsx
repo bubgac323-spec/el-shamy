@@ -141,7 +141,7 @@ export default function ProfilePage() {
         </h2>
         <p className="mt-2 flex items-start gap-2 text-sm leading-relaxed text-muted">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-gold-600 dark:text-gold-300" aria-hidden />
-          حسابك مربوط بجهاز واحد فقط. عند تسجيل الدخول من جهاز آخر يتم إخراج هذا الجهاز تلقائياً. لتغيير جهازك تواصل مع إدارة المنصة لطلب «إعادة تعيين الجهاز».
+          حسابك مربوط بجهاز واحد فقط. لو دخلت من جهاز تاني الحساب مش هيفتح عليه، ولازم المستر يعمل «إعادة تعيين الجهاز» من صفحة الطلاب عشان تدخل من الجهاز الجديد.
         </p>
         <dl className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl bg-surface-2 p-3">

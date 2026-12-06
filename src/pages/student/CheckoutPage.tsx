@@ -94,6 +94,8 @@ export default function CheckoutPage() {
     return targets;
   }, [data, settings]);
   const transferReady = Boolean(methodTargets[method]);
+  // كورس مجاني (سعره 0): مسار كامل بدون تحويل ولا إيصال ولا مراجعة
+  const isFree = Boolean(data && data.course.price <= 0);
 
   useEffect(() => {
     return () => {
@@ -222,6 +224,31 @@ export default function CheckoutPage() {
               لوحة الطالب
             </ButtonLink>
           </div>
+        </Card>
+      </div>
+    );
+  }
+
+  if (isFree) {
+    // كورس مجاني (سعره 0): مفيش تحويل ولا إيصال ولا مراجعة — بس لازم كود تفعيل،
+    // لأن قواعد Firestore ما بتسمحش للطالب بإنشاء اشتراك بنفسه (الاشتراك بالكود فقط).
+    return (
+      <div className="container-app max-w-2xl py-8 sm:py-12">
+        <Link to={`/courses/${course.id}`} className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-fg">
+          <ArrowRight className="h-4 w-4" aria-hidden />
+          العودة للكورس
+        </Link>
+        <Card className="mt-4 p-6 sm:p-8">
+          <Badge variant="success">مجاني</Badge>
+          <h1 className="mt-3 text-2xl font-black">{course.title}</h1>
+          <p className="mt-2 text-sm leading-relaxed text-muted">{course.subtitle}</p>
+          <p className="mt-4 text-sm text-muted">المدة: {subscriptionDurationLabel(course)}</p>
+          <Alert variant="info" className="mt-5" title="كورس مجاني — بيتفعّل بكود التفعيل">
+            اكتب كود التفعيل من لوحة الطالب وهيفتح الكورس فوراً، من غير دفع ولا إيصال ولا انتظار مراجعة.
+          </Alert>
+          <ButtonLink to="/dashboard" variant="gold" size="lg" fullWidth className="mt-6">
+            افتح لوحة الطالب واكتب الكود
+          </ButtonLink>
         </Card>
       </div>
     );

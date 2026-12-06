@@ -18,6 +18,7 @@ import { getMyRank } from '@/services/leaderboard';
 import { subscribeMyPaymentRequests } from '@/services/payments';
 import { getPendingAttempts } from '@/services/exams';
 import { isProfileComplete } from '@/services/users';
+import { isUnavailableError } from '@/lib/errors';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Alert, Avatar, Badge, ButtonLink, Card, EmptyState, ErrorState, PageLoader, StatCard } from '@/components/ui';
@@ -37,6 +38,11 @@ interface CourseCardData {
 
 interface DashboardData {
   cards: CourseCardData[];
+  /**
+   * اشتراكات كورساتها اتحذفت. القواعد تمنع قراءة الكورس المحذوف، فبدل ما يفشل
+   * التحميل كله بنعرضها كارت صغير «هذا الكورس لم يعد متاحاً» بدون رابط.
+   */
+  missingCourses: Subscription[];
   watch: WatchState | null;
   watchBundle: CourseBundle | null;
   completedLectures: number;
@@ -60,26 +66,44 @@ export default function DashboardPage() {
       getPendingAttempts(profile.uid),
     ]);
     const active = subscriptions.filter(isSubscriptionActive);
-    const [bundles, ranks] = await Promise.all([
-      Promise.all(active.map((subscription) => getCourseBundle(subscription.courseId))),
-      Promise.all(active.map((subscription) => getMyRank(subscription.courseId, profile.uid))),
-    ]);
+    // كل كورس على حدة: كورس محذوف (permission-denied / not-found) ما يوقفش باقي اللوحة
+    const loaded = await Promise.all(
+      active.map(async (subscription) => {
+        try {
+          const [bundle, rank] = await Promise.all([
+            getCourseBundle(subscription.courseId),
+            getMyRank(subscription.courseId, profile.uid).catch(() => ({ rank: null, points: 0, total: 0 })),
+          ]);
+          return { subscription, bundle, rank };
+        } catch (err) {
+          if (isUnavailableError(err)) return { subscription, bundle: null, rank: { rank: null, points: 0, total: 0 } };
+          throw err;
+        }
+      }),
+    );
 
-    const cards: CourseCardData[] = active
-      .map((subscription, index) => ({
+    const cards: CourseCardData[] = loaded
+      .filter((item): item is typeof item & { bundle: CourseBundle } => Boolean(item.bundle))
+      .map(({ subscription, bundle, rank }) => ({
         subscription,
-        bundle: bundles[index],
+        bundle,
         progress: progressList.find((item) => item.courseId === subscription.courseId) ?? null,
-        rank: ranks[index].rank,
-        total: ranks[index].total,
-      }))
-      .filter((card): card is CourseCardData => Boolean(card.bundle));
+        rank: rank.rank,
+        total: rank.total,
+      }));
+    const missingCourses = loaded.filter((item) => !item.bundle).map((item) => item.subscription);
 
-    const watchBundle = watch ? await getCourseBundle(watch.courseId) : null;
-    const ranksValues = ranks.map((item) => item.rank).filter((value): value is number => value !== null);
+    // آخر محاضرة اتوقفت عندها قد تكون في كورس اتحذف — تُتجاهل بهدوء
+    const watchBundle = watch
+      ? await getCourseBundle(watch.courseId).catch(() => null)
+      : null;
+    const ranksValues = loaded
+      .map((item) => item.rank.rank)
+      .filter((value): value is number => value !== null);
 
     return {
       cards,
+      missingCourses,
       watch,
       watchBundle,
       completedLectures: progressList.reduce((sum, item) => sum + item.completedLectures, 0),
@@ -139,7 +163,11 @@ export default function DashboardPage() {
   if (error || !data || !profile) {
     return (
       <div className="container-app py-12">
-        <ErrorState message={error ?? 'تعذّر تحميل البيانات.'} onRetry={reload} />
+        <ErrorState
+          title="تعذّر تحميل لوحتك"
+          message={error ?? 'تعذّر تحميل بياناتك. حدّث الصفحة وحاول مرة أخرى.'}
+          onRetry={reload}
+        />
       </div>
     );
   }
@@ -246,6 +274,25 @@ export default function DashboardPage() {
             + كورس جديد
           </Link>
         </div>
+
+        {data.missingCourses.length > 0 && (
+          <ul className="mb-4 space-y-2">
+            {data.missingCourses.map((subscription) => (
+              <li
+                key={subscription.id}
+                className="flex items-center gap-3 rounded-2xl border border-dashed border-line bg-surface-2/50 px-4 py-3"
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-surface text-muted">
+                  <BookOpen className="h-4 w-4" aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-fg">{subscription.courseTitle}</p>
+                  <p className="text-xs text-muted">هذا الكورس لم يعد متاحاً</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {data.cards.length === 0 ? (
           <EmptyState

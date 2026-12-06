@@ -32,6 +32,13 @@ interface CourseData {
   sections: CourseSection[];
   lectures: Lecture[];
   exams: Exam[];
+  /**
+   * عدد الامتحانات المنشورة للكورس كما يراه الزائر.
+   * القواعد تمنع الزائر من قراءة مجموعة exams، فبنعدّه من `hasExam` على المحاضرات
+   * (نفس المصدر اللي بيظهر بيه شارة «امتحان» في قائمة المحاضرات) — ولو المستخدم
+   * مسجّل ومشترك بنستخدم العدد الحقيقي من مجموعة exams.
+   */
+  examsCount: number;
   subscription: Subscription | null;
   /** معرّفات الفيديو المتاحة للطالب (مشترك أو محاضرة معاينة) */
   availableVideoIds: string[];
@@ -79,11 +86,15 @@ export default function CourseDetailPage() {
       progress = list.find((item) => item.courseId === bundle.course.id) ?? null;
     }
 
+    // عدد الامتحانات: العدد الحقيقي من exams للمشترك/الأدمن، وإلا من شارة hasExam على المحاضرات
+    const examsCount = exams.length > 0 ? exams.length : bundle.lectures.filter((lecture) => lecture.hasExam).length;
+
     return {
       course: bundle.course,
       sections: bundle.sections,
       lectures: bundle.lectures,
       exams,
+      examsCount,
       subscription,
       availableVideoIds,
       progress,
@@ -340,7 +351,7 @@ export default function CourseDetailPage() {
               </li>
               <li className="flex items-center gap-2 text-fg">
                 <ClipboardList className="h-4 w-4 text-gold-600 dark:text-gold-300" aria-hidden />
-                {data.exams.length} امتحان إلكتروني
+                {data.examsCount} امتحان إلكتروني
               </li>
               <li className="flex items-center gap-2 text-fg">
                 <Award className="h-4 w-4 text-gold-600 dark:text-gold-300" aria-hidden />
