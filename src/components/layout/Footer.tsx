@@ -61,18 +61,16 @@ function DeveloperCredit({ onDark }: { onDark: boolean }) {
 
 /**
  * صف تواصل قابل للضغط — ارتفاع 44px على الأقل (مساحة لمس مريحة على الموبايل).
- * الأرقام <span dir="ltr"> عشان تفضل LTR جوه نص RTL وتتعرض باللاتيني زي ما هي.
+ * الكلمة نفسها هي اللينك؛ مفيش رقم معروض على الشاشة.
  */
 function ContactRow({
   href,
   label,
-  value,
   icon: Icon,
   external,
 }: {
   href: string;
   label: string;
-  value: string;
   icon: typeof Phone;
   external?: boolean;
 }) {
@@ -80,16 +78,13 @@ function ContactRow({
     <a
       href={href}
       {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-      aria-label={`${label}: ${value}`}
+      aria-label={label}
       className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 text-sm text-navy-100/80 transition-colors hover:bg-white/5 hover:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
     >
       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/5 text-gold-400">
         <Icon className="h-4 w-4" aria-hidden />
       </span>
       <span className="shrink-0">{label}</span>
-      <span dir="ltr" className="truncate font-semibold tabular-nums text-navy-100">
-        {value}
-      </span>
     </a>
   );
 }
@@ -188,16 +183,10 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
           {/* الأرقام الثابتة — ظاهرة دايماً في الصفحات العامة */}
           <ul className="mt-4 space-y-1">
             <li>
-              <ContactRow href={TEACHER_CONTACT.phoneHref} label="اتصل" value={TEACHER_CONTACT.phone} icon={Phone} />
+              <ContactRow href={TEACHER_CONTACT.phoneHref} label="اتصل بنا" icon={Phone} />
             </li>
             <li>
-              <ContactRow
-                href={TEACHER_CONTACT.whatsappHref}
-                label="واتساب"
-                value={TEACHER_CONTACT.whatsapp}
-                icon={MessageCircle}
-                external
-              />
+              <ContactRow href={TEACHER_CONTACT.whatsappHref} label="واتساب" icon={MessageCircle} external />
             </li>
           </ul>
 
