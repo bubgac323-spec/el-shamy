@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
-import { Globe, Mail, MessageCircle, Phone, Send, Tv } from 'lucide-react';
+import { Camera, Globe, Mail, MessageCircle, Music2, Phone, Send, Tv } from 'lucide-react';
 import { Logo } from './Logo';
-import { formatPhone, normalizeWhatsapp } from '@/lib/utils';
+import { formatPhone, normalizePhone, normalizeWhatsapp } from '@/lib/utils';
 import { PLATFORM_NAME } from '@/lib/constants';
 import type { SiteSettings } from '@/types/models';
 
@@ -17,6 +17,24 @@ const LEGAL_LINKS = [
   { to: '/privacy', label: 'سياسة الخصوصية' },
   { to: '/terms', label: 'شروط الاستخدام' },
 ];
+
+/**
+ * بيانات تواصل المستر الثابتة — تظهر في فوتر الصفحات العامة.
+ * الأرقام باللاتيني كما هي (مش formatPhone) عشان تفضل واضحة وقابلة للنسخ.
+ */
+const TEACHER_CONTACT = {
+  phone: '01224103737',
+  phoneHref: 'tel:+201224103737',
+  whatsapp: '01042745622',
+  whatsappHref: 'https://wa.me/201042745622',
+} as const;
+
+/** حسابات المستر على السوشيال — تفتح في تاب جديد */
+const TEACHER_SOCIALS = [
+  { label: 'فيسبوك', href: 'https://www.facebook.com/share/1DMFvHseBH/', icon: Globe },
+  { label: 'إنستجرام', href: 'https://www.instagram.com/elshamyramy', icon: Camera },
+  { label: 'تيك توك', href: 'https://www.tiktok.com/@ramy.elshamy65', icon: Music2 },
+] as const;
 
 const DEVELOPER_WHATSAPP = 'https://wa.me/201012019938';
 
@@ -38,6 +56,41 @@ function DeveloperCredit({ onDark }: { onDark: boolean }) {
         Sheefo
       </a>
     </p>
+  );
+}
+
+/**
+ * صف تواصل قابل للضغط — ارتفاع 44px على الأقل (مساحة لمس مريحة على الموبايل).
+ * الأرقام <span dir="ltr"> عشان تفضل LTR جوه نص RTL وتتعرض باللاتيني زي ما هي.
+ */
+function ContactRow({
+  href,
+  label,
+  value,
+  icon: Icon,
+  external,
+}: {
+  href: string;
+  label: string;
+  value: string;
+  icon: typeof Phone;
+  external?: boolean;
+}) {
+  return (
+    <a
+      href={href}
+      {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+      aria-label={`${label}: ${value}`}
+      className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 text-sm text-navy-100/80 transition-colors hover:bg-white/5 hover:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
+    >
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/5 text-gold-400">
+        <Icon className="h-4 w-4" aria-hidden />
+      </span>
+      <span className="shrink-0">{label}</span>
+      <span dir="ltr" className="truncate font-semibold tabular-nums text-navy-100">
+        {value}
+      </span>
+    </a>
   );
 }
 
@@ -132,8 +185,46 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
 
         <div>
           <h3 className="text-sm font-extrabold text-gold-300">تواصل معنا</h3>
+          {/* الأرقام الثابتة — ظاهرة دايماً في الصفحات العامة */}
+          <ul className="mt-4 space-y-1">
+            <li>
+              <ContactRow href={TEACHER_CONTACT.phoneHref} label="اتصل" value={TEACHER_CONTACT.phone} icon={Phone} />
+            </li>
+            <li>
+              <ContactRow
+                href={TEACHER_CONTACT.whatsappHref}
+                label="واتساب"
+                value={TEACHER_CONTACT.whatsapp}
+                icon={MessageCircle}
+                external
+              />
+            </li>
+          </ul>
+
+          {/* حسابات السوشيال — مساحة لمس 44px */}
+          <ul className="mt-3 flex flex-wrap items-center gap-2">
+            {TEACHER_SOCIALS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <li key={item.label}>
+                  <a
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={item.label}
+                    className="flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-semibold text-navy-100 transition-all hover:-translate-y-0.5 hover:border-gold-400/60 hover:bg-gold-500/20 hover:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
+                  >
+                    <Icon className="h-4 w-4 text-gold-400" aria-hidden />
+                    {item.label}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+
+          {/* القائمة القديمة زي ما هي — بتظهر بس لو الإعدادات فيها أرقام مختلفة عن الثابتة */}
           <ul className="mt-4 space-y-3 text-sm text-navy-100/80">
-            {settings?.phone && (
+            {settings?.phone && normalizePhone(settings.phone) !== normalizePhone(TEACHER_CONTACT.phone) && (
               <li>
                 <a href={`tel:${settings.phone}`} className="inline-flex items-center gap-2 transition-colors hover:text-gold-300">
                   <Phone className="h-4 w-4 text-gold-400" aria-hidden />
@@ -141,7 +232,7 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
                 </a>
               </li>
             )}
-            {settings?.whatsapp && (
+            {settings?.whatsapp && normalizeWhatsapp(settings.whatsapp) !== '201042745622' && (
               <li>
                 <a
                   href={`https://wa.me/${normalizeWhatsapp(settings.whatsapp)}`}
