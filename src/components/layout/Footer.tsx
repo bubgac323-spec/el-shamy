@@ -23,10 +23,10 @@ const LEGAL_LINKS = [
  * الأرقام باللاتيني كما هي (مش formatPhone) عشان تفضل واضحة وقابلة للنسخ.
  */
 const TEACHER_CONTACT = {
-  phone: '01224103737',
-  phoneHref: 'tel:+201224103737',
-  whatsapp: '01042745622',
-  whatsappHref: 'https://wa.me/201042745622',
+  phone: '01042745622',
+  phoneHref: 'tel:+201042745622',
+  whatsapp: '01224103737',
+  whatsappHref: 'https://wa.me/201224103737',
 } as const;
 
 /** حسابات المستر على السوشيال — تفتح في تاب جديد */
@@ -232,7 +232,7 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
                 </a>
               </li>
             )}
-            {settings?.whatsapp && normalizeWhatsapp(settings.whatsapp) !== '201042745622' && (
+            {settings?.whatsapp && normalizeWhatsapp(settings.whatsapp) !== '201224103737' && (
               <li>
                 <a
                   href={`https://wa.me/${normalizeWhatsapp(settings.whatsapp)}`}
