@@ -30,6 +30,17 @@ export default defineConfig({
         skipWaiting: true,
         runtimeCaching: [
           {
+            // صفحة HTML بنجيبها من الشبكة الأول: لو نزل إصدار جديد، الزائر بياخده فوراً
+            // بدل ما يفضل على نسخة قديمة بتشاور على ملفات اتشالت من السيرفر (صفحة بيضاء).
+            urlPattern: ({ request }) => request.mode === 'navigate',
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'app-pages',
+              networkTimeoutSeconds: 3,
+              expiration: { maxEntries: 10 },
+            },
+          },
+          {
             urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname.startsWith('/assets/'),
             handler: 'StaleWhileRevalidate',
             options: {
