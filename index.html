@@ -46,23 +46,69 @@
       rel="stylesheet"
     />
 
-    <!-- منع وميض الصفحة قبل تحميل التطبيق -->
+    <!-- حالة تحميل ثابتة: بتظهر لحظة فتح الصفحة وقبل ما React يشتغل، وبتتشال أول ما يتركب -->
     <style>
       html,
       body {
         margin: 0;
-        background-color: #f7f9fc;
+        background-color: #f6faf7;
       }
-      #root:empty::after {
-        content: '';
+      #root {
+        min-height: 100vh;
+      }
+      .boot {
         position: fixed;
         inset: 0;
-        background: radial-gradient(circle at 50% 40%, #152c50 0%, #071324 70%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background: #f6faf7;
+        color: #10291f;
+        font-family: 'Cairo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        text-align: center;
+      }
+      .boot-mark {
+        display: grid;
+        place-items: center;
+        width: 56px;
+        height: 56px;
+        border-radius: 18px;
+        background: #145a40;
+        color: #ffffff;
+        font-size: 26px;
+        font-weight: 800;
+        line-height: 1;
+      }
+      .boot-text {
+        font-size: 14px;
+        font-weight: 600;
+        opacity: 0.85;
+      }
+      @media (prefers-color-scheme: dark) {
+        html,
+        body {
+          background-color: #081410;
+        }
+        .boot {
+          background: #081410;
+          color: #e6f4ec;
+        }
+        .boot-mark {
+          background: #34a876;
+          color: #06261a;
+        }
       }
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot" role="status" aria-live="polite">
+        <span class="boot-mark" aria-hidden="true">ش</span>
+        <span class="boot-text">جارٍ التحميل…</span>
+      </div>
+    </div>
     <noscript>
       <div style="font-family: system-ui, sans-serif; padding: 2rem; text-align: center; direction: rtl">
         <h1>منصة الشامي</h1>
