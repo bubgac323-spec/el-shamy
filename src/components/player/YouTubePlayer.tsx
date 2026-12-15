@@ -51,6 +51,9 @@ const VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 const TICK_MS = 250;
 const READY_TIMEOUT_MS = 20_000;
 const SHORTCUT_HINT_MS = 8000;
+/** الجودة العالية: نكبّر إطار يوتيوب ثم نصغّره بصرياً، فيختار يوتيوب مستوى صورة أعلى */
+const HIGH_QUALITY_WIDTH = 1280;
+const HIGH_QUALITY_HEIGHT = 720;
 
 function readStored(key: string): string | null {
   try {
@@ -82,7 +85,7 @@ function formatClock(seconds: number): string {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(secs)}` : `${pad(minutes)}:${pad(secs)}`;
 }
 
-function readPreferences(): { volume: number; muted: boolean; speed: number } {
+function readPreferences(): { volume: number; muted: boolean; speed: number; highQuality: boolean } {
   const storedVolume = readStored(STORAGE_KEYS.playerVolume);
   const parsedVolume = storedVolume === null ? Number.NaN : Number(storedVolume);
   const speed = Number(readStored(STORAGE_KEYS.playerSpeed));
@@ -90,6 +93,7 @@ function readPreferences(): { volume: number; muted: boolean; speed: number } {
     volume: Number.isFinite(parsedVolume) ? clampNumber(Math.round(parsedVolume), 0, 100) : 100,
     muted: readStored(STORAGE_KEYS.playerMuted) === '1',
     speed: PLAYER_SPEEDS.includes(speed) ? speed : 1,
+    highQuality: readStored(STORAGE_KEYS.playerHighQuality) === '1',
   };
 }
 
@@ -98,16 +102,19 @@ interface ControlButtonProps {
   onClick: () => void;
   /** يعيد التركيز إلى المشغل حتى تعمل اختصارات الكيبورد بعد النقر */
   onActivate?: () => void;
+  /** للأزرار التي تعمل كمفتاح تشغيل/إطفاء */
+  pressed?: boolean;
   className?: string;
   children: ReactNode;
 }
 
-function ControlButton({ label, onClick, onActivate, className, children }: ControlButtonProps) {
+function ControlButton({ label, onClick, onActivate, pressed, className, children }: ControlButtonProps) {
   return (
     <button
       type="button"
       aria-label={label}
       title={label}
+      aria-pressed={pressed}
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => {
         onClick();
@@ -182,6 +189,7 @@ export function YouTubePlayer({
   const [volume, setVolume] = useState(preferences.volume);
   const [muted, setMuted] = useState(preferences.muted);
   const [speed, setSpeed] = useState(preferences.speed);
+  const [highQuality, setHighQuality] = useState(preferences.highQuality);
   const [speeds, setSpeeds] = useState<readonly number[]>(PLAYER_SPEEDS);
   const [speedOpen, setSpeedOpen] = useState(false);
   const [nativeFullscreen, setNativeFullscreen] = useState(false);
@@ -693,6 +701,43 @@ export function YouTubePlayer({
     return () => window.clearTimeout(timer);
   }, []);
 
+  /* ───────────── الجودة العالية (اختيارية): إطار كبير مصغّر بصرياً ───────────── */
+  const toggleHighQuality = useCallback(() => {
+    const next = !highQuality;
+    setHighQuality(next);
+    storeValue(STORAGE_KEYS.playerHighQuality, next ? '1' : '0');
+    showControls();
+  }, [highQuality, showControls]);
+
+  useEffect(() => {
+    const mount = mountRef.current;
+    if (!mount) return;
+
+    const apply = () => {
+      const iframe = mount.querySelector('iframe');
+      if (!iframe) return;
+      if (!highQuality) {
+        iframe.style.removeProperty('width');
+        iframe.style.removeProperty('height');
+        iframe.style.removeProperty('transform');
+        iframe.style.removeProperty('transform-origin');
+        return;
+      }
+      const width = mount.clientWidth;
+      if (width <= 0) return;
+      iframe.style.width = `${HIGH_QUALITY_WIDTH}px`;
+      iframe.style.height = `${HIGH_QUALITY_HEIGHT}px`;
+      iframe.style.transformOrigin = 'top left';
+      iframe.style.transform = `scale(${width / HIGH_QUALITY_WIDTH})`;
+    };
+
+    apply();
+    // ملء الشاشة وتدوير الهاتف يغيّران عرض الحاوية، فنعيد حساب التصغير
+    const observer = new ResizeObserver(apply);
+    observer.observe(mount);
+    return () => observer.disconnect();
+  }, [highQuality, ready]);
+
   /* ───────────── شريط التقدم القابل للسحب ───────────── */
   const positionFromPointer = useCallback((clientX: number): number | null => {
     const track = trackRef.current;
@@ -1032,6 +1077,20 @@ export function YouTubePlayer({
 
             <div className="flex-1" />
 
+            {/* الجودة العالية — اختيارية، مطفأة افتراضياً حتى لا يستهلك نت أكتر */}
+            <ControlButton
+              label={highQuality ? 'جودة عالية — مفعّلة' : 'جودة عالية'}
+              onClick={toggleHighQuality}
+              onActivate={focusPlayer}
+              pressed={highQuality}
+              className={cn(
+                'w-auto min-w-[3rem] px-2 text-xs font-bold',
+                highQuality && 'bg-gold-500/20 text-gold-300',
+              )}
+            >
+              جودة
+            </ControlButton>
+
             {/* السرعة */}
             <div className="relative">
               <ControlButton
@@ -1067,9 +1126,9 @@ export function YouTubePlayer({
                       {rate === speed && <span aria-hidden>✓</span>}
                     </button>
                   ))}
-                  {/* يوتيوب أغلق واجهة اختيار الجودة سنة 2019 — الجودة تلقائية حسب سرعة النت */}
+                  {/* يوتيوب يختار الجودة من حجم المشغل — زر «جودة عالية» يكبّر الإطار داخلياً */}
                   <p className="border-t border-white/10 px-3 py-2 text-[11px] leading-relaxed text-white/60">
-                    الجودة بتتظبط أوتوماتيك حسب النت.
+                    الجودة تلقائية حسب النت. «جودة عالية» بتجيب صورة أوضح وبسحب نت أكتر.
                   </p>
                 </div>
               )}

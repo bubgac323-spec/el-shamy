@@ -172,6 +172,7 @@ export const STORAGE_KEYS = {
   playerMuted: 'el-shamy:player-muted',
   playerSpeed: 'el-shamy:player-speed',
   playerRotateTip: 'el-shamy:player-rotate-tip',
+  playerHighQuality: 'el-shamy:player-high-quality',
   watchPrefix: 'el-shamy:watch:',
   watchLast: 'el-shamy:watch-last:',
 } as const;
