@@ -824,7 +824,7 @@ export function YouTubePlayer({
       onContextMenu={(event) => event.preventDefault()}
       onDragStart={(event) => event.preventDefault()}
       className={cn(
-        'relative aspect-video w-full select-none overflow-hidden rounded-2xl bg-navy-950 text-white outline-none focus-visible:ring-2 focus-visible:ring-gold-400',
+        'player-dark relative aspect-video w-full select-none overflow-hidden rounded-2xl bg-navy-950 text-white outline-none focus-visible:ring-2 focus-visible:ring-gold-400',
         isFullscreen && 'aspect-auto h-full w-full rounded-none',
         expanded && 'fixed inset-0 z-[90]',
         hideControls && 'cursor-none',

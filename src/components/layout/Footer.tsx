@@ -136,7 +136,7 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
   }
 
   return (
-    <footer className="hero-bg pattern-grid text-white">
+    <footer className="hero-bg text-white">
       <div className="container-app grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4 lg:py-16">
         <div className="sm:col-span-2">
           <Logo inverted size="lg" />

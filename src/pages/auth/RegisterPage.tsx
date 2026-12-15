@@ -84,7 +84,7 @@ export default function RegisterPage() {
 
   return (
     <div className="grid min-h-[calc(100vh-5rem)] lg:grid-cols-12">
-      <div className="hero-bg pattern-grid hidden flex-col justify-between p-10 text-white lg:col-span-5 lg:flex xl:p-14">
+      <div className="hero-bg hidden flex-col justify-between p-10 text-white lg:col-span-5 lg:flex xl:p-14">
         <div>
           <div className="flex items-center gap-3">
             <BrandMark className="h-11 w-11" />

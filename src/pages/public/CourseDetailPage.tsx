@@ -161,7 +161,7 @@ export default function CourseDetailPage() {
   return (
     <div className="pb-20">
       {/* رأس الكورس */}
-      <section className="hero-bg pattern-grid py-10 text-white sm:py-14">
+      <section className="hero-bg py-10 text-white sm:py-14">
         <div className="container-app grid gap-8 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7">
             <div className="flex flex-wrap items-center gap-2">

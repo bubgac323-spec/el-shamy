@@ -91,7 +91,7 @@ export function AboutSection({ settings }: { settings: SiteSettings }) {
         </Reveal>
 
         <Reveal delay={120} className="lg:col-span-5">
-          <div className="hero-bg pattern-grid relative overflow-hidden rounded-3xl p-7 text-white shadow-card sm:p-9">
+          <div className="hero-bg relative overflow-hidden rounded-3xl p-7 text-white shadow-card sm:p-9">
             <Quote className="h-12 w-12 text-gold-400/60" aria-hidden />
             <blockquote className="mt-4 text-lg font-bold leading-relaxed sm:text-xl">
               «هدفي إن كل طالب يفهم اللغة الإنجليزية فعلاً مش يحفظها — ومع المتابعة والامتحانات المستمرة، التفوق بيبقى مسألة وقت.»
@@ -306,7 +306,7 @@ export function ContactSection({ settings }: { settings: SiteSettings }) {
   return (
     <section id="contact" className="scroll-mt-24 pb-20 pt-4">
       <div className="container-app">
-        <div className="hero-bg pattern-grid overflow-hidden rounded-3xl p-7 text-white shadow-card sm:p-12">
+        <div className="hero-bg overflow-hidden rounded-3xl p-7 text-white shadow-card sm:p-12">
           <div className="grid items-center gap-8 lg:grid-cols-12">
             <div className="lg:col-span-6">
               <h2 className="text-2xl font-black text-white sm:text-3xl lg:text-4xl">جاهز تبدأ؟ سجّل الآن</h2>

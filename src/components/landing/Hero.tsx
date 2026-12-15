@@ -8,7 +8,7 @@ export function Hero({ settings }: { settings: SiteSettings }) {
   // صورة المستر اختيارية: بدون رابط تظهر بطاقة بالاسم والمسمّى فقط (لا صورة مكسورة)
   const heroImage = normalizeImageUrl(settings.heroImageUrl);
   return (
-    <section className="hero-bg pattern-grid relative overflow-hidden text-white">
+    <section className="hero-bg relative overflow-hidden text-white">
       <div className="container-app relative grid items-center gap-12 py-14 sm:py-20 lg:grid-cols-12 lg:gap-10 lg:py-24">
         <div className="animate-fade-up lg:col-span-7">
           <span className="inline-flex items-center gap-2 rounded-full border border-gold-400/40 bg-gold-500/10 px-3.5 py-1.5 text-xs font-bold text-gold-300 sm:text-sm">
@@ -67,7 +67,7 @@ export function Hero({ settings }: { settings: SiteSettings }) {
                   </div>
                 </>
               ) : (
-                <div className="hero-bg pattern-grid grid aspect-[4/5] w-full place-items-center p-8 text-center">
+                <div className="hero-bg grid aspect-[4/5] w-full place-items-center p-8 text-center">
                   <div>
                     <p className="text-3xl font-black leading-snug text-white sm:text-4xl">{settings.teacherName}</p>
                     <p className="mt-3 text-sm font-medium text-gold-300">{settings.teacherTitle}</p>

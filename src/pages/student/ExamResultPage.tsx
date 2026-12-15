@@ -160,7 +160,7 @@ export default function ExamResultPage() {
       </button>
 
       <Card className="mt-4 overflow-hidden">
-        <div className={cn('hero-bg pattern-grid px-6 py-8 text-center text-white', !passed && 'from-red-950')}>
+        <div className={cn('hero-bg px-6 py-8 text-center text-white', !passed && 'from-red-950')}>
           <span
             className={cn(
               'mx-auto grid h-20 w-20 place-items-center rounded-full ring-4',
