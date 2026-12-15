@@ -50,7 +50,7 @@ export function CourseCard({ course }: { course: Course }) {
             ) : (
               <p className="text-xl font-black tabular text-fg">{formatCurrency(course.price)}</p>
             )}
-            <p className="text-[11px] text-muted">{subscriptionDurationLabel(course)}</p>
+            <p className="text-[13px] text-muted">{subscriptionDurationLabel(course)}</p>
           </div>
           <span className="inline-flex items-center gap-1 text-sm font-bold text-gold-700 transition-transform group-hover:-translate-x-1 dark:text-gold-300">
             التفاصيل

@@ -83,9 +83,13 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
           <p className="text-xs text-muted">
             © {year} {PLATFORM_NAME} — جميع الحقوق محفوظة.
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-semibold">
+          <div className="flex flex-wrap items-center justify-center gap-4 text-[13px] font-semibold">
             {LEGAL_LINKS.map((link) => (
-              <Link key={link.to} to={link.to} className="text-muted transition-colors hover:text-accent">
+              <Link
+                key={link.to}
+                to={link.to}
+                className="inline-flex min-h-[44px] items-center px-1 text-muted transition-colors hover:text-accent"
+              >
                 {link.label}
               </Link>
             ))}
@@ -122,7 +126,10 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
           <ul className="mt-4 space-y-2.5 text-sm">
             {QUICK_LINKS.map((link) => (
               <li key={link.to}>
-                <Link to={link.to} className="text-muted transition-colors hover:text-gold-700 dark:hover:text-gold-300">
+                <Link
+                  to={link.to}
+                  className="inline-flex min-h-[44px] items-center text-muted transition-colors hover:text-gold-700 dark:hover:text-gold-300"
+                >
                   {link.label}
                 </Link>
               </li>
@@ -169,13 +176,17 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
         </div>
       </div>
       <div className="border-t border-line">
-        <div className="container-app flex flex-col items-center justify-between gap-2 py-5 text-center text-xs text-muted sm:flex-row">
+        <div className="container-app flex flex-col items-center justify-between gap-2 py-5 text-center text-[13px] text-muted sm:flex-row">
           <p>
             © {year} {PLATFORM_NAME} — جميع الحقوق محفوظة.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-semibold">
             {LEGAL_LINKS.map((link) => (
-              <Link key={link.to} to={link.to} className="text-muted transition-colors hover:text-gold-700 dark:hover:text-gold-300">
+              <Link
+                key={link.to}
+                to={link.to}
+                className="inline-flex min-h-[44px] items-center px-1 text-muted transition-colors hover:text-gold-700 dark:hover:text-gold-300"
+              >
                 {link.label}
               </Link>
             ))}
