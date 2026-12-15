@@ -57,8 +57,8 @@ export default function AdminOverviewPage() {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard icon={<BookOpen className="h-5 w-5" aria-hidden />} label="الكورسات" value={stats.courses} hint={formatLectures(stats.lectures)} />
-            <StatCard icon={<ClipboardList className="h-5 w-5" aria-hidden />} label="الامتحانات" value={stats.exams} />
+            <StatCard icon={<BookOpen className="h-5 w-5" aria-hidden />} label="الكورسات" value={formatNumber(stats.courses)} hint={formatLectures(stats.lectures)} />
+            <StatCard icon={<ClipboardList className="h-5 w-5" aria-hidden />} label="الامتحانات" value={formatNumber(stats.exams)} />
             <StatCard
               icon={<ClipboardCheck className="h-5 w-5" aria-hidden />}
               label="بانتظار التصحيح"
