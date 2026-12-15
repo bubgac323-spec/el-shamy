@@ -11,7 +11,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { getMySubscriptions, isSubscriptionActive, subscribeMySubscriptions } from '@/services/subscriptions';
+import { isSubscriptionActive, subscribeMySubscriptions } from '@/services/subscriptions';
 import { getLastWatchPosition, getMyCourseProgress } from '@/services/progress';
 import { getCourseBundle } from '@/services/courses';
 import { getMyRank } from '@/services/leaderboard';
@@ -55,13 +55,18 @@ interface DashboardData {
 export default function DashboardPage() {
   const { profile } = useAuth();
   const [requests, setRequests] = useState<PaymentRequest[]>([]);
+  // اشتراكات المستخدم: مستمع واحد يغذّي أول رسم وأي تحديث لاحق
+  const subsRef = useRef<Subscription[] | null>(null);
+  const [subsVersion, setSubsVersion] = useState(0);
 
   useDocumentMeta({ title: 'لوحة الطالب', description: 'متابعة كورساتك وتقدّمك على منصة الشامي.', noIndex: true });
 
-  const { data, loading, error, reload } = useAsync<DashboardData>(async () => {
+  const { data, loading, error, reload } = useAsync<DashboardData | null>(async () => {
     if (!profile) throw new Error('سجّل الدخول أولاً.');
-    const [subscriptions, progressList, watch, pendingAttempts] = await Promise.all([
-      getMySubscriptions(profile.uid),
+    // الاشتراكات تأتي من مستمع واحد فقط (subscribeMySubscriptions أدناه) — بلا قراءة ثانية
+    const subscriptions = subsRef.current;
+    if (subscriptions === null) return null;
+    const [progressList, watch, pendingAttempts] = await Promise.all([
       getMyCourseProgress(profile.uid),
       getLastWatchPosition(profile.uid),
       getPendingAttempts(profile.uid),
@@ -112,7 +117,7 @@ export default function DashboardPage() {
       bestRank: ranksValues.length > 0 ? Math.min(...ranksValues) : null,
       pendingAttempts,
     };
-  }, [profile?.uid, profile?.points]);
+  }, [profile?.uid, profile?.points, subsVersion]);
 
   const uid = profile?.uid;
 
@@ -124,25 +129,26 @@ export default function DashboardPage() {
     return subscribeMySubscriptions(
       uid,
       (items) => {
+        subsRef.current = items;
         const signature = items
           .filter(isSubscriptionActive)
           .map((item) => `${item.courseId}:${item.endAt.toMillis()}`)
           .sort()
           .join('|');
-        // أول لقطة تطابق ما حمّلته الصفحة — لا نعيد التحميل عليها
-        if (activeSignatureRef.current === null) {
-          activeSignatureRef.current = signature;
-          return;
-        }
+        // أول لقطة تفكّ التحميل، وبعدها نعيد التحميل فقط عند تغيّر حقيقي
         if (activeSignatureRef.current === signature) return;
         activeSignatureRef.current = signature;
-        reload();
+        setSubsVersion((value) => value + 1);
       },
       () => {
-        // فشل المستمع لا يعطّل الصفحة — التحميل العادي كفاية
+        // فشل المستمع لا يعلّق الصفحة: نكمل بلا اشتراكات
+        if (subsRef.current === null) {
+          subsRef.current = [];
+          setSubsVersion((value) => value + 1);
+        }
       },
     );
-  }, [uid, reload]);
+  }, [uid]);
 
   useEffect(() => {
     if (!uid) return;
@@ -160,7 +166,8 @@ export default function DashboardPage() {
     return { lecture, course: data.watchBundle.course, position: data.watch.position };
   }, [data]);
 
-  if (loading && !data) return <PageLoader label="جاري تحميل لوحتك..." />;
+  // انتظار أول لقطة اشتراكات ليس خطأ — نعرض التحميل لا شاشة الخطأ
+  if ((loading || !data) && !error) return <PageLoader label="جاري تحميل لوحتك..." />;
   if (error || !data || !profile) {
     return (
       <div className="container-app py-12">
