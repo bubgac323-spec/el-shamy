@@ -6,7 +6,7 @@ import { normalizeArabic } from '@/lib/utils';
 import { getAllCourses } from './courses';
 import { getAllExams } from './exams';
 import { countActiveSubscriptions } from './subscriptions';
-import { getUser } from './users';
+import { getUser, setPhoneVerification } from './users';
 import type { AppUser, ExamAttempt, Page, PaymentRequest, Subscription, UserRole } from '@/types/models';
 
 const { db } = backend;
@@ -160,4 +160,14 @@ export async function getDashboardStats(): Promise<AdminStats> {
     pendingGrading,
     pendingAttendance,
   };
+}
+
+/** الأدمن: تأكيد أو رفض رقم الطالب، مع تحديث قائمة الطلاب المخزّنة */
+export async function setStudentPhoneVerification(
+  uid: string,
+  status: 'verified' | 'rejected',
+  adminUid: string,
+): Promise<void> {
+  await setPhoneVerification(uid, status, adminUid);
+  invalidateStudents();
 }

@@ -8,6 +8,7 @@ import {
   getStudentsPage,
   resetUserDevice,
   searchStudents,
+  setStudentPhoneVerification,
   setUserBlocked,
 } from '@/services/admin';
 import { getAllCourses } from '@/services/courses';
@@ -19,7 +20,7 @@ import { emitStatsRefresh } from '@/lib/events';
 import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Field, Input, LoadingBlock, Modal, Pagination, Select } from '@/components/ui';
 import { formatCurrency, formatDate, formatDateTime, formatPhone } from '@/lib/utils';
 import { getErrorMessage } from '@/lib/errors';
-import { setPhoneVerification } from '@/services/users';
+
 import { useAuth } from '@/contexts/AuthContext';
 import type { AppUser, Course, ExamAttempt, PaymentRequest, Subscription } from '@/types/models';
 
@@ -63,7 +64,7 @@ export default function AdminStudentsPage() {
     if (!adminProfile) return;
     setBusyId(student.uid);
     try {
-      await setPhoneVerification(student.uid, status, adminProfile.uid);
+      await setStudentPhoneVerification(student.uid, status, adminProfile.uid);
       toast.success(status === 'verified' ? 'تم تأكيد رقم الطالب.' : 'تم تسجيل أن الرقم غير مطابق.');
       page.reload();
     } catch (error) {
