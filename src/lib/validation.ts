@@ -1,7 +1,25 @@
 import { z } from 'zod';
 import { isImageDataUrl, isValidEgyptianPhone } from './utils';
 import { extractYouTubeId } from './youtube';
-import type { Grade } from '@/types/models';
+
+export const GRADE_VALUES = [
+  'p1',
+  'p2',
+  'p3',
+  'p4',
+  'p5',
+  'p6',
+  'prep1',
+  'prep2',
+  'prep3',
+  'first',
+  'second',
+  'third',
+] as const;
+
+/** صف الكورس: التسعة + «كل الصفوف» */
+export const COURSE_GRADE_VALUES = [...GRADE_VALUES, 'all'] as const;
+
 
 const email = z
   .string()
@@ -32,7 +50,7 @@ export const registerSchema = z
     email,
     phone: egyptianPhone,
     parentPhone: egyptianPhone,
-    grade: z.enum(['first', 'second', 'third'], { errorMap: () => ({ message: 'اختر الصف الدراسي' }) }),
+    grade: z.enum(GRADE_VALUES, { errorMap: () => ({ message: 'اختر الصف الدراسي' }) }),
     governorate: z.string().min(1, 'اختر المحافظة'),
     password: z
       .string()
@@ -64,7 +82,7 @@ export const profileSchema = z
       .refine((value) => value.split(/\s+/).length >= 3, 'اكتب الاسم ثلاثياً على الأقل'),
     phone: egyptianPhone,
     parentPhone: egyptianPhone,
-    grade: z.enum(['first', 'second', 'third'], { errorMap: () => ({ message: 'اختر الصف الدراسي' }) }),
+    grade: z.enum(GRADE_VALUES, { errorMap: () => ({ message: 'اختر الصف الدراسي' }) }),
     governorate: z.string().min(1, 'اختر المحافظة'),
   })
   .refine((data) => data.phone.replace(/\D/g, '') !== data.parentPhone.replace(/\D/g, ''), {
@@ -100,7 +118,7 @@ export const courseSchema = z.object({
   title: z.string().trim().min(5, 'عنوان الكورس مطلوب (5 أحرف على الأقل)').max(120, 'العنوان طويل جداً'),
   subtitle: z.string().trim().max(160, 'العنوان الفرعي طويل جداً'),
   description: z.string().trim().max(4000, 'الوصف طويل جداً'),
-  grade: z.enum(['first', 'second', 'third', 'all'], { errorMap: () => ({ message: 'اختر الصف الدراسي' }) }),
+  grade: z.enum(COURSE_GRADE_VALUES, { errorMap: () => ({ message: 'اختر الصف الدراسي' }) }),
   price: z.coerce.number({ invalid_type_error: 'أدخل سعراً صحيحاً' }).min(0, 'السعر لا يمكن أن يكون سالباً').max(100000, 'السعر كبير جداً'),
   imageUrl: z
     .string()
@@ -178,7 +196,7 @@ export type QuestionValues = z.infer<typeof questionSchema>;
 
 export const groupSchema = z.object({
   name: z.string().trim().min(3, 'اسم المجموعة مطلوب'),
-  grade: z.enum(['first', 'second', 'third'], { errorMap: () => ({ message: 'اختر الصف الدراسي' }) }),
+  grade: z.enum(GRADE_VALUES, { errorMap: () => ({ message: 'اختر الصف الدراسي' }) }),
   schedule: z.string().trim().min(3, 'اكتب موعد المجموعة'),
   description: z.string().trim().max(300, 'الوصف طويل جداً'),
   active: z.boolean(),
@@ -244,8 +262,6 @@ export const settingsSchema = z.object({
 });
 
 export type SettingsValues = z.infer<typeof settingsSchema>;
-
-export const GRADE_VALUES: Grade[] = ['first', 'second', 'third'];
 
 /**
  * رسالة خطأ حقل مصفوفة.

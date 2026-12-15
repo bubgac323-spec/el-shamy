@@ -184,7 +184,7 @@ export default function DashboardPage() {
           <div>
             <h1 className="text-xl font-black sm:text-2xl">أهلاً يا {profile.name.split(' ')[0]} 👋</h1>
             <p className="mt-1 text-sm text-muted">
-              {profile.grade ? GRADE_LABEL[profile.grade] : 'الصف غير محدد'} • {profile.governorate || 'المحافظة غير محددة'}
+              {profile.grade ? GRADE_LABEL[profile.grade] ?? 'الصف غير محدد' : 'الصف غير محدد'} • {profile.governorate || 'المحافظة غير محددة'}
             </p>
           </div>
         </div>

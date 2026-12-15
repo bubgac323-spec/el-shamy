@@ -11,12 +11,43 @@ import type {
 export const PLATFORM_NAME = 'الشامي';
 
 export const GRADES: Array<{ value: Grade; label: string; short: string }> = [
-  { value: 'first', label: 'الصف الأول الثانوي', short: 'أولى ثانوي' },
-  { value: 'second', label: 'الصف الثاني الثانوي', short: 'تانية ثانوي' },
-  { value: 'third', label: 'الصف الثالث الثانوي', short: 'تالتة ثانوي' },
+  { value: 'p1', label: 'الصف الأول الابتدائي', short: 'أولى ابتدائي' },
+  { value: 'p2', label: 'الصف الثاني الابتدائي', short: 'تانية ابتدائي' },
+  { value: 'p3', label: 'الصف الثالث الابتدائي', short: 'تالتة ابتدائي' },
+  { value: 'p4', label: 'الصف الرابع الابتدائي', short: 'رابعة ابتدائي' },
+  { value: 'p5', label: 'الصف الخامس الابتدائي', short: 'خامسة ابتدائي' },
+  { value: 'p6', label: 'الصف السادس الابتدائي', short: 'سادسة ابتدائي' },
+  { value: 'prep1', label: 'الصف الأول الإعدادي', short: 'أولى إعدادي' },
+  { value: 'prep2', label: 'الصف الثاني الإعدادي', short: 'تانية إعدادي' },
+  { value: 'prep3', label: 'الصف الثالث الإعدادي', short: 'تالتة إعدادي' },
+];
+
+/** القيم اللي بتتقبل في الفورمات: الصفوف التسعة + الثلاثة القديمة (ثانوي) */
+export const GRADE_VALUES: Grade[] = [
+  'p1',
+  'p2',
+  'p3',
+  'p4',
+  'p5',
+  'p6',
+  'prep1',
+  'prep2',
+  'prep3',
+  'first',
+  'second',
+  'third',
 ];
 
 export const GRADE_LABEL: Record<CourseGrade, string> = {
+  p1: 'الصف الأول الابتدائي',
+  p2: 'الصف الثاني الابتدائي',
+  p3: 'الصف الثالث الابتدائي',
+  p4: 'الصف الرابع الابتدائي',
+  p5: 'الصف الخامس الابتدائي',
+  p6: 'الصف السادس الابتدائي',
+  prep1: 'الصف الأول الإعدادي',
+  prep2: 'الصف الثاني الإعدادي',
+  prep3: 'الصف الثالث الإعدادي',
   first: 'الصف الأول الثانوي',
   second: 'الصف الثاني الثانوي',
   third: 'الصف الثالث الثانوي',
@@ -24,6 +55,15 @@ export const GRADE_LABEL: Record<CourseGrade, string> = {
 };
 
 export const GRADE_SHORT_LABEL: Record<CourseGrade, string> = {
+  p1: 'أولى ابتدائي',
+  p2: 'تانية ابتدائي',
+  p3: 'تالتة ابتدائي',
+  p4: 'رابعة ابتدائي',
+  p5: 'خامسة ابتدائي',
+  p6: 'سادسة ابتدائي',
+  prep1: 'أولى إعدادي',
+  prep2: 'تانية إعدادي',
+  prep3: 'تالتة إعدادي',
   first: 'أولى ثانوي',
   second: 'تانية ثانوي',
   third: 'تالتة ثانوي',

@@ -107,7 +107,7 @@ export default function AdminStudentsPage() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-base font-extrabold">{student.name}</h2>
-                    <Badge variant="navy">{student.grade ? GRADE_SHORT_LABEL[student.grade] : 'الصف غير محدد'}</Badge>
+                    <Badge variant="navy">{student.grade ? GRADE_SHORT_LABEL[student.grade] ?? 'الصف غير محدد' : 'الصف غير محدد'}</Badge>
                     {student.blocked && <Badge variant="danger">محظور</Badge>}
                   </div>
                   <p className="mt-1 text-xs text-muted" dir="ltr">
@@ -299,7 +299,7 @@ function StudentDetailsModal({ student, onClose }: { student: AppUser; onClose: 
       open
       onClose={onClose}
       title={student.name}
-      description={`${student.grade ? GRADE_SHORT_LABEL[student.grade] : 'الصف غير محدد'} • ${student.governorate || 'المحافظة غير محددة'}`}
+      description={`${student.grade ? GRADE_SHORT_LABEL[student.grade] ?? 'الصف غير محدد' : 'الصف غير محدد'} • ${student.governorate || 'المحافظة غير محددة'}`}
       size="lg"
     >
       {loading ? (

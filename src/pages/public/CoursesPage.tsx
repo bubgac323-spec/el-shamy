@@ -5,7 +5,7 @@ import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { CourseCard } from '@/components/course/CourseCard';
 import { EmptyState, ErrorState, Input, Skeleton, Tabs } from '@/components/ui';
-import { GRADES } from '@/lib/constants';
+import { GRADES, GRADE_SHORT_LABEL } from '@/lib/constants';
 import { normalizeArabic } from '@/lib/utils';
 import type { CourseGrade } from '@/types/models';
 
@@ -16,7 +16,7 @@ export default function CoursesPage() {
 
   useDocumentMeta({
     title: 'الكورسات المتاحة',
-    description: 'تصفّح كورسات اللغة الإنجليزية للصفوف الأول والثاني والثالث الثانوي، واشترك أونلاين بخطوات بسيطة.',
+    description: 'تصفّح كورسات اللغة الإنجليزية لابتدائي وإعدادي، واشترك أونلاين بخطوات بسيطة.',
   });
 
   const filtered = useMemo(() => {
@@ -31,12 +31,27 @@ export default function CoursesPage() {
 
   const hasFilters = grade !== 'all' || search.trim().length > 0;
 
+  // الصفوف التسعة + أي صف قديم موجود فعلاً في الكورسات عشان يفضل قابل للفلترة
+  const legacyGrades = useMemo(() => {
+    const known = new Set(GRADES.map((item) => item.value as string));
+    const found = new Set<string>();
+    (courses ?? []).forEach((course) => {
+      if (course.grade && course.grade !== 'all' && !known.has(course.grade)) found.add(course.grade);
+    });
+    return [...found];
+  }, [courses]);
+
   const tabs = [
     { value: 'all', label: 'كل الصفوف', count: courses?.length },
     ...GRADES.map((item) => ({
       value: item.value,
       label: item.short,
       count: courses?.filter((course) => course.grade === item.value || course.grade === 'all').length,
+    })),
+    ...legacyGrades.map((value) => ({
+      value,
+      label: GRADE_SHORT_LABEL[value as CourseGrade] ?? 'صف قديم',
+      count: courses?.filter((course) => course.grade === value).length,
     })),
   ];
 

@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { BookOpen, Edit3, Eye, EyeOff, Layers, Plus, Trash2 } from 'lucide-react';
 import { useToast } from '@/contexts/ToastContext';
 import { createCourse, deleteCourse, getAllCourses, updateCourse, type CourseInput } from '@/services/courses';
-import { GRADE_LABEL, SUBSCRIPTION_LABEL } from '@/lib/constants';
+import { GRADES, GRADE_LABEL, SUBSCRIPTION_LABEL } from '@/lib/constants';
 import { courseSchema, type CourseValues, arrayFieldError } from '@/lib/validation';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
@@ -133,9 +133,10 @@ function CourseFormModal({
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="الصف الدراسي" error={errors.grade?.message} required htmlFor="course-grade">
             <Select id="course-grade" {...register('grade')}>
-              {Object.entries(GRADE_LABEL).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
+              <option value="all">كل الصفوف</option>
+              {GRADES.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
                 </option>
               ))}
             </Select>

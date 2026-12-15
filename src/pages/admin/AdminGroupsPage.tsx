@@ -35,7 +35,7 @@ import {
   type GroupInput,
 } from '@/services/attendance';
 import { searchStudents } from '@/services/admin';
-import { GRADE_SHORT_LABEL } from '@/lib/constants';
+import { GRADES, GRADE_SHORT_LABEL } from '@/lib/constants';
 import { groupSchema, sessionSchema, type GroupValues } from '@/lib/validation';
 import { useAsync, useDebouncedValue } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
@@ -119,9 +119,11 @@ function GroupModal({
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="الصف الدراسي" error={errors.grade?.message} required htmlFor="group-grade">
             <Select id="group-grade" {...register('grade')}>
-              <option value="first">الصف الأول الثانوي</option>
-              <option value="second">الصف الثاني الثانوي</option>
-              <option value="third">الصف الثالث الثانوي</option>
+              {GRADES.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
             </Select>
           </Field>
           <Field label="الموعد" error={errors.schedule?.message} required htmlFor="group-schedule">

@@ -6,7 +6,24 @@ export type { ReviewItem };
 /* ───────────────────────────── الحسابات ───────────────────────────── */
 
 export type UserRole = 'student' | 'admin';
-export type Grade = 'first' | 'second' | 'third';
+/**
+ * الصفوف الدراسية: ستة صفوف ابتدائي وثلاثة إعدادي.
+ * القيم القديمة first/second/third (ثانوي) باقية في النوع للقراءة فقط،
+ * عشان بيانات الطلاب والكورسات المسجّلة قبل التغيير تفضل تتعرض صح.
+ */
+export type Grade =
+  | 'p1'
+  | 'p2'
+  | 'p3'
+  | 'p4'
+  | 'p5'
+  | 'p6'
+  | 'prep1'
+  | 'prep2'
+  | 'prep3'
+  | 'first'
+  | 'second'
+  | 'third';
 export type CourseGrade = Grade | 'all';
 
 export interface AppUser {
