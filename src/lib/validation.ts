@@ -33,6 +33,13 @@ const egyptianPhone = z
   .min(1, 'رقم الموبايل مطلوب')
   .refine(isValidEgyptianPhone, 'أدخل رقم موبايل مصري صحيح مكوّن من 11 رقم ويبدأ بـ 01');
 
+/** رقم ولي الأمر برسايل خاصة بيه، عشان الرسالة تقول للطالب أنهي خانة فيها المشكلة */
+const parentEgyptianPhone = z
+  .string()
+  .trim()
+  .min(1, 'رقم موبايل ولي الأمر مطلوب')
+  .refine(isValidEgyptianPhone, 'أدخل رقم موبايل ولي الأمر بشكل صحيح مكوّن من 11 رقم ويبدأ بـ 01');
+
 export const loginSchema = z.object({
   email,
   password: z.string().min(1, 'كلمة المرور مطلوبة'),
@@ -49,7 +56,7 @@ export const registerSchema = z
       .refine((value) => value.split(/\s+/).length >= 3, 'اكتب الاسم ثلاثياً على الأقل (الاسم واسم الأب والعائلة)'),
     email,
     phone: egyptianPhone,
-    parentPhone: egyptianPhone,
+    parentPhone: parentEgyptianPhone,
     grade: z.enum(GRADE_VALUES, { errorMap: () => ({ message: 'اختر الصف الدراسي' }) }),
     governorate: z.string().min(1, 'اختر المحافظة'),
     password: z
@@ -81,7 +88,7 @@ export const profileSchema = z
       .min(5, 'اكتب الاسم بالكامل')
       .refine((value) => value.split(/\s+/).length >= 3, 'اكتب الاسم ثلاثياً على الأقل'),
     phone: egyptianPhone,
-    parentPhone: egyptianPhone,
+    parentPhone: parentEgyptianPhone,
     grade: z.enum(GRADE_VALUES, { errorMap: () => ({ message: 'اختر الصف الدراسي' }) }),
     governorate: z.string().min(1, 'اختر المحافظة'),
   })
