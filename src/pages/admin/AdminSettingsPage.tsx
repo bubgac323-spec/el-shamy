@@ -53,6 +53,8 @@ export default function AdminSettingsPage() {
       phone: settings.phone,
       whatsapp: settings.whatsapp,
       facebook: settings.facebook,
+      instagram: settings.instagram ?? '',
+      tiktok: settings.tiktok ?? '',
       youtube: settings.youtube,
       telegram: settings.telegram,
       vodafoneCashNumber: paymentSettings.vodafoneCashNumber,
@@ -242,6 +244,12 @@ export default function AdminSettingsPage() {
           </Field>
           <Field label="رابط فيسبوك" error={errors.facebook?.message} htmlFor="s-facebook">
             <Input id="s-facebook" dir="ltr" className="text-start" placeholder="https://www.facebook.com/..." {...register('facebook')} />
+          </Field>
+          <Field label="رابط إنستجرام" error={errors.instagram?.message} htmlFor="s-instagram">
+            <Input id="s-instagram" dir="ltr" className="text-start" placeholder="https://www.instagram.com/..." {...register('instagram')} />
+          </Field>
+          <Field label="رابط تيك توك" error={errors.tiktok?.message} htmlFor="s-tiktok">
+            <Input id="s-tiktok" dir="ltr" className="text-start" placeholder="https://www.tiktok.com/@..." {...register('tiktok')} />
           </Field>
           <Field label="رابط يوتيوب" error={errors.youtube?.message} htmlFor="s-youtube">
             <Input id="s-youtube" dir="ltr" className="text-start" placeholder="https://www.youtube.com/@..." {...register('youtube')} />

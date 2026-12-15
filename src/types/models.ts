@@ -438,6 +438,8 @@ export interface SiteSettings {
   phone: string;
   whatsapp: string;
   facebook: string;
+  instagram: string;
+  tiktok: string;
   youtube: string;
   telegram: string;
   announcement: string;

@@ -38,6 +38,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   phone: '',
   whatsapp: '',
   facebook: '',
+  instagram: '',
+  tiktok: '',
   youtube: '',
   telegram: '',
   announcement: 'مرحباً بك في منصة الشامي لتعليم اللغة الإنجليزية — سجّل حسابك وابدأ المذاكرة',

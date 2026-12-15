@@ -224,6 +224,8 @@ export const settingsSchema = z.object({
   facebook: z.string().trim().url('أدخل رابطاً صحيحاً').or(z.literal('')),
   youtube: z.string().trim().url('أدخل رابطاً صحيحاً').or(z.literal('')),
   telegram: z.string().trim().url('أدخل رابطاً صحيحاً').or(z.literal('')),
+  instagram: z.string().trim().url('أدخل رابطاً صحيحاً').or(z.literal('')),
+  tiktok: z.string().trim().url('أدخل رابطاً صحيحاً').or(z.literal('')),
   vodafoneCashNumber: z
     .string()
     .trim()
