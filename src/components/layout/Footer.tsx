@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { Mail } from 'lucide-react';
 import { Logo } from './Logo';
 import { contactItems, extraItems, type ContactItem } from './contact-links';
 import { PLATFORM_NAME } from '@/lib/constants';
@@ -106,8 +105,8 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
   }
 
   return (
-    <footer className="hero-bg text-fg">
-      <div className="container-app grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4 lg:py-16">
+    <footer id="contact" className="hero-bg scroll-mt-24 text-fg">
+      <div className="container-app grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-3 lg:py-16">
         <div className="sm:col-span-2">
           <Logo inverted size="lg" />
           <p className="mt-4 max-w-md text-sm leading-relaxed text-muted">
@@ -137,43 +136,6 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
           </ul>
         </div>
 
-        <div>
-          <h3 className="text-sm font-extrabold text-gold-700 dark:text-gold-300">تواصل معنا</h3>
-          <ul className="mt-4 space-y-2.5 text-sm">
-            {contacts.map((item) => (
-              <li key={item.key}>
-                {item.href ? (
-                  <a
-                    href={item.href}
-                    {...(item.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                    className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 text-muted transition-colors hover:bg-surface-2 hover:text-gold-700 dark:hover:text-gold-300"
-                  >
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-gold-700 dark:text-gold-300">
-                      <item.icon className="h-4 w-4" aria-hidden />
-                    </span>
-                    <span>{item.label}</span>
-                  </a>
-                ) : (
-                  <span
-                    className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 text-muted"
-                    aria-label={`${item.label} — لسه مش متاح`}
-                  >
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-gold-700 dark:text-gold-300">
-                      <item.icon className="h-4 w-4" aria-hidden />
-                    </span>
-                    <span>{item.label}</span>
-                  </span>
-                )}
-              </li>
-            ))}
-            <li className="flex min-h-[44px] items-center gap-2.5 px-2 text-muted">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-gold-700 dark:text-gold-300">
-                <Mail className="h-4 w-4" aria-hidden />
-              </span>
-              <span>الدعم الفني من داخل المنصة</span>
-            </li>
-          </ul>
-        </div>
       </div>
       <div className="border-t border-line">
         <div className="container-app flex flex-col items-center justify-between gap-2 py-5 text-center text-[13px] text-muted sm:flex-row">

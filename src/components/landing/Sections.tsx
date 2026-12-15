@@ -19,9 +19,8 @@ import {
 import { ButtonLink, EmptyState, ErrorState, SectionHeader, Skeleton } from '@/components/ui';
 import { CourseCard } from '@/components/course/CourseCard';
 import { Reveal } from '@/components/common/Reveal';
-import { cn, formatNumber, formatPhone } from '@/lib/utils';
+import { cn, formatNumber } from '@/lib/utils';
 import { normalizeImageUrl } from '@/services/files';
-import { contactItems, extraItems } from '@/components/layout/contact-links';
 import type { Course, FaqItem, SiteSettings, Testimonial } from '@/types/models';
 
 /* ───────────────────────────── الإحصائيات ───────────────────────────── */
@@ -286,87 +285,32 @@ export function FaqSection({ items }: { items: FaqItem[] }) {
   );
 }
 
-/* ───────────────────────────── تواصل معنا ───────────────────────────── */
+/* ───────────────────────────── الدعوة للتسجيل ───────────────────────────── */
 
-export function ContactSection({ settings }: { settings: SiteSettings }) {
-  // نفس الخمسة اللي في الفوتر: بتظهر دايماً، وبتشتغل بس لما الإعداد يتكتب
-  const channelValues: Record<string, string> = {
-    phone: settings.phone ? formatPhone(settings.phone) : '',
-    whatsapp: 'تواصل مباشر',
-    facebook: 'صفحة المنصة',
-    instagram: 'صفحة المنصة',
-    tiktok: 'حساب المنصة',
-    youtube: 'قناة الشرح',
-    telegram: 'جروب الطلاب',
-  };
-  const channels = [...contactItems(settings), ...extraItems(settings)].map((item) => ({
-    ...item,
-    value: channelValues[item.key] ?? '',
-  }));
-
+/**
+ * دعوة التسجيل — تُعرض للزائر غير المسجّل فقط (الصفحة الرئيسية تتحقق من حالة الدخول).
+ * روابط التواصل لم تعد تُعرض هنا ولا كقائمة في الفوتر: صف الأيقونات تحت شعار الفوتر هو المكان الوحيد لها.
+ */
+export function CtaSection() {
   return (
-    <section id="contact" className="scroll-mt-24 pb-20 pt-4">
+    <section className="pb-20 pt-4">
       <div className="container-app">
         <div className="hero-bg overflow-hidden rounded-3xl p-7 text-fg shadow-card sm:p-12">
-          <div className="grid items-center gap-8 lg:grid-cols-12">
-            <div className="lg:col-span-6">
-              <h2 className="text-2xl font-black text-fg sm:text-3xl lg:text-4xl">جاهز تبدأ؟ سجّل الآن</h2>
-              <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted sm:text-base">
-                أنشئ حسابك في دقيقة واحدة، اختر كورسك، وابدأ المذاكرة. فريق الدعم متاح للإجابة عن أي استفسار.
-              </p>
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                <ButtonLink to="/register" variant="gold" size="lg">
-                  إنشاء حساب جديد
-                </ButtonLink>
-                <Link
-                  to="/courses"
-                  className="inline-flex h-12 items-center justify-center rounded-xl border border-line bg-surface-2 px-7 text-base font-semibold text-fg transition-colors hover:bg-surface-2"
-                >
-                  تصفّح الكورسات
-                </Link>
-              </div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:col-span-6">
-              {channels.map((channel) => {
-                const Icon = channel.icon;
-                const inner = (
-                  <>
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold-500/20 text-gold-700 dark:text-gold-300">
-                      <Icon className="h-5 w-5" aria-hidden />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-sm font-bold text-fg">{channel.label}</span>
-                      {channel.href ? (
-                        <span className="block truncate text-xs text-muted" dir="ltr">
-                          {channel.value}
-                        </span>
-                      ) : null}
-                    </span>
-                  </>
-                );
-                const shell =
-                  'flex min-h-[64px] items-center gap-3 rounded-2xl border border-line bg-surface-2 p-4';
-
-                if (!channel.href) {
-                  return (
-                    <span key={channel.key} className={shell} aria-label={`${channel.label} — لسه مش متاح`}>
-                      {inner}
-                    </span>
-                  );
-                }
-                return (
-                  <a
-                    key={channel.key}
-                    href={channel.href}
-                    target={channel.external ? '_blank' : undefined}
-                    rel={channel.external ? 'noopener noreferrer' : undefined}
-                    aria-label={channel.label}
-                    className={`${shell} transition-all hover:-translate-y-0.5 hover:border-gold-400/50 hover:bg-gold-500/10`}
-                  >
-                    {inner}
-                  </a>
-                );
-              })}
+          <div className="max-w-2xl">
+            <h2 className="text-2xl font-black text-fg sm:text-3xl lg:text-4xl">جاهز تبدأ؟ سجّل الآن</h2>
+            <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted sm:text-base">
+              أنشئ حسابك في دقيقة واحدة، اختر كورسك، وابدأ المذاكرة. فريق الدعم متاح للإجابة عن أي استفسار.
+            </p>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+              <ButtonLink to="/register" variant="gold" size="lg">
+                إنشاء حساب جديد
+              </ButtonLink>
+              <Link
+                to="/courses"
+                className="inline-flex h-12 items-center justify-center rounded-xl border border-line bg-surface-2 px-7 text-base font-semibold text-fg transition-colors hover:bg-surface-2"
+              >
+                تصفّح الكورسات
+              </Link>
             </div>
           </div>
         </div>
