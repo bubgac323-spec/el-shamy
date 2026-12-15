@@ -6,6 +6,7 @@ import { CheckCircle2, Eye, EyeOff, Lock, Mail, Phone, ShieldCheck, User, UserPl
 import { useToast } from '@/contexts/ToastContext';
 import { getAuthErrorMessage } from '@/lib/auth/types';
 import { register as registerAccount } from '@/services/auth';
+import { PhoneTakenError } from '@/services/users';
 import { GoogleButton } from '@/components/auth/GoogleButton';
 import { DEVICE_CONSENT_TEXT, hasDeviceConsent, saveDeviceConsent } from '@/lib/deviceConsent';
 import { getAdminClaim } from '@/services/adminSetup';
@@ -68,14 +69,19 @@ export default function RegisterPage() {
       // أول حساب يُسجَّل في منصة جديدة: بعد التسجيل يُفتح له إعداد المشرف بدل لوحة الطالب.
       // نحدّد الوجهة قبل التسجيل ونكتبها في ?redirect= حتى يتفق معها التحويل التلقائي لصفحة الضيف.
       const claim = await getAdminClaim().catch(() => null);
-      const destination = claim && !claim.claimed ? '/setup' : '/dashboard';
-      if (destination !== '/dashboard') {
+      const destination = claim && !claim.claimed ? '/setup' : '/dashboard/profile';
+      if (destination !== '/dashboard/profile') {
         navigate(`/register?redirect=${encodeURIComponent(destination)}`, { replace: true });
       }
       await registerAccount(values);
       toast.success('تم إنشاء حسابك بنجاح! مرحباً بك في المنصة.');
       navigate(destination, { replace: true });
     } catch (error) {
+      // الرقم محجوز لحساب تاني: رسالة واضحة بدل خطأ عام
+      if (error instanceof PhoneTakenError) {
+        setServerError(error.message);
+        return;
+      }
       // getAuthErrorMessage بيقرأ الكود من الخطأ نفسه؛ تمرير الكود كسلسلة بيرجّع الرسالة العامة
       setServerError(getAuthErrorMessage(error));
     }

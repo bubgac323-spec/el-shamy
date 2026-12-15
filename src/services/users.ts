@@ -1,6 +1,7 @@
 import { backend } from '@/lib/backend';
 import { getDeviceId, getDeviceLabel } from '@/lib/device';
 import { normalizeArabic, normalizePhone } from '@/lib/utils';
+import { generateVerificationCode } from '@/lib/phone-verification';
 import type { AppUser, Grade } from '@/types/models';
 import type { Unsubscribe } from '@/lib/db/types';
 
@@ -19,6 +20,8 @@ export interface ProfileInput {
  * حساب المشرف الأول يُفعَّل من داخل الموقع (صفحة /setup) ثم من لوحة الأدمن ← الإعدادات.
  */
 export async function createUserProfile(uid: string, email: string, input: ProfileInput): Promise<void> {
+  // الرقم لحساب واحد: بنحجزه قبل ما نكتب الملف، ولو محجوز لحساب تاني بنوقف هنا
+  await claimPhone(uid, input.phone);
   const now = db.serverTimestamp();
   await db.setDoc(db.doc(`users/${uid}`), {
     uid,
@@ -126,6 +129,9 @@ export function needsDeviceClaim(user: Pick<AppUser, 'deviceId'>): boolean {
 }
 
 export async function updateUserProfile(uid: string, input: ProfileInput): Promise<void> {
+  const before = await getUser(uid).catch(() => null);
+  const previousPhone = before?.phone ?? '';
+  await claimPhone(uid, input.phone);
   await db.updateDoc(db.doc(`users/${uid}`), {
     name: input.name.trim(),
     nameLower: normalizeArabic(input.name),
@@ -135,6 +141,9 @@ export async function updateUserProfile(uid: string, input: ProfileInput): Promi
     governorate: input.governorate,
     updatedAt: db.serverTimestamp(),
   });
+  if (previousPhone && normalizePhone(previousPhone) !== normalizePhone(input.phone)) {
+    await releasePhone(previousPhone, uid);
+  }
 }
 
 export async function getUser(uid: string): Promise<AppUser | null> {
@@ -156,4 +165,60 @@ export function subscribeUser(
     },
     error,
   );
+}
+
+/** الرقم محجوز لحساب تاني */
+export class PhoneTakenError extends Error {
+  constructor() {
+    super('الرقم ده مستخدم بالفعل في حساب تاني على المنصة.');
+    this.name = 'PhoneTakenError';
+  }
+}
+
+/**
+ * حجز الرقم لحساب واحد فقط.
+ * مستند phones/{الرقم} هو الحجز نفسه، والحجز داخل معاملة: القراءة والكتابة مع بعض،
+ * فلو حسابين حاولوا نفس الرقم في نفس اللحظة واحد بس بينجح والتاني بياخد PhoneTakenError.
+ */
+export async function claimPhone(uid: string, phone: string): Promise<void> {
+  const normalized = normalizePhone(phone);
+  if (!normalized) return;
+  const ref = db.doc(`phones/${normalized}`);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get<{ uid?: string }>(ref);
+    const owner = snap.data()?.uid;
+    if (owner && owner !== uid) throw new PhoneTakenError();
+    if (!owner) tx.set(ref, { uid, phone: normalized, createdAt: db.serverTimestamp() });
+  });
+}
+
+/** تحرير الرقم القديم لما الطالب يغيّر رقمه */
+export async function releasePhone(phone: string, uid: string): Promise<void> {
+  const normalized = normalizePhone(phone);
+  if (!normalized) return;
+  const ref = db.doc(`phones/${normalized}`);
+  const snap = await db.getDoc<{ uid?: string }>(ref).catch(() => null);
+  if (snap?.data()?.uid === uid) await db.deleteDoc(ref).catch(() => undefined);
+}
+
+/** كود تأكيد الرقم — يتعمل مرة ويفضل مع الحساب */
+export async function ensureVerificationCode(uid: string, current?: string): Promise<string> {
+  if (current) return current;
+  const code = generateVerificationCode();
+  await db.updateDoc(db.doc(`users/${uid}`), { verificationCode: code });
+  return code;
+}
+
+/** الأدمن بس: تأكيد أو رفض رقم الطالب */
+export async function setPhoneVerification(
+  uid: string,
+  status: 'verified' | 'rejected',
+  adminUid: string,
+): Promise<void> {
+  await db.updateDoc(db.doc(`users/${uid}`), {
+    phoneStatus: status,
+    phoneVerifiedAt: db.serverTimestamp(),
+    phoneVerifiedBy: adminUid,
+    updatedAt: db.serverTimestamp(),
+  });
 }

@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { LogOut, Save, ShieldCheck, Smartphone, User } from 'lucide-react';
+import { CheckCircle2, LogOut, MessageCircle, Save, ShieldCheck, Smartphone, User } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
-import { updateUserProfile } from '@/services/users';
+import { PhoneTakenError, ensureVerificationCode, updateUserProfile } from '@/services/users';
 import { getDeviceId, getDeviceLabel } from '@/lib/device';
 import { GOVERNORATES, GRADES, ROLE_LABEL } from '@/lib/constants';
 import { profileSchema, type ProfileValues } from '@/lib/validation';
@@ -13,6 +13,7 @@ import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import { Avatar, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
 import { formatDate, formatDateTime } from '@/lib/utils';
+import { verificationWhatsappHref } from '@/lib/phone-verification';
 import { getErrorMessage } from '@/lib/errors';
 
 export default function ProfilePage() {
@@ -21,12 +22,25 @@ export default function ProfilePage() {
   const navigate = useNavigate();
   const install = useInstallPrompt();
   const [deviceId, setDeviceId] = useState('');
+  const [verifyCode, setVerifyCode] = useState('');
 
   useDocumentMeta({ title: 'الملف الشخصي', description: 'إدارة بيانات حسابك على منصة الشامي.', noIndex: true });
 
   useEffect(() => {
     setDeviceId(getDeviceId());
   }, []);
+
+  // كود تأكيد الرقم على واتساب: بيتعمل أول مرة وبيفضل مع الحساب
+  useEffect(() => {
+    if (!profile) return;
+    if (profile.verificationCode) {
+      setVerifyCode(profile.verificationCode);
+      return;
+    }
+    void ensureVerificationCode(profile.uid)
+      .then(setVerifyCode)
+      .catch(() => undefined);
+  }, [profile]);
 
   const {
     register,
@@ -57,6 +71,10 @@ export default function ProfilePage() {
       await updateUserProfile(profile.uid, values);
       toast.success('تم حفظ بياناتك بنجاح.');
     } catch (error) {
+      if (error instanceof PhoneTakenError) {
+        toast.error(error.message);
+        return;
+      }
       toast.error(getErrorMessage(error, 'تعذّر حفظ البيانات.'));
     }
   };
@@ -132,6 +150,51 @@ export default function ProfilePage() {
             </Button>
           </div>
         </form>
+      </Card>
+
+
+      <Card className="p-5 sm:p-7">
+        <h2 className="flex items-center gap-2 text-lg font-extrabold">
+          <MessageCircle className="h-5 w-5 text-gold-600 dark:text-gold-300" aria-hidden />
+          تأكيد رقمك على واتساب
+        </h2>
+        {profile.phoneStatus === 'verified' ? (
+          <p className="mt-2 flex items-center gap-2 text-sm font-bold text-emerald-700 dark:text-emerald-300">
+            <CheckCircle2 className="h-4 w-4" aria-hidden />
+            رقمك مؤكد{profile.phoneVerifiedAt ? ` — ${formatDateTime(profile.phoneVerifiedAt)}` : ''}
+          </p>
+        ) : (
+          <>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              {profile.phoneStatus === 'rejected'
+                ? 'الرسالة اللي وصلت للمستر ما اتطابقتش. ابعت الرسالة تاني بالكود اللي تحت.'
+                : 'ابعت الرسالة اللي تحت من واتسابك للمستر، وهو هيأكد رقمك. حسابك شغّال عادي قبل التأكيد كمان.'}
+            </p>
+            {verifyCode ? (
+              <>
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <span className="rounded-xl border border-line bg-surface-2 px-4 py-2 text-lg font-black tracking-widest tabular" dir="ltr">
+                    {verifyCode}
+                  </span>
+                  <a
+                    href={verificationWhatsappHref(profile.name, verifyCode)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white transition-colors hover:bg-emerald-700"
+                  >
+                    <MessageCircle className="h-4 w-4" aria-hidden />
+                    تأكيد الرقم على واتساب
+                  </a>
+                </div>
+                <p className="mt-3 text-xs leading-relaxed text-muted">
+                  هيفتح واتساب عندك والرسالة مكتوبة وجاهزة، ابعتها زي ما هي من رقمك.
+                </p>
+              </>
+            ) : (
+              <p className="mt-3 text-sm text-muted">جاري تجهيز كود التأكيد…</p>
+            )}
+          </>
+        )}
       </Card>
 
       <Card className="p-5 sm:p-7">

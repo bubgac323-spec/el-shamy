@@ -92,6 +92,18 @@ service cloud.firestore {
 
     /* ───────────────────────────── المستخدمون ───────────────────────────── */
 
+
+    /* حجز أرقام الموبايل: مستند واحد لكل رقم، ومعرّفه هو الرقم نفسه.
+       الإنشاء من صاحب الرقم فقط، والحذف من صاحبه أو الأدمن — وبكده رقمين ما يقدروش ياخدوا نفس الرقم. */
+    match /phones/{phone} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.phone == phone;
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow update: if false;
+    }
+
     match /users/{userId} {
       // الطالب يقرأ ملفه هو فقط
       allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
@@ -159,7 +171,7 @@ service cloud.firestore {
         isSignedIn()
         && request.auth.uid == userId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'name', 'nameLower', 'phone', 'parentPhone', 'grade', 'governorate', 'updatedAt'
+          'name', 'nameLower', 'phone', 'parentPhone', 'grade', 'governorate', 'verificationCode', 'updatedAt'
         ])
         && request.resource.data.name is string && request.resource.data.name.size() >= 5
         && request.resource.data.phone is string && request.resource.data.phone.size() == 11
