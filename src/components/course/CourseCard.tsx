@@ -32,7 +32,7 @@ export function CourseCard({ course }: { course: Course }) {
         </h3>
         <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted">{course.subtitle || course.description}</p>
 
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-muted">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-medium text-muted">
           <span className="inline-flex items-center gap-1">
             <PlayCircle className="h-3.5 w-3.5 text-gold-600 dark:text-gold-300" aria-hidden />
             {formatLectures(course.lecturesCount)}

@@ -31,8 +31,8 @@ function DeveloperCredit({ onDark }: { onDark: boolean }) {
         rel="noopener noreferrer"
         className={
           onDark
-            ? 'font-bold text-gold-300 underline-offset-4 transition-colors hover:text-gold-200 hover:underline'
-            : 'font-bold text-gold-700 underline-offset-4 transition-colors hover:underline dark:text-gold-300'
+            ? 'inline-flex min-h-[44px] items-center font-bold text-gold-300 underline-offset-4 transition-colors hover:text-gold-200 hover:underline'
+            : 'inline-flex min-h-[44px] items-center font-bold text-gold-700 underline-offset-4 transition-colors hover:underline dark:text-gold-300'
         }
       >
         Sheefo

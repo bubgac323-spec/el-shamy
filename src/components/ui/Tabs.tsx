@@ -46,7 +46,7 @@ export function Tabs({
             {typeof item.count === 'number' && (
               <span
                 className={cn(
-                  'rounded-full px-2 py-0.5 text-xs tabular',
+                  'rounded-full px-2 py-0.5 text-[13px] tabular',
                   active ? 'bg-white/20 text-white' : 'bg-surface-2 text-muted',
                 )}
               >
