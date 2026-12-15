@@ -12,6 +12,9 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   if (loading) return <PageLoader label="جاري التحقق من الجلسة..." />;
   // فشل تحميل الملف: نعرض الكود الحقيقي بدل إخراج المستخدم وتحويله لصفحة الدخول
   if (profileError) return <SessionErrorScreen />;
+  // مستخدم مسجّل وملفه لسه بيوصل: نستنى شوية بدل ما نطرده لصفحة الدخول،
+  // لأن ده كان بيحوّل زائر صفحة عامة لصفحة دخول من غير ما يطلبها.
+  if (user && !profile) return <PageLoader label="جاري تجهيز حسابك..." />;
   if (!user || !profile) {
     const redirect = `${location.pathname}${location.search}`;
     return <Navigate to={`/login?redirect=${encodeURIComponent(redirect)}`} replace />;
@@ -25,6 +28,7 @@ export function AdminRoute({ children }: { children: ReactNode }) {
 
   if (loading) return <PageLoader label="جاري التحقق من الصلاحيات..." />;
   if (profileError) return <SessionErrorScreen />;
+  if (user && !profile) return <PageLoader label="جاري تجهيز حسابك..." />;
   if (!user || !profile) return <Navigate to="/login?redirect=%2Fadmin" replace />;
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
