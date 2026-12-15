@@ -1,8 +1,9 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App';
+import { BootSplash } from '@/components/common/BootSplash';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
@@ -33,7 +34,10 @@ createRoot(container).render(
         <ToastProvider>
           <AuthProvider>
             <BrowserRouter>
-              <App />
+              {/* أي تعليق (suspense) في أول تحميل بيعرض شاشة التحميل بدل صفحة فاضية */}
+              <Suspense fallback={<BootSplash />}>
+                <App />
+              </Suspense>
             </BrowserRouter>
           </AuthProvider>
         </ToastProvider>
