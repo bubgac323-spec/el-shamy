@@ -5,7 +5,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckCircle2, Eye, EyeOff, Lock, Mail, Phone, ShieldCheck, User, UserPlus } from 'lucide-react';
 import { useToast } from '@/contexts/ToastContext';
 import { getAuthErrorMessage } from '@/lib/auth/types';
-import { getErrorMessage } from '@/lib/errors';
 import { register as registerAccount } from '@/services/auth';
 import { GoogleButton } from '@/components/auth/GoogleButton';
 import { DEVICE_CONSENT_TEXT, hasDeviceConsent, saveDeviceConsent } from '@/lib/deviceConsent';
@@ -77,8 +76,8 @@ export default function RegisterPage() {
       toast.success('تم إنشاء حسابك بنجاح! مرحباً بك في المنصة.');
       navigate(destination, { replace: true });
     } catch (error) {
-      const code = (error as { code?: string }).code;
-      setServerError(code ? getAuthErrorMessage(code) : getErrorMessage(error, 'تعذّر إنشاء الحساب. حاول مرة أخرى.'));
+      // getAuthErrorMessage بيقرأ الكود من الخطأ نفسه؛ تمرير الكود كسلسلة بيرجّع الرسالة العامة
+      setServerError(getAuthErrorMessage(error));
     }
   };
 
