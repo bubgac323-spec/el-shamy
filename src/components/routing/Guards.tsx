@@ -43,7 +43,9 @@ export function GuestRoute({ children }: { children: ReactNode }) {
   const { user, profile, loading, isAdmin, profileError } = useAuth();
   const [searchParams] = useSearchParams();
 
-  if (loading) return <PageLoader label="جاري التحقق من الجلسة..." />;
+  // الصفحات العامة مش بتستنى Firebase: بتترسم فوراً، والتحويل بيحصل بس لما نعرف إن فيه مستخدم داخل.
+  // الانتظار هنا كان بيخلي الزائر يشوف «جاري التحقق من الجلسة» لثواني قبل ما يشوف الفورم.
+  if (loading) return <>{children}</>;
   if (user && profileError) return <SessionErrorScreen />;
   if (user && profile) {
     const current = typeof window === 'undefined' ? null : window.location;
