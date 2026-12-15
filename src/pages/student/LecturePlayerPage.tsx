@@ -269,8 +269,10 @@ export default function LecturePlayerPage() {
           </div>
           {enrolled ? (
             <Badge variant="success">مشترك</Badge>
-          ) : (
+          ) : lecture.isPreview ? (
             <Badge variant="warning">معاينة مجانية</Badge>
+          ) : (
+            <Badge variant="navy">محتاج اشتراك</Badge>
           )}
         </div>
       </div>
@@ -485,7 +487,7 @@ export default function LecturePlayerPage() {
                 );
               })}
             </div>
-            {!enrolled && (
+            {!enrolled && lecture.isPreview && (
               <div className="border-t border-line p-4">
                 <Alert variant="warning" className="p-3">
                   <span className="flex items-start gap-2 text-xs">
