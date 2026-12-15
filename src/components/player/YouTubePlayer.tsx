@@ -114,7 +114,7 @@ function ControlButton({ label, onClick, onActivate, className, children }: Cont
         onActivate?.();
       }}
       className={cn(
-        'grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white transition hover:bg-white/15 sm:h-10 sm:w-10',
+        'pointer-events-auto grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white transition hover:bg-white/15 sm:h-10 sm:w-10',
         className,
       )}
     >
@@ -938,7 +938,7 @@ export function YouTubePlayer({
       {ready && !error && (
         <div
           className={cn(
-            'absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-navy-950/95 via-navy-950/60 to-transparent px-3 pb-2.5 pt-10 transition-opacity duration-300 sm:px-5 sm:pb-4',
+            'pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-navy-950/95 via-navy-950/60 to-transparent px-3 pb-2.5 pt-10 transition-opacity duration-300 sm:px-5 sm:pb-4',
             hideControls ? 'pointer-events-none opacity-0' : 'opacity-100',
           )}
         >
@@ -962,7 +962,7 @@ export function YouTubePlayer({
             onPointerMove={handleTrackPointerMove}
             onPointerUp={(event) => finishDrag(event, false)}
             onPointerCancel={(event) => finishDrag(event, true)}
-            className="group/track relative mb-1 flex h-6 cursor-pointer touch-none items-center"
+            className="pointer-events-auto group/track relative mb-1 flex h-6 cursor-pointer touch-none items-center"
           >
             <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-white/25 transition-all group-hover/track:h-2">
               <div className="absolute inset-y-0 left-0 bg-gold-400" style={{ width: `${progressPercent}%` }} />
@@ -1020,7 +1020,7 @@ export function YouTubePlayer({
               aria-label="مستوى الصوت"
               onChange={(event) => applyVolume(Number(event.target.value), Number(event.target.value) === 0)}
               onPointerUp={focusPlayer}
-              className="hidden h-1.5 w-20 cursor-pointer accent-gold-400 sm:block"
+              className="pointer-events-auto hidden h-1.5 w-20 cursor-pointer accent-gold-400 sm:block"
             />
 
             {/* الوقت */}
@@ -1049,7 +1049,7 @@ export function YouTubePlayer({
                 <div
                   role="menu"
                   aria-label="سرعة التشغيل"
-                  className="absolute bottom-12 right-0 z-30 w-28 overflow-hidden rounded-xl border border-white/10 bg-navy-950/95 py-1 shadow-card backdrop-blur"
+                  className="pointer-events-auto absolute bottom-12 right-0 z-30 w-28 overflow-hidden rounded-xl border border-white/10 bg-navy-950/95 py-1 shadow-card backdrop-blur"
                 >
                   {speeds.map((rate) => (
                     <button
