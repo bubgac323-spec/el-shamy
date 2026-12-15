@@ -161,21 +161,21 @@ export default function CourseDetailPage() {
   return (
     <div className="pb-20">
       {/* رأس الكورس */}
-      <section className="hero-bg py-10 text-white sm:py-14">
+      <section className="hero-bg py-10 text-fg sm:py-14">
         <div className="container-app grid gap-8 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="gold">{GRADE_SHORT_LABEL[course.grade]}</Badge>
-              <Badge variant="navy" className="border-white/20 bg-white/10 text-white">
+              <Badge variant="navy" className="border-line bg-surface-2 text-fg">
                 {subscriptionDurationLabel(course)}
               </Badge>
             </div>
-            <h1 className="mt-4 text-2xl font-black text-white sm:text-4xl">{course.title}</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-navy-100/85 sm:text-base">{course.subtitle || course.description}</p>
+            <h1 className="mt-4 text-2xl font-black text-fg sm:text-4xl">{course.title}</h1>
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">{course.subtitle || course.description}</p>
             <ul className="mt-6 grid gap-2.5 sm:grid-cols-2">
               {course.features.map((feature) => (
-                <li key={feature} className="flex items-start gap-2 text-sm text-navy-100/90">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-gold-400" aria-hidden />
+                <li key={feature} className="flex items-start gap-2 text-sm text-muted">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-gold-600 dark:text-gold-400" aria-hidden />
                   {feature}
                 </li>
               ))}
@@ -204,8 +204,8 @@ export default function CourseDetailPage() {
               )}
             </div>
             {enrolled && subscription && !isAdmin && (
-              <p className="mt-3 flex items-center gap-1.5 text-xs text-navy-100/80">
-                <CalendarClock className="h-4 w-4 text-gold-300" aria-hidden />
+              <p className="mt-3 flex items-center gap-1.5 text-xs text-muted">
+                <CalendarClock className="h-4 w-4 text-gold-700 dark:text-gold-300" aria-hidden />
                 اشتراكك سارٍ حتى {formatDate(subscription.endAt)}
               </p>
             )}
@@ -213,7 +213,7 @@ export default function CourseDetailPage() {
               <CourseCompletionBar
                 completed={data.progress?.completedLectures ?? 0}
                 total={lectures.length}
-                className="mt-5 max-w-lg border-white/15 bg-white/5 text-white [&_p]:text-white"
+                className="mt-5 max-w-lg border-line bg-surface-2 text-fg [&_p]:text-fg"
                 compact
               />
             )}

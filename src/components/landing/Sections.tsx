@@ -91,12 +91,12 @@ export function AboutSection({ settings }: { settings: SiteSettings }) {
         </Reveal>
 
         <Reveal delay={120} className="lg:col-span-5">
-          <div className="hero-bg relative overflow-hidden rounded-3xl p-7 text-white shadow-card sm:p-9">
-            <Quote className="h-12 w-12 text-gold-400/60" aria-hidden />
+          <div className="hero-bg relative overflow-hidden rounded-3xl p-7 text-fg shadow-card sm:p-9">
+            <Quote className="h-12 w-12 text-gold-600 dark:text-gold-400/60" aria-hidden />
             <blockquote className="mt-4 text-lg font-bold leading-relaxed sm:text-xl">
               «هدفي إن كل طالب يفهم اللغة الإنجليزية فعلاً مش يحفظها — ومع المتابعة والامتحانات المستمرة، التفوق بيبقى مسألة وقت.»
             </blockquote>
-            <div className="mt-6 flex items-center gap-3 border-t border-white/10 pt-5">
+            <div className="mt-6 flex items-center gap-3 border-t border-line pt-5">
               {heroImage ? (
                 <img
                   src={heroImage}
@@ -107,7 +107,7 @@ export function AboutSection({ settings }: { settings: SiteSettings }) {
                 />
               ) : (
                 <span
-                  className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gold-500/20 text-lg font-black text-gold-300 ring-2 ring-gold-400/60"
+                  className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gold-500/20 text-lg font-black text-gold-700 dark:text-gold-300 ring-2 ring-gold-400/60"
                   aria-hidden
                 >
                   {settings.teacherName.trim().charAt(0)}
@@ -115,7 +115,7 @@ export function AboutSection({ settings }: { settings: SiteSettings }) {
               )}
               <div>
                 <p className="text-sm font-extrabold">{settings.teacherName}</p>
-                <p className="text-xs text-gold-300">{settings.teacherTitle}</p>
+                <p className="text-xs text-gold-700 dark:text-gold-300">{settings.teacherTitle}</p>
               </div>
             </div>
           </div>
@@ -239,7 +239,7 @@ export function TestimonialsSection({ items }: { items: Testimonial[] }) {
                   {Array.from({ length: 5 }).map((_, starIndex) => (
                     <Star
                       key={starIndex}
-                      className={cn('h-4 w-4', starIndex < item.rating ? 'fill-gold-400 text-gold-400' : 'text-line')}
+                      className={cn('h-4 w-4', starIndex < item.rating ? 'fill-gold-400 text-gold-600 dark:text-gold-400' : 'text-line')}
                       aria-hidden
                     />
                   ))}
@@ -306,11 +306,11 @@ export function ContactSection({ settings }: { settings: SiteSettings }) {
   return (
     <section id="contact" className="scroll-mt-24 pb-20 pt-4">
       <div className="container-app">
-        <div className="hero-bg overflow-hidden rounded-3xl p-7 text-white shadow-card sm:p-12">
+        <div className="hero-bg overflow-hidden rounded-3xl p-7 text-fg shadow-card sm:p-12">
           <div className="grid items-center gap-8 lg:grid-cols-12">
             <div className="lg:col-span-6">
-              <h2 className="text-2xl font-black text-white sm:text-3xl lg:text-4xl">جاهز تبدأ؟ سجّل الآن</h2>
-              <p className="mt-3 max-w-lg text-sm leading-relaxed text-navy-100/85 sm:text-base">
+              <h2 className="text-2xl font-black text-fg sm:text-3xl lg:text-4xl">جاهز تبدأ؟ سجّل الآن</h2>
+              <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted sm:text-base">
                 أنشئ حسابك في دقيقة واحدة، اختر كورسك، وابدأ المذاكرة. فريق الدعم متاح للإجابة عن أي استفسار.
               </p>
               <div className="mt-6 flex flex-col gap-3 sm:flex-row">
@@ -319,7 +319,7 @@ export function ContactSection({ settings }: { settings: SiteSettings }) {
                 </ButtonLink>
                 <Link
                   to="/courses"
-                  className="inline-flex h-12 items-center justify-center rounded-xl border border-white/25 bg-white/5 px-7 text-base font-semibold text-white transition-colors hover:bg-white/10"
+                  className="inline-flex h-12 items-center justify-center rounded-xl border border-line bg-surface-2 px-7 text-base font-semibold text-fg transition-colors hover:bg-surface-2"
                 >
                   تصفّح الكورسات
                 </Link>
@@ -334,14 +334,14 @@ export function ContactSection({ settings }: { settings: SiteSettings }) {
                     href={channel.href}
                     target={channel.external ? '_blank' : undefined}
                     rel={channel.external ? 'noopener noreferrer' : undefined}
-                    className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 transition-all hover:-translate-y-0.5 hover:border-gold-400/50 hover:bg-gold-500/10"
+                    className="flex items-center gap-3 rounded-2xl border border-line bg-surface-2 p-4 transition-all hover:-translate-y-0.5 hover:border-gold-400/50 hover:bg-gold-500/10"
                   >
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold-500/20 text-gold-300">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold-500/20 text-gold-700 dark:text-gold-300">
                       <Icon className="h-5 w-5" aria-hidden />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-sm font-bold text-white">{channel.label}</span>
-                      <span className="block truncate text-xs text-navy-100/75" dir="ltr">
+                      <span className="block text-sm font-bold text-fg">{channel.label}</span>
+                      <span className="block truncate text-xs text-muted" dir="ltr">
                         {channel.value}
                       </span>
                     </span>

@@ -42,10 +42,10 @@ export default function CoursesPage() {
 
   return (
     <div className="pb-20">
-      <section className="hero-bg py-12 text-white sm:py-16">
+      <section className="hero-bg py-12 text-fg sm:py-16">
         <div className="container-app">
-          <h1 className="text-2xl font-black text-white sm:text-4xl">الكورسات المتاحة</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-navy-100/85 sm:text-base">
+          <h1 className="text-2xl font-black text-fg sm:text-4xl">الكورسات المتاحة</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">
             اختر صفك الدراسي وابدأ رحلة التفوق. كل كورس يحتوي على محاضرات مسجّلة في القواعد والمفردات والقراءة والكتابة، مع امتحانات إلكترونية ومرفقات شاملة للمنهج.
           </p>
         </div>

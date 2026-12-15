@@ -84,13 +84,13 @@ export default function RegisterPage() {
 
   return (
     <div className="grid min-h-[calc(100vh-5rem)] lg:grid-cols-12">
-      <div className="hero-bg hidden flex-col justify-between p-10 text-white lg:col-span-5 lg:flex xl:p-14">
+      <div className="hero-bg hidden flex-col justify-between p-10 text-fg lg:col-span-5 lg:flex xl:p-14">
         <div>
           <div className="flex items-center gap-3">
             <BrandMark className="h-11 w-11" />
             <span className="text-2xl font-extrabold">{PLATFORM_NAME}</span>
           </div>
-          <h1 className="mt-12 text-3xl font-black leading-snug text-white xl:text-4xl">انضم الآن وابدأ رحلة التفوق</h1>
+          <h1 className="mt-12 text-3xl font-black leading-snug text-fg xl:text-4xl">انضم الآن وابدأ رحلة التفوق</h1>
           <ul className="mt-8 space-y-4 text-sm">
             {[
               'محاضرات مسجّلة تشاهدها في أي وقت',
@@ -98,15 +98,15 @@ export default function RegisterPage() {
               'نقاط وترتيب على مستوى كل كورس',
             ].map((item) => (
               <li key={item} className="flex items-start gap-2.5">
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-gold-400" aria-hidden />
-                <span className="leading-relaxed text-navy-100/90">{item}</span>
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-gold-600 dark:text-gold-400" aria-hidden />
+                <span className="leading-relaxed text-muted">{item}</span>
               </li>
             ))}
           </ul>
         </div>
-        <div className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-gold-300" aria-hidden />
-          <p className="text-xs leading-relaxed text-navy-100/80">
+        <div className="flex items-start gap-3 rounded-2xl border border-line bg-surface-2 p-4">
+          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-gold-700 dark:text-gold-300" aria-hidden />
+          <p className="text-xs leading-relaxed text-muted">
             بياناتك محفوظة بسرية تامة ولا تُشارك مع أي طرف. يُستخدم رقم ولي الأمر للتواصل فقط عند الحاجة.
           </p>
         </div>

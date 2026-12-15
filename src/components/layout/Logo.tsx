@@ -26,10 +26,10 @@ export function BrandMark({ className }: { className?: string }) {
 
 export function Logo({
   size = 'md',
-  inverted = false,
   className,
 }: {
   size?: 'sm' | 'md' | 'lg';
+  /** محفوظة للتوافق: ألوان الشعار بقت تتبع الوضع (فاتح/داكن) تلقائياً */
   inverted?: boolean;
   className?: string;
 }) {
@@ -39,10 +39,10 @@ export function Logo({
     <Link to="/" className={cn('group inline-flex items-center gap-2.5', className)} aria-label={`${PLATFORM_NAME} — الصفحة الرئيسية`}>
       <BrandMark className={cn(markSize, 'transition-transform duration-300 group-hover:scale-105')} />
       <span className="flex flex-col leading-none">
-        <span className={cn('font-extrabold tracking-tight', titleSize, inverted ? 'text-white' : 'text-fg')}>
+        <span className={cn('font-extrabold tracking-tight', titleSize, 'text-fg')}>
           {PLATFORM_NAME}
         </span>
-        <span className={cn('mt-1 text-[11px] font-semibold', inverted ? 'text-gold-300' : 'text-gold-700 dark:text-gold-300')}>
+        <span className={cn('mt-1 text-[11px] font-semibold', 'text-gold-700 dark:text-gold-300')}>
           منصة تعليمية
         </span>
       </span>

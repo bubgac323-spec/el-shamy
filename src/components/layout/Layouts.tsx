@@ -36,16 +36,16 @@ function AnnouncementBar({ text }: { text: string }) {
   const [dismissed, setDismissed] = useState(false);
   if (dismissed) return null;
   return (
-    <div className="bg-gradient-to-l from-navy-900 via-navy-800 to-navy-900 px-4 py-2 text-white">
+    <div className="bg-gradient-to-l from-gold-100 via-surface-2 to-gold-100 px-4 py-2 text-fg dark:from-navy-900 dark:via-navy-800 dark:to-navy-900 dark:text-fg">
       <div className="container-app flex items-center justify-between gap-3">
         <p className="flex flex-1 items-center justify-center gap-2 text-center text-xs font-semibold sm:text-sm">
-          <Sparkles className="h-4 w-4 shrink-0 text-gold-300" aria-hidden />
+          <Sparkles className="h-4 w-4 shrink-0 text-gold-700 dark:text-gold-300" aria-hidden />
           <span>{text}</span>
         </p>
         <button
           type="button"
           onClick={() => setDismissed(true)}
-          className="rounded-lg p-1 text-white/70 transition-colors hover:text-white"
+          className="rounded-lg p-1 text-muted transition-colors hover:text-fg"
           aria-label="إخفاء الإعلان"
         >
           <X className="h-4 w-4" aria-hidden />
@@ -172,12 +172,12 @@ export function AdminLayout() {
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center justify-between border-b border-white/10 px-5 sm:h-20">
+      <div className="flex h-16 items-center justify-between border-b border-line px-5 sm:h-20">
         <Logo inverted />
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="rounded-xl p-2 text-white/70 hover:bg-white/10 hover:text-white lg:hidden"
+          className="rounded-xl p-2 text-muted hover:bg-surface-2 hover:text-fg lg:hidden"
           aria-label="إغلاق القائمة"
         >
           <X className="h-5 w-5" aria-hidden />
@@ -197,7 +197,7 @@ export function AdminLayout() {
                   'flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold transition-all',
                   isActive
                     ? 'bg-gradient-to-l from-gold-500 to-gold-400 text-navy-950 shadow-gold'
-                    : 'text-navy-100/80 hover:bg-white/10 hover:text-white',
+                    : 'text-muted hover:bg-surface-2 hover:text-fg',
                 )
               }
             >
@@ -206,7 +206,7 @@ export function AdminLayout() {
                 {item.label}
               </span>
               {item.badge && stats && stats.pendingPayments > 0 && (
-                <span className="grid h-6 min-w-6 place-items-center rounded-full bg-red-500 px-1.5 text-xs font-bold text-white">
+                <span className="grid h-6 min-w-6 place-items-center rounded-full bg-red-500 px-1.5 text-xs font-bold text-fg">
                   {stats.pendingPayments}
                 </span>
               )}
@@ -223,8 +223,8 @@ export function AdminLayout() {
         })}
       </nav>
 
-      <div className="border-t border-white/10 p-4">
-        <p className="mb-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-[11px] leading-relaxed text-navy-100/80">
+      <div className="border-t border-line p-4">
+        <p className="mb-3 rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-[11px] leading-relaxed text-muted">
           <span className="me-1.5 inline-block h-2 w-2 rounded-full bg-emerald-400 align-middle" aria-hidden />
           {isDemoMode
             ? 'وضع المعاينة: التصحيح التلقائي مُحاكى ويعمل دائماً.'
@@ -234,15 +234,15 @@ export function AdminLayout() {
           <div className="mb-3 flex items-center gap-3">
             <Avatar name={profile.name} size="md" />
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-white">{profile.name}</p>
-              <p className="truncate text-xs text-navy-100/70">مشرف المنصة</p>
+              <p className="truncate text-sm font-bold text-fg">{profile.name}</p>
+              <p className="truncate text-xs text-muted">مشرف المنصة</p>
             </div>
           </div>
         )}
         <div className="grid grid-cols-2 gap-2">
           <Link
             to="/"
-            className="rounded-xl border border-white/15 px-3 py-2 text-center text-xs font-semibold text-white transition-colors hover:bg-white/10"
+            className="rounded-xl border border-line px-3 py-2 text-center text-xs font-semibold text-fg transition-colors hover:bg-surface-2"
           >
             عرض المنصة
           </Link>
@@ -259,7 +259,7 @@ export function AdminLayout() {
           type="button"
           onClick={() => void handleGradePending()}
           disabled={gradingPending}
-          className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-gold-400/40 bg-gold-500/10 px-3 py-2.5 text-xs font-bold text-gold-200 transition-colors hover:bg-gold-500/20 disabled:opacity-60"
+          className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-gold-400/40 bg-gold-500/10 px-3 py-2.5 text-xs font-bold text-gold-800 dark:text-gold-200 transition-colors hover:bg-gold-500/20 disabled:opacity-60"
         >
           <ClipboardCheck className="h-3.5 w-3.5" aria-hidden />
           {gradingPending ? 'جاري التصحيح…' : 'صحّح المعلّق'}

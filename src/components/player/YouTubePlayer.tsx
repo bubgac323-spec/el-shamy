@@ -1084,16 +1084,16 @@ export function YouTubePlayer({
 
             {/* الجودة العالية — اختيارية، مطفأة افتراضياً حتى لا يستهلك نت أكتر */}
             <ControlButton
-              label={highQuality ? 'جودة عالية — مفعّلة' : 'جودة عالية'}
+              label={highQuality ? 'الجودة العالية مفعّلة — اضغط للرجوع للافتراضي' : 'الجودة الافتراضية — اضغط لتشغيل الجودة العالية'}
               onClick={toggleHighQuality}
               onActivate={focusPlayer}
               pressed={highQuality}
               className={cn(
-                'w-auto min-w-[3rem] px-2 text-xs font-bold',
+                'w-auto whitespace-nowrap px-2.5 text-xs font-bold',
                 highQuality && 'bg-gold-500/20 text-gold-300',
               )}
             >
-              جودة
+              {highQuality ? 'عالي الجودة' : 'افتراضي'}
             </ControlButton>
 
             {/* السرعة */}
@@ -1131,10 +1131,6 @@ export function YouTubePlayer({
                       {rate === speed && <span aria-hidden>✓</span>}
                     </button>
                   ))}
-                  {/* يوتيوب يختار الجودة من حجم المشغل — زر «جودة عالية» يكبّر الإطار داخلياً */}
-                  <p className="border-t border-white/10 px-3 py-2 text-[11px] leading-relaxed text-white/60">
-                    الجودة تلقائية حسب النت. «جودة عالية» بتجيب صورة أوضح وبسحب نت أكتر.
-                  </p>
                 </div>
               )}
             </div>

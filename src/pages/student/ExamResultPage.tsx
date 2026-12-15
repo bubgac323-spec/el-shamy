@@ -160,7 +160,7 @@ export default function ExamResultPage() {
       </button>
 
       <Card className="mt-4 overflow-hidden">
-        <div className={cn('hero-bg px-6 py-8 text-center text-white', !passed && 'from-red-950')}>
+        <div className={cn('hero-bg px-6 py-8 text-center text-fg', !passed && 'from-red-950')}>
           <span
             className={cn(
               'mx-auto grid h-20 w-20 place-items-center rounded-full ring-4',
@@ -169,15 +169,15 @@ export default function ExamResultPage() {
           >
             {passed ? <Trophy className="h-10 w-10" aria-hidden /> : <XCircle className="h-10 w-10" aria-hidden />}
           </span>
-          <h1 className="mt-4 text-2xl font-black text-white sm:text-3xl">{passed ? 'أحسنت! اجتزت الامتحان' : 'لم تجتز الامتحان هذه المرة'}</h1>
-          <p className="mt-1 text-sm text-navy-100/80">{exam.title}</p>
-          <p className="mt-5 text-5xl font-black tabular text-gold-300 sm:text-6xl" dir="ltr">
+          <h1 className="mt-4 text-2xl font-black text-fg sm:text-3xl">{passed ? 'أحسنت! اجتزت الامتحان' : 'لم تجتز الامتحان هذه المرة'}</h1>
+          <p className="mt-1 text-sm text-muted">{exam.title}</p>
+          <p className="mt-5 text-5xl font-black tabular text-gold-700 dark:text-gold-300 sm:text-6xl" dir="ltr">
             {percent}%
           </p>
-          <p className="mt-2 text-sm text-navy-100/85">
+          <p className="mt-2 text-sm text-muted">
             {attempt.correctCount} إجابة صحيحة من {attempt.totalQuestions} • {attempt.earnedMarks} من {attempt.totalMarks} درجة
           </p>
-          <p className="mt-1 text-xs text-navy-100/70">
+          <p className="mt-1 text-xs text-muted">
             درجة النجاح {exam.passPercent}% • {formatDateTime(attempt.submittedAt)}
           </p>
         </div>

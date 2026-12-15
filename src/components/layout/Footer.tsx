@@ -49,7 +49,7 @@ function DeveloperCredit({ onDark }: { onDark: boolean }) {
         rel="noopener noreferrer"
         className={
           onDark
-            ? 'font-bold text-gold-300 underline-offset-4 transition-colors hover:text-gold-200 hover:underline'
+            ? 'font-bold text-gold-700 dark:text-gold-300 underline-offset-4 transition-colors hover:text-gold-800 dark:text-gold-200 hover:underline'
             : 'font-bold text-gold-700 underline-offset-4 transition-colors hover:underline dark:text-gold-300'
         }
       >
@@ -79,9 +79,9 @@ function ContactRow({
       href={href}
       {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
       aria-label={label}
-      className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 text-sm text-navy-100/80 transition-colors hover:bg-white/5 hover:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
+      className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-gold-700 dark:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
     >
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/5 text-gold-400">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-gold-600 dark:text-gold-400">
         <Icon className="h-4 w-4" aria-hidden />
       </span>
       <span className="shrink-0">{label}</span>
@@ -136,11 +136,11 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
   }
 
   return (
-    <footer className="hero-bg text-white">
+    <footer className="hero-bg text-fg">
       <div className="container-app grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4 lg:py-16">
         <div className="sm:col-span-2">
           <Logo inverted size="lg" />
-          <p className="mt-4 max-w-md text-sm leading-relaxed text-navy-100/80">
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-muted">
             {settings?.heroSubtitle ??
               'منصة تعليمية متكاملة لطلاب الثانوية العامة: محاضرات مسجّلة، امتحانات إلكترونية، ومتابعة مستمرة.'}
           </p>
@@ -155,7 +155,7 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={item.label}
-                    className="grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-white/5 text-white transition-all hover:-translate-y-0.5 hover:border-gold-400/60 hover:bg-gold-500/20 hover:text-gold-300"
+                    className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-surface-2 text-fg transition-all hover:-translate-y-0.5 hover:border-gold-400/60 hover:bg-gold-500/20 hover:text-gold-700 dark:text-gold-300"
                   >
                     <Icon className="h-4 w-4" aria-hidden />
                   </a>
@@ -166,11 +166,11 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
         </div>
 
         <div>
-          <h3 className="text-sm font-extrabold text-gold-300">روابط سريعة</h3>
+          <h3 className="text-sm font-extrabold text-gold-700 dark:text-gold-300">روابط سريعة</h3>
           <ul className="mt-4 space-y-2.5 text-sm">
             {QUICK_LINKS.map((link) => (
               <li key={link.to}>
-                <Link to={link.to} className="text-navy-100/80 transition-colors hover:text-gold-300">
+                <Link to={link.to} className="text-muted transition-colors hover:text-gold-700 dark:text-gold-300">
                   {link.label}
                 </Link>
               </li>
@@ -179,7 +179,7 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
         </div>
 
         <div>
-          <h3 className="text-sm font-extrabold text-gold-300">تواصل معنا</h3>
+          <h3 className="text-sm font-extrabold text-gold-700 dark:text-gold-300">تواصل معنا</h3>
           {/* الأرقام الثابتة — ظاهرة دايماً في الصفحات العامة */}
           <ul className="mt-4 space-y-1">
             <li>
@@ -201,9 +201,9 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={item.label}
-                    className="flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-semibold text-navy-100 transition-all hover:-translate-y-0.5 hover:border-gold-400/60 hover:bg-gold-500/20 hover:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
+                    className="flex min-h-[44px] items-center gap-2 rounded-xl border border-line bg-surface-2 px-3 text-xs font-semibold text-muted transition-all hover:-translate-y-0.5 hover:border-gold-400/60 hover:bg-gold-500/20 hover:text-gold-700 dark:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
                   >
-                    <Icon className="h-4 w-4 text-gold-400" aria-hidden />
+                    <Icon className="h-4 w-4 text-gold-600 dark:text-gold-400" aria-hidden />
                     {item.label}
                   </a>
                 </li>
@@ -212,11 +212,11 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
           </ul>
 
           {/* القائمة القديمة زي ما هي — بتظهر بس لو الإعدادات فيها أرقام مختلفة عن الثابتة */}
-          <ul className="mt-4 space-y-3 text-sm text-navy-100/80">
+          <ul className="mt-4 space-y-3 text-sm text-muted">
             {settings?.phone && normalizePhone(settings.phone) !== normalizePhone(TEACHER_CONTACT.phone) && (
               <li>
-                <a href={`tel:${settings.phone}`} className="inline-flex items-center gap-2 transition-colors hover:text-gold-300">
-                  <Phone className="h-4 w-4 text-gold-400" aria-hidden />
+                <a href={`tel:${settings.phone}`} className="inline-flex items-center gap-2 transition-colors hover:text-gold-700 dark:text-gold-300">
+                  <Phone className="h-4 w-4 text-gold-600 dark:text-gold-400" aria-hidden />
                   <span dir="ltr">{formatPhone(settings.phone)}</span>
                 </a>
               </li>
@@ -227,28 +227,28 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
                   href={`https://wa.me/${normalizeWhatsapp(settings.whatsapp)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 transition-colors hover:text-gold-300"
+                  className="inline-flex items-center gap-2 transition-colors hover:text-gold-700 dark:text-gold-300"
                 >
-                  <MessageCircle className="h-4 w-4 text-gold-400" aria-hidden />
+                  <MessageCircle className="h-4 w-4 text-gold-600 dark:text-gold-400" aria-hidden />
                   <span>واتساب</span>
                 </a>
               </li>
             )}
             <li className="inline-flex items-center gap-2">
-              <Mail className="h-4 w-4 text-gold-400" aria-hidden />
+              <Mail className="h-4 w-4 text-gold-600 dark:text-gold-400" aria-hidden />
               <span>الدعم الفني من داخل المنصة</span>
             </li>
           </ul>
         </div>
       </div>
-      <div className="border-t border-white/10">
-        <div className="container-app flex flex-col items-center justify-between gap-2 py-5 text-center text-xs text-navy-100/60 sm:flex-row">
+      <div className="border-t border-line">
+        <div className="container-app flex flex-col items-center justify-between gap-2 py-5 text-center text-xs text-muted sm:flex-row">
           <p>
             © {year} {PLATFORM_NAME} — جميع الحقوق محفوظة.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-semibold">
             {LEGAL_LINKS.map((link) => (
-              <Link key={link.to} to={link.to} className="text-navy-100/70 transition-colors hover:text-gold-300">
+              <Link key={link.to} to={link.to} className="text-muted transition-colors hover:text-gold-700 dark:text-gold-300">
                 {link.label}
               </Link>
             ))}

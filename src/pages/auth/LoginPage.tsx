@@ -106,20 +106,20 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-[calc(100vh-5rem)] lg:grid-cols-12">
-      <div className="hero-bg hidden flex-col justify-between p-10 text-white lg:col-span-5 lg:flex xl:p-14">
+      <div className="hero-bg hidden flex-col justify-between p-10 text-fg lg:col-span-5 lg:flex xl:p-14">
         <div>
           <div className="flex items-center gap-3">
             <BrandMark className="h-11 w-11" />
             <span className="text-2xl font-extrabold">{PLATFORM_NAME}</span>
           </div>
-          <h1 className="mt-12 text-3xl font-black leading-snug text-white xl:text-4xl">أهلاً بعودتك إلى منصتك</h1>
-          <p className="mt-4 max-w-md text-base leading-relaxed text-navy-100/85">
+          <h1 className="mt-12 text-3xl font-black leading-snug text-fg xl:text-4xl">أهلاً بعودتك إلى منصتك</h1>
+          <p className="mt-4 max-w-md text-base leading-relaxed text-muted">
             تابع محاضراتك من حيث توقفت، راجع نتائج امتحاناتك، وشاهد ترتيبك بين زملائك.
           </p>
         </div>
-        <div className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-gold-300" aria-hidden />
-          <p className="text-xs leading-relaxed text-navy-100/80">
+        <div className="flex items-start gap-3 rounded-2xl border border-line bg-surface-2 p-4">
+          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-gold-700 dark:text-gold-300" aria-hidden />
+          <p className="text-xs leading-relaxed text-muted">
             حسابك محمي ومربوط بجهاز واحد فقط. لو دخلت من جهاز تاني الحساب مش هيفتح عليه، ولازم المستر يعمل «إعادة تعيين الجهاز» من صفحة الطلاب عشان تدخل من الجهاز الجديد.
           </p>
         </div>
