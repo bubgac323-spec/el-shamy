@@ -5,6 +5,13 @@ import { generateVerificationCode } from '@/lib/phone-verification';
 import type { AppUser, Grade } from '@/types/models';
 import type { Unsubscribe } from '@/lib/db/types';
 
+
+/** خطأ صلاحيات من Firestore (القواعد ما سمحتش بالقراءة/الكتابة) */
+function isPermissionDenied(error: unknown): boolean {
+  const code = (error as { code?: unknown })?.code;
+  return typeof code === 'string' && (code === 'permission-denied' || code === 'firestore/permission-denied');
+}
+
 const { db } = backend;
 
 export interface ProfileInput {
@@ -184,12 +191,20 @@ export async function claimPhone(uid: string, phone: string): Promise<void> {
   const normalized = normalizePhone(phone);
   if (!normalized) return;
   const ref = db.doc(`phones/${normalized}`);
-  await db.runTransaction(async (tx) => {
-    const snap = await tx.get<{ uid?: string }>(ref);
-    const owner = snap.data()?.uid;
-    if (owner && owner !== uid) throw new PhoneTakenError();
-    if (!owner) tx.set(ref, { uid, phone: normalized, createdAt: db.serverTimestamp() });
-  });
+  try {
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get<{ uid?: string }>(ref);
+      const owner = snap.data()?.uid;
+      if (owner && owner !== uid) throw new PhoneTakenError();
+      if (!owner) tx.set(ref, { uid, phone: normalized, createdAt: db.serverTimestamp() });
+    });
+  } catch (error) {
+    if (error instanceof PhoneTakenError) throw error;
+    // قواعد الحجز لسه ما اتنشرتش على المشروع: بنكمل عادي بدل ما نمنع التسجيل،
+    // والحجز بيتفعّل تلقائياً أول ما القواعد تتنشر.
+    if (isPermissionDenied(error)) return;
+    throw error;
+  }
 }
 
 /** تحرير الرقم القديم لما الطالب يغيّر رقمه */

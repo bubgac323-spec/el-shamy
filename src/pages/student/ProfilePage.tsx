@@ -39,7 +39,7 @@ export default function ProfilePage() {
     }
     void ensureVerificationCode(profile.uid)
       .then(setVerifyCode)
-      .catch(() => undefined);
+      .catch(() => setVerifyCode(''));
   }, [profile]);
 
   const {
@@ -191,7 +191,9 @@ export default function ProfilePage() {
                 </p>
               </>
             ) : (
-              <p className="mt-3 text-sm text-muted">جاري تجهيز كود التأكيد…</p>
+              <p className="mt-3 text-sm text-muted">
+                تأكيد الرقم على واتساب هيتفعّل بعد ما قواعد المشروع تتحدّث من لوحة Firebase.
+              </p>
             )}
           </>
         )}
