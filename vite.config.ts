@@ -23,7 +23,9 @@ export default defineConfig({
           'assets/icons-*.js',
           'assets/utils-*.js',
         ],
-        navigateFallback: '/index.html',
+        // مفيش fallback من الكاش للتنقل: الصفحة بتيجي من الشبكة (NetworkFirst تحت)،
+        // عشان الزائر ما يعلقش على نسخة قديمة بتشاور على ملفات اتشالت.
+        navigateFallback: null,
         navigateFallbackDenylist: [/^\/__\//, /^\/api\//],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
