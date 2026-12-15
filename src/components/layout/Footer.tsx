@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
-import { Camera, Globe, Mail, MessageCircle, Music2, Phone, Send, Tv } from 'lucide-react';
+import { Mail } from 'lucide-react';
 import { Logo } from './Logo';
-import { normalizeWhatsapp } from '@/lib/utils';
+import { contactItems, extraItems, type ContactItem } from './contact-links';
 import { PLATFORM_NAME } from '@/lib/constants';
 import type { SiteSettings } from '@/types/models';
 
@@ -19,12 +19,6 @@ const LEGAL_LINKS = [
 ];
 
 const DEVELOPER_WHATSAPP = 'https://wa.me/201012019938';
-
-/** رابط واتساب من الرقم المحفوظ في الإعدادات (رقم محلي أو دولي) */
-function whatsappHref(value: string): string {
-  const digits = normalizeWhatsapp(value);
-  return digits ? `https://wa.me/${digits}` : '';
-}
 
 /** سطر حقوق التطوير — يظهر في الفوتر الكامل والمختصر */
 function DeveloperCredit({ onDark }: { onDark: boolean }) {
@@ -46,15 +40,6 @@ function DeveloperCredit({ onDark }: { onDark: boolean }) {
     </p>
   );
 }
-
-type ContactItem = {
-  key: string;
-  label: string;
-  icon: typeof Phone;
-  /** رابط جاهز، أو سلسلة فاضية لما الإعداد فاضي */
-  href: string;
-  external: boolean;
-};
 
 /**
  * أيقونة تواصل واحدة: لو الإعداد مليان بقت لينك شغّال،
@@ -87,27 +72,6 @@ function ContactIcon({ item, tone }: { item: ContactItem; tone: 'dark' | 'light'
       <Icon className="h-5 w-5" aria-hidden />
     </a>
   );
-}
-
-/** الأيقونات الخمسة الأساسية: بتظهر دايماً، وبتشتغل بس لما الإعداد يتكتب */
-function contactItems(settings?: SiteSettings | null): ContactItem[] {
-  const phone = settings?.phone?.trim() ?? '';
-  const whatsapp = settings?.whatsapp?.trim() ?? '';
-  return [
-    { key: 'facebook', label: 'فيسبوك', icon: Globe, href: settings?.facebook?.trim() || '', external: true },
-    { key: 'instagram', label: 'إنستجرام', icon: Camera, href: settings?.instagram?.trim() || '', external: true },
-    { key: 'tiktok', label: 'تيك توك', icon: Music2, href: settings?.tiktok?.trim() || '', external: true },
-    { key: 'whatsapp', label: 'واتساب', icon: MessageCircle, href: whatsapp ? whatsappHref(whatsapp) : '', external: true },
-    { key: 'phone', label: 'اتصل بنا', icon: Phone, href: phone ? `tel:${phone}` : '', external: false },
-  ];
-}
-
-/** أيقونات إضافية بتظهر بس لو المستر كتبها (يوتيوب وتليجرام) */
-function extraItems(settings?: SiteSettings | null): ContactItem[] {
-  const list: ContactItem[] = [];
-  if (settings?.youtube?.trim()) list.push({ key: 'youtube', label: 'يوتيوب', icon: Tv, href: settings.youtube.trim(), external: true });
-  if (settings?.telegram?.trim()) list.push({ key: 'telegram', label: 'تليجرام', icon: Send, href: settings.telegram.trim(), external: true });
-  return list;
 }
 
 export function Footer({ settings, compact = false }: { settings?: SiteSettings | null; compact?: boolean }) {

@@ -7,18 +7,13 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardCheck,
-  Globe,
   LineChart,
-  MessageCircle,
-  Phone,
   Quote,
-  Send,
   Star,
   TrendingUp,
   Trophy,
   Users,
   Video,
-  Tv,
   Zap,
 } from 'lucide-react';
 import { ButtonLink, EmptyState, ErrorState, SectionHeader, Skeleton } from '@/components/ui';
@@ -26,6 +21,7 @@ import { CourseCard } from '@/components/course/CourseCard';
 import { Reveal } from '@/components/common/Reveal';
 import { cn, formatNumber, formatPhone } from '@/lib/utils';
 import { normalizeImageUrl } from '@/services/files';
+import { contactItems, extraItems } from '@/components/layout/contact-links';
 import type { Course, FaqItem, SiteSettings, Testimonial } from '@/types/models';
 
 /* ───────────────────────────── الإحصائيات ───────────────────────────── */
@@ -293,15 +289,20 @@ export function FaqSection({ items }: { items: FaqItem[] }) {
 /* ───────────────────────────── تواصل معنا ───────────────────────────── */
 
 export function ContactSection({ settings }: { settings: SiteSettings }) {
-  const whatsapp = settings.whatsapp.replace(/\D/g, '');
-  // كل وسيلة تظهر فقط إذا ضبطها المستر من الإعدادات — لا أرقام أو روابط افتراضية
-  const channels = [
-    settings.phone ? { href: `tel:${settings.phone}`, label: 'اتصل بنا', value: formatPhone(settings.phone), icon: Phone, external: false } : null,
-    whatsapp ? { href: `https://wa.me/${whatsapp}`, label: 'واتساب', value: 'تواصل مباشر', icon: MessageCircle, external: true } : null,
-    settings.facebook ? { href: settings.facebook, label: 'فيسبوك', value: 'صفحة المنصة', icon: Globe, external: true } : null,
-    settings.youtube ? { href: settings.youtube, label: 'يوتيوب', value: 'قناة الشرح', icon: Tv, external: true } : null,
-    settings.telegram ? { href: settings.telegram, label: 'تيليجرام', value: 'جروب الطلاب', icon: Send, external: true } : null,
-  ].filter((channel): channel is NonNullable<typeof channel> => channel !== null);
+  // نفس الخمسة اللي في الفوتر: بتظهر دايماً، وبتشتغل بس لما الإعداد يتكتب
+  const channelValues: Record<string, string> = {
+    phone: settings.phone ? formatPhone(settings.phone) : '',
+    whatsapp: 'تواصل مباشر',
+    facebook: 'صفحة المنصة',
+    instagram: 'صفحة المنصة',
+    tiktok: 'حساب المنصة',
+    youtube: 'قناة الشرح',
+    telegram: 'جروب الطلاب',
+  };
+  const channels = [...contactItems(settings), ...extraItems(settings)].map((item) => ({
+    ...item,
+    value: channelValues[item.key] ?? '',
+  }));
 
   return (
     <section id="contact" className="scroll-mt-24 pb-20 pt-4">
@@ -328,23 +329,41 @@ export function ContactSection({ settings }: { settings: SiteSettings }) {
             <div className="grid gap-3 sm:grid-cols-2 lg:col-span-6">
               {channels.map((channel) => {
                 const Icon = channel.icon;
-                return (
-                  <a
-                    key={channel.label}
-                    href={channel.href}
-                    target={channel.external ? '_blank' : undefined}
-                    rel={channel.external ? 'noopener noreferrer' : undefined}
-                    className="flex items-center gap-3 rounded-2xl border border-line bg-surface-2 p-4 transition-all hover:-translate-y-0.5 hover:border-gold-400/50 hover:bg-gold-500/10"
-                  >
+                const inner = (
+                  <>
                     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold-500/20 text-gold-700 dark:text-gold-300">
                       <Icon className="h-5 w-5" aria-hidden />
                     </span>
                     <span className="min-w-0">
                       <span className="block text-sm font-bold text-fg">{channel.label}</span>
-                      <span className="block truncate text-xs text-muted" dir="ltr">
-                        {channel.value}
-                      </span>
+                      {channel.href ? (
+                        <span className="block truncate text-xs text-muted" dir="ltr">
+                          {channel.value}
+                        </span>
+                      ) : null}
                     </span>
+                  </>
+                );
+                const shell =
+                  'flex min-h-[64px] items-center gap-3 rounded-2xl border border-line bg-surface-2 p-4';
+
+                if (!channel.href) {
+                  return (
+                    <span key={channel.key} className={shell} aria-label={`${channel.label} — لسه مش متاح`}>
+                      {inner}
+                    </span>
+                  );
+                }
+                return (
+                  <a
+                    key={channel.key}
+                    href={channel.href}
+                    target={channel.external ? '_blank' : undefined}
+                    rel={channel.external ? 'noopener noreferrer' : undefined}
+                    aria-label={channel.label}
+                    className={`${shell} transition-all hover:-translate-y-0.5 hover:border-gold-400/50 hover:bg-gold-500/10`}
+                  >
+                    {inner}
                   </a>
                 );
               })}
