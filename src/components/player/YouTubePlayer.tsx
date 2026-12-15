@@ -724,11 +724,16 @@ export function YouTubePlayer({
         return;
       }
       const width = mount.clientWidth;
-      if (width <= 0) return;
+      const height = mount.clientHeight;
+      if (width <= 0 || height <= 0) return;
+      // في ملء الشاشة تصير الحاوية أطول من 16:9، فنوسّط الفيديو بدل ما يتزق لفوق
+      const scale = Math.min(width / HIGH_QUALITY_WIDTH, height / HIGH_QUALITY_HEIGHT);
+      const offsetX = (width - HIGH_QUALITY_WIDTH * scale) / 2;
+      const offsetY = (height - HIGH_QUALITY_HEIGHT * scale) / 2;
       iframe.style.width = `${HIGH_QUALITY_WIDTH}px`;
       iframe.style.height = `${HIGH_QUALITY_HEIGHT}px`;
       iframe.style.transformOrigin = 'top left';
-      iframe.style.transform = `scale(${width / HIGH_QUALITY_WIDTH})`;
+      iframe.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
     };
 
     apply();
