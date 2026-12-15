@@ -16,7 +16,15 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { fetchCourseBundle, getCourseBundle, getLectureSecret } from '@/services/courses';
-import { getCourseLectureProgress, saveWatchProgress } from '@/services/progress';
+import {
+  countReachedMilestones,
+  getCourseLectureProgress,
+  readLocalWatch,
+  saveCourseProgress,
+  saveLectureProgress,
+  watchMilestones,
+  writeLocalWatch,
+} from '@/services/progress';
 import { getExamByLecture, getExamProgress } from '@/services/exams';
 import { getMySubscriptions, isSubscriptionActive } from '@/services/subscriptions';
 import { FIRST_SAVE_MAX_SECONDS, LECTURE_COMPLETE_PERCENT } from '@/lib/constants';
@@ -52,9 +60,12 @@ export default function LecturePlayerPage() {
   const firstSavePending = useRef(false);
   /** آخر مرة ظهر فيها تنبيه فشل الحفظ — لتفادي تكرار التنبيه كل 10 ثوانٍ */
   const lastSaveErrorAt = useRef(0);
+  /** حالة الحفظ على السيرفر: آخر مرحلة اتكتبت، وحفظ أول متأخر لو حصل */
+  const saveState = useRef({ reached: -1, pace: null as { base: number; at: number } | null, inFlight: false });
 
   useEffect(() => {
     firstSavePending.current = false;
+    saveState.current = { reached: -1, pace: null, inFlight: false };
   }, [lectureId]);
 
   const { data, loading, error, reload } = useAsync<PlayerData | null>(async () => {
@@ -121,32 +132,71 @@ export default function LecturePlayerPage() {
       // تقدّم المشاهدة يُحفظ للمشتركين فقط (المعاينة المجانية لا تُحتسب)
       if (!profile || !data || !data.enrolled) return;
       const saved = data.progress[lectureId];
-      const isFirstSave = !saved && !firstSavePending.current;
-      const current = isFirstSave ? Math.min(payload.watchedSeconds, FIRST_SAVE_MAX_SECONDS) : payload.watchedSeconds;
-      const watchedSeconds = Math.max(current, saved?.watchedSeconds ?? 0);
+      const local = readLocalWatch(profile.uid, lectureId);
+      const watchedSeconds = Math.max(payload.watchedSeconds, saved?.watchedSeconds ?? 0, local?.watchedSeconds ?? 0);
       const percent = payload.duration > 0 ? Math.min(100, Math.round((watchedSeconds / payload.duration) * 100)) : 0;
       setLivePercent(percent);
 
-      const othersCompleted = Object.values(data.progress).filter((item) => item.lectureId !== lectureId && item.completed).length;
-      const thisCompleted = percent >= LECTURE_COMPLETE_PERCENT;
-
-      void saveWatchProgress({
-        uid: profile.uid,
+      // 1) الموضع الدقيق على جهاز الطالب — من غير أي كتابة على السيرفر
+      writeLocalWatch(profile.uid, {
         courseId,
         lectureId,
         watchedSeconds,
         lastPosition: payload.position,
         duration: payload.duration,
-        completedLectures: othersCompleted + (thisCompleted ? 1 : 0),
+        updatedAt: Date.now(),
+      });
+
+      // 2) السيرفر: أول حفظ، وبعد كده عند كل مرحلة (كل 10% + نسبة فتح الامتحان)
+      const milestones = watchMilestones(payload.duration, data.exam?.minWatchPercent ?? null);
+      if (saveState.current.reached < 0) {
+        saveState.current.reached = countReachedMilestones(milestones, saved?.watchedSeconds ?? 0);
+      }
+      const reached = countReachedMilestones(milestones, watchedSeconds);
+      const creating = !saved && !firstSavePending.current;
+      const due = creating || reached > saveState.current.reached || saveState.current.pace !== null;
+      if (!due || saveState.current.inFlight) return;
+
+      // قاعدة Firestore: أول مستند ما يتعدّاش 10 دقائق مشاهدة
+      const target = creating ? Math.min(watchedSeconds, FIRST_SAVE_MAX_SECONDS) : watchedSeconds;
+      if (creating && watchedSeconds > FIRST_SAVE_MAX_SECONDS) {
+        saveState.current.pace = { base: target, at: Date.now() };
+      }
+      // لو أول حفظ اتأخر (الشبكة قطعت)، منكتبش زيادة أكبر من الزمن اللي عدّى فعلاً
+      const pace = saveState.current.pace;
+      const written = pace ? Math.min(watchedSeconds, Math.round(pace.base + (Date.now() - pace.at) / 1000)) : target;
+      const writtenPercent = payload.duration > 0 ? Math.min(100, Math.round((written / payload.duration) * 100)) : 0;
+      const completedOnServer = writtenPercent >= LECTURE_COMPLETE_PERCENT;
+      const othersCompleted = Object.values(data.progress).filter((item) => item.lectureId !== lectureId && item.completed).length;
+      const input = {
+        uid: profile.uid,
+        courseId,
+        lectureId,
+        watchedSeconds: written,
+        lastPosition: payload.position,
+        duration: payload.duration,
+        completedLectures: othersCompleted + (completedOnServer ? 1 : 0),
         totalLectures: data.lectures.length,
-      })
+      };
+
+      saveState.current.inFlight = true;
+      void saveLectureProgress(input)
         .then(() => {
           firstSavePending.current = true;
+          saveState.current.reached = Math.max(saveState.current.reached, countReachedMilestones(milestones, written));
+          if (saveState.current.pace && written >= watchedSeconds) saveState.current.pace = null;
+          // شريط إتمام الكورس يُكتب مرة واحدة لما المحاضرة تكتمل
+          if (completedOnServer && !saved?.completed) {
+            void saveCourseProgress(input).catch(() => undefined);
+          }
         })
         .catch((err: unknown) => {
           if (Date.now() - lastSaveErrorAt.current < 60_000) return;
           lastSaveErrorAt.current = Date.now();
           toast.error(getErrorMessage(err, 'تعذّر حفظ موضع المشاهدة. تحقق من اتصالك بالإنترنت.'));
+        })
+        .finally(() => {
+          saveState.current.inFlight = false;
         });
     },
     [profile, data, courseId, lectureId, toast],
@@ -186,11 +236,21 @@ export default function LecturePlayerPage() {
 
   const { course, sections, lectures, lecture, secret, progress, exam, examProgress, enrolled, canWatch } = data;
   const lectureProgress = progress[lectureId];
+  const localWatch = profile ? readLocalWatch(profile.uid, lectureId) : null;
   const savedPercent = lectureProgress?.percent ?? 0;
-  const watchedPercent = Math.max(savedPercent, livePercent ?? 0);
+  const localPercent =
+    localWatch && localWatch.duration > 0
+      ? Math.min(100, Math.round((localWatch.watchedSeconds / localWatch.duration) * 100))
+      : 0;
+  // العرض: الأحدث بين السيرفر والجهاز والجلسة الحالية
+  const watchedPercent = Math.max(savedPercent, localPercent, livePercent ?? 0);
+  // فتح الامتحان يتحقق من السيرفر فقط (القواعد هي الحكم) + الجلسة الحالية
+  const serverPercent = Math.max(savedPercent, livePercent ?? 0);
+  const resumePosition = Math.max(lectureProgress?.lastPosition ?? 0, localWatch?.lastPosition ?? 0);
+  const resumeWatchedSeconds = Math.max(lectureProgress?.watchedSeconds ?? 0, localWatch?.watchedSeconds ?? 0);
   const prevLecture = currentIndex > 0 ? lectures[currentIndex - 1] : null;
   const nextLecture = currentIndex >= 0 && currentIndex < lectures.length - 1 ? lectures[currentIndex + 1] : null;
-  const examUnlocked = exam ? watchedPercent >= exam.minWatchPercent : false;
+  const examUnlocked = exam ? serverPercent >= exam.minWatchPercent : false;
   const attemptsLeft = exam ? Math.max(0, exam.attemptsAllowed - (examProgress?.attemptsUsed ?? 0)) : 0;
 
   return (
@@ -223,8 +283,8 @@ export default function LecturePlayerPage() {
               videoId={secret.videoId}
               title={lecture.title}
               watermarkText={`${profile?.name ?? ''} — ${formatPhone(profile?.phone ?? '')}`}
-              initialPosition={lectureProgress?.lastPosition ?? 0}
-              initialWatchedSeconds={lectureProgress?.watchedSeconds ?? 0}
+              initialPosition={resumePosition}
+              initialWatchedSeconds={resumeWatchedSeconds}
               onProgress={handleProgress}
               onReady={handleReady}
             />

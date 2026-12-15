@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getMySubscriptions, isSubscriptionActive, subscribeMySubscriptions } from '@/services/subscriptions';
-import { getMyCourseProgress, getWatchState } from '@/services/progress';
+import { getLastWatchPosition, getMyCourseProgress } from '@/services/progress';
 import { getCourseBundle } from '@/services/courses';
 import { getMyRank } from '@/services/leaderboard';
 import { subscribeMyPaymentRequests } from '@/services/payments';
@@ -26,7 +26,8 @@ import { RedeemCodeCard } from '@/components/student/RedeemCodeCard';
 import { CourseCompletionBar } from '@/components/student/CourseCompletionBar';
 import { GRADE_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '@/lib/constants';
 import { courseImageUrl, daysRemaining, formatDate, formatDuration, formatNumber, formatRelativeTime } from '@/lib/utils';
-import type { CourseBundle, CourseProgress, ExamAttempt, PaymentRequest, Subscription, WatchState } from '@/types/models';
+import type { CourseBundle, CourseProgress, ExamAttempt, PaymentRequest, Subscription } from '@/types/models';
+import type { LastWatchPosition } from '@/services/progress';
 
 interface CourseCardData {
   subscription: Subscription;
@@ -43,7 +44,7 @@ interface DashboardData {
    * التحميل كله بنعرضها كارت صغير «هذا الكورس لم يعد متاحاً» بدون رابط.
    */
   missingCourses: Subscription[];
-  watch: WatchState | null;
+  watch: LastWatchPosition | null;
   watchBundle: CourseBundle | null;
   completedLectures: number;
   points: number;
@@ -62,7 +63,7 @@ export default function DashboardPage() {
     const [subscriptions, progressList, watch, pendingAttempts] = await Promise.all([
       getMySubscriptions(profile.uid),
       getMyCourseProgress(profile.uid),
-      getWatchState(profile.uid),
+      getLastWatchPosition(profile.uid),
       getPendingAttempts(profile.uid),
     ]);
     const active = subscriptions.filter(isSubscriptionActive);

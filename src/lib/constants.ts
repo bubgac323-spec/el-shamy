@@ -93,6 +93,11 @@ export const EXAM_SUBMIT_GRACE_MINUTES = 10;
 /** نسبة المشاهدة التي تُحتسب عندها المحاضرة مكتملة */
 export const LECTURE_COMPLETE_PERCENT = 90;
 export const PROGRESS_SAVE_INTERVAL_SECONDS = 10;
+/**
+ * الحفظ على السيرفر بقى بالمراحل: كل 10% من مدة المحاضرة، بدل كل 10 ثوانٍ.
+ * الموضع الدقيق للمشاهدة يتحفظ على جهاز الطالب نفسه.
+ */
+export const WATCH_SAVE_PERCENT_STEP = 10;
 /** أقصى وقت مشاهدة في أول حفظ لتقدّم المحاضرة (مطابق لقاعدة Firestore) */
 export const FIRST_SAVE_MAX_SECONDS = 10 * 60;
 export const WATERMARK_MIN_SECONDS = 20;
@@ -167,4 +172,6 @@ export const STORAGE_KEYS = {
   playerMuted: 'el-shamy:player-muted',
   playerSpeed: 'el-shamy:player-speed',
   playerRotateTip: 'el-shamy:player-rotate-tip',
+  watchPrefix: 'el-shamy:watch:',
+  watchLast: 'el-shamy:watch-last:',
 } as const;
