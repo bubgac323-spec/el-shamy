@@ -1,6 +1,19 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 
+/** مفتاح آخر إعادة تحميل تلقائية بسبب ملف ناقص بعد نشر جديد */
+const CHUNK_RELOAD_KEY = 'el-shamy:chunk-reload-at';
+/** لو رجع نفس الخطأ خلال المدة دي يبقى إعادة التحميل مش بتحل، فنعرض الرسالة */
+const CHUNK_RELOAD_WINDOW_MS = 30_000;
+
+/** خطأ تحميل ملف من الإصدار القديم بعد ما اتنشر إصدار جديد: أسماء الملفات القديمة بقت مش موجودة */
+function isChunkLoadError(error: Error): boolean {
+  const text = `${error.name} ${error.message}`;
+  return /ChunkLoadError|Loading chunk|dynamically imported module|Importing a module script failed/i.test(
+    text,
+  );
+}
+
 interface ErrorBoundaryState {
   hasError: boolean;
   message: string;
@@ -16,6 +29,27 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBound
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error('[ErrorBoundary]', error, info.componentStack);
+    this.reloadOnceOnChunkError(error, info);
+  }
+
+  /**
+   * لو الصفحة المفتوحة قديمة وملفاتها اتمسحت بعد نشر جديد، إعادة تحميل واحدة بتحل المشكلة.
+   * بنعملها مرة واحدة بس: لو الخطأ رجع خلال نص دقيقة بنعرض الرسالة بدل ما ندخل في حلقة تحميل.
+   */
+  private reloadOnceOnChunkError(error: Error, info: ErrorInfo): void {
+    // Vite بيرمي TypeError على default لما ملف الـ lazy ما يوصلش
+    const lazyChunkCrash = /reading 'default'/i.test(error.message) && /Lazy/.test(info.componentStack ?? '');
+    if (!isChunkLoadError(error) && !lazyChunkCrash) return;
+
+    try {
+      const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) ?? 0);
+      if (last && Date.now() - last < CHUNK_RELOAD_WINDOW_MS) return;
+      sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+    } catch {
+      // مفيش sessionStorage (وضع خاص مثلاً): منعملش تحميل تلقائي عشان ما نعملش حلقة
+      return;
+    }
+    window.location.reload();
   }
 
   render(): ReactNode {
