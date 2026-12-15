@@ -122,6 +122,16 @@ function docSnapshot<T>(
   };
 }
 
+/* عدّاد قراءات Firestore — للقياس فقط، لا يؤثر على السلوك */
+type ReadLog = { kind: string; path: string; n: number };
+function countReads(kind: string, path: string, n: number) {
+  if (typeof window === 'undefined') return;
+  const w = window as unknown as { __fsReads?: { total: number; log: ReadLog[] } };
+  if (!w.__fsReads) w.__fsReads = { total: 0, log: [] };
+  w.__fsReads.total += n;
+  w.__fsReads.log.push({ kind, path, n });
+}
+
 export const db: Db = {
   Timestamp: FirestoreTimestamp,
 
@@ -139,14 +149,17 @@ export const db: Db = {
     return { path: collectionRef.path, constraints };
   },
 
+
   async getDoc<T = DocData>(ref: DocRef): Promise<DocSnapshot<T>> {
     const snap = await getDoc(doc(firestore, ref.path));
+    countReads('doc', ref.path, snap.exists() ? 1 : 0);
     return docSnapshot<T>(ref.path, snap);
   },
 
   async getDocs<T = DocData>(q: QueryRef): Promise<QuerySnapshot<T>> {
     const built = query(collection(firestore, q.path), ...toConstraints(q.constraints));
     const snap = await getDocs(built);
+    countReads('query', q.path, snap.docs.length);
     const docs = snap.docs.map((d) => docSnapshot<T>(d.ref.path, d));
     return { docs, size: docs.length, empty: docs.length === 0 };
   },
@@ -176,7 +189,10 @@ export const db: Db = {
     if (isDocRef(target)) {
       return onSnapshot(
         doc(firestore, target.path),
-        (snap) => next(docSnapshot<T>(target.path, snap)),
+        (snap) => {
+          countReads('listen-doc', target.path, snap.exists() ? 1 : 0);
+          next(docSnapshot<T>(target.path, snap));
+        },
         (err) => error?.(err),
       );
     }
@@ -184,6 +200,7 @@ export const db: Db = {
     return onSnapshot(
       built,
       (snap) => {
+        countReads('listen-query', target.path, snap.docs.length);
         const docs = snap.docs.map((d) => docSnapshot<T>(d.ref.path, d));
         next({ docs, size: docs.length, empty: docs.length === 0 });
       },
