@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Layers, PlayCircle } from 'lucide-react';
 import { Badge } from '@/components/ui';
 import { GRADE_SHORT_LABEL } from '@/lib/constants';
-import { courseImageUrl, formatCurrency, formatLectures, formatSections } from '@/lib/utils';
+import { courseImageUrl, formatCurrency, formatLectures, formatSections, isFreeCourse } from '@/lib/utils';
 import { subscriptionDurationLabel } from '@/services/subscriptions';
 import type { Course } from '@/types/models';
 
@@ -45,7 +45,11 @@ export function CourseCard({ course }: { course: Course }) {
 
         <div className="mt-auto flex items-end justify-between gap-3 border-t border-line pt-4">
           <div>
-            <p className="text-xl font-black tabular text-fg">{formatCurrency(course.price)}</p>
+            {isFreeCourse(course.price) ? (
+              <p className="text-xl font-black text-emerald-600 dark:text-emerald-400">مجاني</p>
+            ) : (
+              <p className="text-xl font-black tabular text-fg">{formatCurrency(course.price)}</p>
+            )}
             <p className="text-[11px] text-muted">{subscriptionDurationLabel(course)}</p>
           </div>
           <span className="inline-flex items-center gap-1 text-sm font-bold text-gold-700 transition-transform group-hover:-translate-x-1 dark:text-gold-300">

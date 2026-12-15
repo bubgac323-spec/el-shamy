@@ -23,7 +23,7 @@ import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Alert, Badge, Button, ButtonLink, EmptyState, ErrorState, PageLoader, Skeleton } from '@/components/ui';
 import { GRADE_SHORT_LABEL } from '@/lib/constants';
-import { courseImageUrl, formatCurrency, formatDate, formatLectures, formatSections, formatVideoDuration } from '@/lib/utils';
+import { courseImageUrl, formatCurrency, formatDate, formatLectures, formatSections, formatVideoDuration, isFreeCourse } from '@/lib/utils';
 import { isUnavailableError } from '@/lib/errors';
 import type { Course, CourseProgress, CourseSection, Exam, Lecture, Subscription } from '@/types/models';
 
@@ -148,6 +148,7 @@ export default function CourseDetailPage() {
   const enrolled = isAdmin || isSubscriptionActive(subscription);
   const expired = subscription !== null && !isSubscriptionActive(subscription);
   const firstLectureId = lectures[0]?.id ?? '';
+  const isFree = isFreeCourse(course.price);
 
   const handleSubscribe = () => {
     if (!profile) {
@@ -198,7 +199,7 @@ export default function CourseDetailPage() {
                 </>
               ) : (
                 <Button variant="gold" size="lg" onClick={handleSubscribe} icon={<Sparkles className="h-5 w-5" aria-hidden />}>
-                  اشترك الآن — {formatCurrency(course.price)}
+                  {isFree ? 'اشترك الآن' : `اشترك الآن — ${formatCurrency(course.price)}`}
                 </Button>
               )}
             </div>
@@ -340,8 +341,12 @@ export default function CourseDetailPage() {
         {/* الشريط الجانبي */}
         <aside className="space-y-5 lg:col-span-4">
           <div className="card sticky top-24 p-5 sm:p-6">
-            <p className="text-xs font-semibold text-muted">سعر الاشتراك</p>
-            <p className="mt-1 text-3xl font-black tabular text-fg">{formatCurrency(course.price)}</p>
+            <p className="text-xs font-semibold text-muted">{isFree ? 'الاشتراك' : 'سعر الاشتراك'}</p>
+            {isFree ? (
+              <p className="mt-1 text-3xl font-black text-emerald-600 dark:text-emerald-400">مجاني</p>
+            ) : (
+              <p className="mt-1 text-3xl font-black tabular text-fg">{formatCurrency(course.price)}</p>
+            )}
             <p className="mt-1 text-xs text-muted">{subscriptionDurationLabel(course)}</p>
 
             <ul className="mt-5 space-y-2.5 text-sm">
@@ -377,9 +382,11 @@ export default function CourseDetailPage() {
               )}
             </div>
 
-            <p className="mt-4 text-xs leading-relaxed text-muted">
-              بعد التحويل عبر فودافون كاش أو إنستاباي، أرفق صورة الإيصال وسيتم تفعيل الكورس فور المراجعة.
-            </p>
+            {!isFree && (
+              <p className="mt-4 text-xs leading-relaxed text-muted">
+                بعد التحويل عبر فودافون كاش أو إنستاباي، أرفق صورة الإيصال وسيتم تفعيل الكورس فور المراجعة.
+              </p>
+            )}
           </div>
         </aside>
       </div>

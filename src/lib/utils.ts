@@ -39,6 +39,11 @@ export function formatCurrency(amount: number): string {
   return currencyFormatter.format(amount);
 }
 
+/** كورس مجاني: السعر صفر أو أقل — يظهر «مجاني» بدل السعر وتُخفى نصوص الدفع */
+export function isFreeCourse(price: number | null | undefined): boolean {
+  return (price ?? 0) <= 0;
+}
+
 export function formatNumber(value: number): string {
   return numberFormatter.format(value);
 }
