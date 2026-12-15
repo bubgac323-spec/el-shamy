@@ -22,53 +22,34 @@ export const GRADES: Array<{ value: Grade; label: string; short: string }> = [
   { value: 'prep3', label: 'الصف الثالث الإعدادي', short: 'تالتة إعدادي' },
 ];
 
-/** القيم اللي بتتقبل في الفورمات: الصفوف التسعة + الثلاثة القديمة (ثانوي) */
-export const GRADE_VALUES: Grade[] = [
-  'p1',
-  'p2',
-  'p3',
-  'p4',
-  'p5',
-  'p6',
-  'prep1',
-  'prep2',
-  'prep3',
-  'first',
-  'second',
-  'third',
+/** الصفوف الثانوية القديمة: موجودة في الداتا القديمة، بتتقرأ بس ومش بتتعرض في الاختيارات */
+const LEGACY_GRADES: Array<{ value: CourseGrade; label: string; short: string }> = [
+  { value: 'first', label: 'الصف الأول الثانوي', short: 'أولى ثانوي' },
+  { value: 'second', label: 'الصف الثاني الثانوي', short: 'تانية ثانوي' },
+  { value: 'third', label: 'الصف الثالث الثانوي', short: 'تالتة ثانوي' },
 ];
 
-export const GRADE_LABEL: Record<CourseGrade, string> = {
-  p1: 'الصف الأول الابتدائي',
-  p2: 'الصف الثاني الابتدائي',
-  p3: 'الصف الثالث الابتدائي',
-  p4: 'الصف الرابع الابتدائي',
-  p5: 'الصف الخامس الابتدائي',
-  p6: 'الصف السادس الابتدائي',
-  prep1: 'الصف الأول الإعدادي',
-  prep2: 'الصف الثاني الإعدادي',
-  prep3: 'الصف الثالث الإعدادي',
-  first: 'الصف الأول الثانوي',
-  second: 'الصف الثاني الثانوي',
-  third: 'الصف الثالث الثانوي',
-  all: 'كل الصفوف',
-};
+/** مصدر واحد لكل أسماء الصفوف: التسعة + القديمة + "كل الصفوف" */
+const GRADE_META: Array<{ value: CourseGrade; label: string; short: string }> = [
+  ...GRADES,
+  ...LEGACY_GRADES,
+  { value: 'all', label: 'كل الصفوف', short: 'كل الصفوف' },
+];
 
-export const GRADE_SHORT_LABEL: Record<CourseGrade, string> = {
-  p1: 'أولى ابتدائي',
-  p2: 'تانية ابتدائي',
-  p3: 'تالتة ابتدائي',
-  p4: 'رابعة ابتدائي',
-  p5: 'خامسة ابتدائي',
-  p6: 'سادسة ابتدائي',
-  prep1: 'أولى إعدادي',
-  prep2: 'تانية إعدادي',
-  prep3: 'تالتة إعدادي',
-  first: 'أولى ثانوي',
-  second: 'تانية ثانوي',
-  third: 'تالتة ثانوي',
-  all: 'كل الصفوف',
-};
+/** القيم اللي بتتقبل في الفورمات: الصفوف التسعة + الثلاثة القديمة (ثانوي) */
+export const GRADE_VALUES: Grade[] = GRADE_META.filter((item) => item.value !== 'all').map(
+  (item) => item.value as Grade,
+);
+
+/** الاسم الكامل، زي "الصف الأول الابتدائي" */
+export const GRADE_LABEL: Record<CourseGrade, string> = Object.fromEntries(
+  GRADE_META.map((item) => [item.value, item.label]),
+) as Record<CourseGrade, string>;
+
+/** الاسم المختصر، زي "أولى ابتدائي" */
+export const GRADE_SHORT_LABEL: Record<CourseGrade, string> = Object.fromEntries(
+  GRADE_META.map((item) => [item.value, item.short]),
+) as Record<CourseGrade, string>;
 
 export const GOVERNORATES = [
   'القاهرة',
