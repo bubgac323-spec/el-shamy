@@ -384,7 +384,7 @@ export default function CourseDetailPage() {
 
             {!isFree && (
               <p className="mt-4 text-xs leading-relaxed text-muted">
-                بعد التحويل عبر فودافون كاش أو إنستاباي، أرفق صورة الإيصال وسيتم تفعيل الكورس فور المراجعة.
+                يتم الاشتراك بالتحويل من صفحة الدفع مع رفع صورة الإيصال، ويُفعَّل الكورس بعد المراجعة.
               </p>
             )}
           </div>
