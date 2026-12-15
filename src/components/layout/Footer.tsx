@@ -45,18 +45,15 @@ function DeveloperCredit({ onDark }: { onDark: boolean }) {
  * أيقونة تواصل واحدة: لو الإعداد مليان بقت لينك شغّال،
  * ولو فاضي تفضل ظاهرة بنفس الشكل لكن مش بتعمل أي حاجة عند الضغط.
  */
-function ContactIcon({ item, tone }: { item: ContactItem; tone: 'dark' | 'light' }) {
+function ContactIcon({ item }: { item: ContactItem }) {
   const Icon = item.icon;
   const base =
-    'grid h-11 w-11 place-items-center rounded-xl border transition-all ' +
-    (tone === 'dark'
-      ? 'border-line bg-surface-2 text-gold-700 hover:border-gold-500/60 hover:bg-gold-500/10 dark:border-line dark:bg-surface-2 dark:text-gold-300'
-      : 'border-line bg-surface-2 text-gold-700 hover:border-gold-500/60 hover:bg-gold-500/10 dark:border-line dark:bg-surface-2 dark:text-gold-300');
+    'grid h-12 w-12 place-items-center rounded-xl border border-line bg-surface-2 text-gold-700 transition-all hover:border-gold-500/60 hover:bg-gold-500/10 dark:text-gold-300';
 
   if (!item.href) {
     return (
       <span className={base} aria-label={`${item.label} — لسه مش متاح`} title={item.label}>
-        <Icon className="h-5 w-5" aria-hidden />
+        <Icon className="h-[22px] w-[22px]" />
       </span>
     );
   }
@@ -69,7 +66,7 @@ function ContactIcon({ item, tone }: { item: ContactItem; tone: 'dark' | 'light'
       title={item.label}
       className={base}
     >
-      <Icon className="h-5 w-5" aria-hidden />
+      <Icon className="h-[22px] w-[22px]" />
     </a>
   );
 }
@@ -96,7 +93,7 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
           <DeveloperCredit onDark={false} />
           <div className="flex items-center gap-2">
             {[...contacts, ...extras].map((item) => (
-              <ContactIcon key={item.key} item={item} tone="light" />
+              <ContactIcon key={item.key} item={item} />
             ))}
           </div>
         </div>
@@ -113,9 +110,9 @@ export function Footer({ settings, compact = false }: { settings?: SiteSettings 
             {settings?.heroSubtitle ??
               'منصة تعليمية متكاملة: محاضرات مسجّلة، امتحانات إلكترونية، ومتابعة مستمرة.'}
           </p>
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+          <div className="mt-5 flex flex-wrap items-center gap-3">
             {[...contacts, ...extras].map((item) => (
-              <ContactIcon key={item.key} item={item} tone="dark" />
+              <ContactIcon key={item.key} item={item} />
             ))}
           </div>
         </div>

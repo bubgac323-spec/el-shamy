@@ -1,11 +1,13 @@
-import { Camera, Globe, MessageCircle, Music2, Phone, Send, Tv } from 'lucide-react';
+import { Send, Tv } from 'lucide-react';
+import { FacebookMark, InstagramMark, PhoneMark, TikTokMark, WhatsAppMark } from './brand-marks';
 import { normalizeWhatsapp } from '@/lib/utils';
 import type { SiteSettings } from '@/types/models';
+import type { ComponentType } from 'react';
 
 export type ContactItem = {
   key: string;
   label: string;
-  icon: typeof Phone;
+  icon: ComponentType<{ className?: string }>;
   /** رابط جاهز، أو سلسلة فاضية لما الإعداد فاضي */
   href: string;
   external: boolean;
@@ -25,11 +27,11 @@ export function contactItems(settings?: SiteSettings | null): ContactItem[] {
   const phone = settings?.phone?.trim() ?? '';
   const whatsapp = settings?.whatsapp?.trim() ?? '';
   return [
-    { key: 'facebook', label: 'فيسبوك', icon: Globe, href: settings?.facebook?.trim() || '', external: true },
-    { key: 'instagram', label: 'إنستجرام', icon: Camera, href: settings?.instagram?.trim() || '', external: true },
-    { key: 'tiktok', label: 'تيك توك', icon: Music2, href: settings?.tiktok?.trim() || '', external: true },
-    { key: 'whatsapp', label: 'واتساب', icon: MessageCircle, href: whatsapp ? whatsappHref(whatsapp) : '', external: true },
-    { key: 'phone', label: 'اتصل بنا', icon: Phone, href: phone ? `tel:${phone}` : '', external: false },
+    { key: 'facebook', label: 'فيسبوك', icon: FacebookMark, href: settings?.facebook?.trim() || '', external: true },
+    { key: 'instagram', label: 'إنستجرام', icon: InstagramMark, href: settings?.instagram?.trim() || '', external: true },
+    { key: 'tiktok', label: 'تيك توك', icon: TikTokMark, href: settings?.tiktok?.trim() || '', external: true },
+    { key: 'whatsapp', label: 'واتساب', icon: WhatsAppMark, href: whatsapp ? whatsappHref(whatsapp) : '', external: true },
+    { key: 'phone', label: 'اتصل بنا', icon: PhoneMark, href: phone ? `tel:${phone}` : '', external: false },
   ];
 }
 

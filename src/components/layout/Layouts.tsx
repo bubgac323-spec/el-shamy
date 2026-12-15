@@ -32,11 +32,15 @@ import { cn } from '@/lib/utils';
 import { getErrorMessage } from '@/lib/errors';
 
 /** شريط الإعلان العلوي (من إعدادات المنصة) */
-function AnnouncementBar({ text }: { text: string }) {
+function AnnouncementBar({ text, plain = false }: { text: string; plain?: boolean }) {
   const [dismissed, setDismissed] = useState(false);
   if (dismissed) return null;
+  // في الصفحة الرئيسية الشريط بتدرّج لونه مميز، وفي باقي الصفحات بنفس سطح الهيدر
+  const surface = plain
+    ? 'border-b border-line bg-surface text-fg'
+    : 'bg-gradient-to-l from-gold-100 via-surface-2 to-gold-100 text-fg dark:from-navy-900 dark:via-navy-800 dark:to-navy-900 dark:text-fg';
   return (
-    <div className="bg-gradient-to-l from-gold-100 via-surface-2 to-gold-100 px-4 py-2 text-fg dark:from-navy-900 dark:via-navy-800 dark:to-navy-900 dark:text-fg">
+    <div className={`${surface} px-4 py-2`}>
       <div className="container-app flex items-center justify-between gap-3">
         <p className="flex flex-1 items-center justify-center gap-2 text-center text-xs font-semibold sm:text-sm">
           <Sparkles className="h-4 w-4 shrink-0 text-gold-700 dark:text-gold-300" aria-hidden />
@@ -57,9 +61,10 @@ function AnnouncementBar({ text }: { text: string }) {
 
 export function PublicLayout() {
   const { data: settings } = useSiteSettings();
+  const location = useLocation();
   return (
     <div className="flex min-h-screen flex-col">
-      {settings?.announcement && <AnnouncementBar text={settings.announcement} />}
+      {settings?.announcement && <AnnouncementBar text={settings.announcement} plain={location.pathname !== '/'} />}
       <Navbar />
       <main className="flex-1">
         <Suspense fallback={<PageLoader />}>
