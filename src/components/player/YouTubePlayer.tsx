@@ -1089,7 +1089,7 @@ export function YouTubePlayer({
               onActivate={focusPlayer}
               pressed={highQuality}
               className={cn(
-                'w-auto whitespace-nowrap px-2.5 text-xs font-bold',
+                'w-auto whitespace-nowrap px-1.5 text-[11px] font-bold',
                 highQuality && 'bg-gold-500/20 text-gold-300',
               )}
             >
@@ -1105,7 +1105,7 @@ export function YouTubePlayer({
                   showControls();
                 }}
                 onActivate={focusPlayer}
-                className="w-auto min-w-[3rem] px-2 text-sm font-bold tabular-nums"
+                className="w-auto min-w-[2.5rem] px-1.5 text-sm font-bold tabular-nums"
               >
                 {speed}×
               </ControlButton>
