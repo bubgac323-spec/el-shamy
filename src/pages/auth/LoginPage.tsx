@@ -6,7 +6,6 @@ import { Eye, EyeOff, LogIn, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { getAuthErrorMessage } from '@/lib/auth/types';
-import { getErrorMessage } from '@/lib/errors';
 import { isDemoMode } from '@/lib/backend';
 import { DEMO_ADMIN, DEMO_STUDENT } from '@/lib/demo/seed';
 import { login, sendPasswordReset } from '@/services/auth';
@@ -69,9 +68,8 @@ export default function LoginPage() {
         navigate(profile?.role === 'admin' ? '/admin' : '/dashboard', { replace: true });
       }
     } catch (error) {
-      const code = (error as { code?: string }).code;
-      const message = code ? getAuthErrorMessage(code) : getErrorMessage(error, 'تعذّر تسجيل الدخول. تأكد من البيانات وحاول مرة أخرى.');
-      setServerError(message);
+      // getAuthErrorMessage بيقرأ الكود من الخطأ نفسه؛ تمرير الكود كسلسلة بيرجّع الرسالة العامة
+      setServerError(getAuthErrorMessage(error));
     }
   };
 
@@ -97,8 +95,7 @@ export default function LoginPage() {
       setResetOpen(false);
       setResetEmail('');
     } catch (error) {
-      const code = (error as { code?: string }).code;
-      toast.error(code ? getAuthErrorMessage(code) : getErrorMessage(error, 'تعذّر إرسال رابط الاستعادة.'));
+      toast.error(getAuthErrorMessage(error));
     } finally {
       setResetLoading(false);
     }

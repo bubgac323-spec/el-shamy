@@ -120,7 +120,7 @@ service cloud.firestore {
         && (request.resource.data.phone.size() == 0 || request.resource.data.phone.size() == 11)
         && request.resource.data.parentPhone is string
         && (request.resource.data.parentPhone.size() == 0 || request.resource.data.parentPhone.size() == 11)
-        && (request.resource.data.grade == null || request.resource.data.grade in ['first', 'second', 'third'])
+        && (request.resource.data.grade == null || request.resource.data.grade in ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'prep1', 'prep2', 'prep3', 'first', 'second', 'third'])
         && request.resource.data.governorate is string
         && request.resource.data.deviceId is string
         && request.resource.data.createdAt == request.time
@@ -164,7 +164,7 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() >= 5
         && request.resource.data.phone is string && request.resource.data.phone.size() == 11
         && request.resource.data.parentPhone is string && request.resource.data.parentPhone.size() == 11
-        && request.resource.data.grade in ['first', 'second', 'third']
+        && request.resource.data.grade in ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'prep1', 'prep2', 'prep3', 'first', 'second', 'third']
         && request.resource.data.governorate is string
       );
 
