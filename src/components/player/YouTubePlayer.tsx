@@ -263,20 +263,20 @@ export function YouTubePlayer({
     }
   }, []);
 
+  /**
+   * التشغيل لا يقفز أبداً: زر التشغيل الكبير في المنتصف يشغّل من موضع المشغل الحالي فقط.
+   * الاستئناف من آخر موضع صار قراراً صريحاً في زر «كمّل من …» بجواره.
+   */
   const play = useCallback(
     (fromStart = false) => {
       const player = playerRef.current;
       if (!player) return;
       try {
-        if (!stateRef.current.started) {
-          const at = fromStart ? 0 : resumeRef.current;
-          if (at !== null && at > 0) {
-            player.seekTo(at, true);
-            stateRef.current.lastTime = at;
-          }
-        } else if (fromStart) {
+        if (fromStart) {
           player.seekTo(0, true);
           stateRef.current.lastTime = 0;
+          stateRef.current.current = 0;
+          setCurrent(0);
         }
         player.playVideo();
       } catch {
@@ -289,6 +289,28 @@ export function YouTubePlayer({
     },
     [showControls],
   );
+
+  /** استئناف صريح من آخر موضع محفوظ — يُطلب بضغطة مستقلة، لا يحدث تلقائياً */
+  const resumeFromSaved = useCallback(() => {
+    const player = playerRef.current;
+    if (!player) return;
+    const at = resumeRef.current;
+    try {
+      if (at !== null && at > 0) {
+        player.seekTo(at, true);
+        stateRef.current.lastTime = at;
+        stateRef.current.current = at;
+        setCurrent(at);
+      }
+      player.playVideo();
+    } catch {
+      /* نتجاهل */
+    }
+    stateRef.current.started = true;
+    setStarted(true);
+    setHintVisible(false);
+    showControls();
+  }, [showControls]);
 
   const togglePlay = useCallback(() => {
     const player = playerRef.current;
@@ -915,9 +937,17 @@ export function YouTubePlayer({
               dir="rtl"
               className="absolute left-1/2 top-[calc(50%+3.25rem)] z-20 flex w-max max-w-[90%] -translate-x-1/2 flex-col items-center gap-2 sm:top-[calc(50%+4rem)]"
             >
-              <p className="rounded-full bg-navy-950/75 px-3 py-1 text-xs font-semibold text-white/90 backdrop-blur sm:text-sm">
-                تكمّل من <span dir="ltr" className="tabular-nums font-bold text-gold-300">{formatClock(resumeAt)}</span>
-              </p>
+              <button
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  resumeFromSaved();
+                  focusPlayer();
+                }}
+                className="rounded-full bg-navy-950/75 px-3 py-1 text-xs font-semibold text-white/90 backdrop-blur transition hover:bg-navy-950/90 sm:text-sm"
+              >
+                كمّل من <span dir="ltr" className="tabular-nums font-bold text-gold-300">{formatClock(resumeAt)}</span>
+              </button>
               <button
                 type="button"
                 onMouseDown={(event) => event.preventDefault()}
