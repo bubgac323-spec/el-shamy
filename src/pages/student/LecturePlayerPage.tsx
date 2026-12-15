@@ -33,7 +33,7 @@ import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { YouTubePlayer, type WatchProgressPayload } from '@/components/player/YouTubePlayer';
 import { AttachmentList } from '@/components/common/AttachmentList';
 import { Alert, Badge, ButtonLink, Card, EmptyState, ErrorState, PageLoader, ProgressBar } from '@/components/ui';
-import { cn, formatDuration, formatLectures, formatPhone, formatVideoDuration } from '@/lib/utils';
+import { cn, formatDuration, formatLectures, formatNumber, formatPhone, formatVideoDuration } from '@/lib/utils';
 import { updateLectureDuration } from '@/services/courses';
 import { getErrorMessage, isUnavailableError } from '@/lib/errors';
 import type { Course, CourseSection, Exam, ExamProgress, Lecture, LectureProgress, LectureSecret } from '@/types/models';
@@ -320,7 +320,7 @@ export default function LecturePlayerPage() {
               <div className="min-w-0">
                 <h1 className="text-xl font-extrabold sm:text-2xl">{lecture.title}</h1>
                 <p className="mt-1 text-xs text-muted">
-                  المحاضرة {currentIndex + 1} من {lectures.length}
+                  المحاضرة {formatNumber(currentIndex + 1)} من {formatNumber(lectures.length)}
                   {formatVideoDuration(lecture.durationMinutes) ? ` • ${formatVideoDuration(lecture.durationMinutes)}` : ''}
                 </p>
               </div>

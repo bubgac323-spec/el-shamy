@@ -29,7 +29,7 @@ import { getMySubscriptions, isSubscriptionActive } from '@/services/subscriptio
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Alert, Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState, ErrorState, PageLoader, ProgressBar, ZoomableImage } from '@/components/ui';
-import { cn, formatDateTime, formatDuration } from '@/lib/utils';
+import { cn, formatDateTime, formatDuration, formatNumber } from '@/lib/utils';
 import { getErrorCode, getErrorMessage, isUnavailableError } from '@/lib/errors';
 
 /**
@@ -268,7 +268,7 @@ export default function ExamPage() {
             <div className="min-w-0">
               <p className="truncate text-sm font-extrabold">{exam.title}</p>
               <p className="text-xs text-muted">
-                تمت الإجابة على {answeredCount} من {questions.length}
+                تمت الإجابة على {formatNumber(answeredCount)} من {formatNumber(questions.length)}
               </p>
             </div>
             <div
@@ -292,7 +292,7 @@ export default function ExamPage() {
               <Card className="p-5 sm:p-7">
                 <div className="flex items-center justify-between gap-2">
                   <Badge variant="navy">
-                    السؤال {current + 1} من {questions.length}
+                    السؤال {formatNumber(current + 1)} من {formatNumber(questions.length)}
                   </Badge>
                   <Badge variant="gold">{question.marks} درجة</Badge>
                 </div>

@@ -122,10 +122,20 @@ function docSnapshot<T>(
   };
 }
 
-/* عدّاد قراءات Firestore — للقياس فقط، لا يؤثر على السلوك */
+/* عدّاد قراءات Firestore — للقياس فقط، مقفول في الإنتاج
+   يُفتح للتشخيص بـ localStorage.setItem('el-shamy:debug-reads', '1') ثم إعادة تحميل الصفحة */
 type ReadLog = { kind: string; path: string; n: number };
+function readsEnabled(): boolean {
+  if (import.meta.env.DEV) return true;
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem('el-shamy:debug-reads') === '1';
+  } catch {
+    return false;
+  }
+}
 function countReads(kind: string, path: string, n: number) {
   if (typeof window === 'undefined') return;
+  if (!readsEnabled()) return;
   const w = window as unknown as { __fsReads?: { total: number; log: ReadLog[] } };
   if (!w.__fsReads) w.__fsReads = { total: 0, log: [] };
   w.__fsReads.total += n;
