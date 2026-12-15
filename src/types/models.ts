@@ -46,6 +46,12 @@ export interface AppUser {
   points: number;
   examPoints: number;
   attendancePoints: number;
+  /** كود التأكيد اللي بيتكتب في رسالة واتساب — بيغيّر كل مرة */
+  verificationCode?: string;
+  /** حالة تأكيد الرقم: الطالب بيفضل شغّال زي ما هو، والحالة للعرض بس */
+  phoneStatus?: PhoneStatus;
+  phoneVerifiedAt?: Timestamp | null;
+  phoneVerifiedBy?: string | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
@@ -272,6 +278,9 @@ export interface WatchState {
 /* ───────────────────────────── الدفع والاشتراكات ───────────────────────────── */
 
 export type PaymentMethod = 'vodafone_cash' | 'instapay';
+
+/** حالة تأكيد رقم الموبايل: مش مؤكد / مؤكد / مرفوض */
+export type PhoneStatus = 'unverified' | 'verified' | 'rejected';
 export type PaymentStatus = 'pending' | 'approved' | 'rejected';
 export type SubscriptionStatus = 'active' | 'expired' | 'cancelled';
 export type SubscriptionSource = 'payment' | 'manual' | 'gateway' | 'code';

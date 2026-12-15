@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Ban, CheckCircle2, Eye, PlusCircle, RefreshCw, Search, Smartphone, Users } from 'lucide-react';
+import { Ban, CheckCircle2, Eye, MessageCircle, PlusCircle, RefreshCw, Search, Smartphone, Users } from 'lucide-react';
 import { useToast } from '@/contexts/ToastContext';
 import {
   getStudentAttempts,
@@ -19,10 +19,13 @@ import { emitStatsRefresh } from '@/lib/events';
 import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Field, Input, LoadingBlock, Modal, Pagination, Select } from '@/components/ui';
 import { formatCurrency, formatDate, formatDateTime, formatPhone } from '@/lib/utils';
 import { getErrorMessage } from '@/lib/errors';
+import { setPhoneVerification } from '@/services/users';
+import { useAuth } from '@/contexts/AuthContext';
 import type { AppUser, Course, ExamAttempt, PaymentRequest, Subscription } from '@/types/models';
 
 export default function AdminStudentsPage() {
   const toast = useToast();
+  const { profile: adminProfile } = useAuth();
   const [search, setSearch] = useState('');
   const term = useDebouncedValue(search.trim(), 350);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -50,6 +53,21 @@ export default function AdminStudentsPage() {
       page.reload();
     } catch (error) {
       toast.error(getErrorMessage(error, 'تعذّر تحديث حالة الطالب.'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+
+  const handlePhoneVerification = async (student: AppUser, status: 'verified' | 'rejected') => {
+    if (!adminProfile) return;
+    setBusyId(student.uid);
+    try {
+      await setPhoneVerification(student.uid, status, adminProfile.uid);
+      toast.success(status === 'verified' ? 'تم تأكيد رقم الطالب.' : 'تم تسجيل أن الرقم غير مطابق.');
+      page.reload();
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'تعذّر تحديث حالة الرقم.'));
     } finally {
       setBusyId(null);
     }
@@ -140,6 +158,25 @@ export default function AdminStudentsPage() {
                         {student.deviceLabel ?? 'غير مسجّل'} {student.deviceUpdatedAt ? `• ${formatDateTime(student.deviceUpdatedAt)}` : ''}
                       </dd>
                     </div>
+                    <div className="rounded-xl bg-surface-2 p-3">
+                      <dt className="text-xs text-muted">تأكيد الرقم على واتساب</dt>
+                      <dd className="mt-1 flex flex-wrap items-center gap-2 text-sm font-bold">
+                        {student.phoneStatus === 'verified' ? (
+                          <Badge variant="success">
+                            مؤكد{student.phoneVerifiedAt ? ` • ${formatDateTime(student.phoneVerifiedAt)}` : ''}
+                          </Badge>
+                        ) : student.phoneStatus === 'rejected' ? (
+                          <Badge variant="danger">مرفوض</Badge>
+                        ) : (
+                          <Badge variant="neutral">غير مؤكد</Badge>
+                        )}
+                        {student.verificationCode && (
+                          <span className="text-xs font-bold tabular text-muted" dir="ltr">
+                            {student.verificationCode}
+                          </span>
+                        )}
+                      </dd>
+                    </div>
                   </dl>
                 </div>
 
@@ -152,6 +189,25 @@ export default function AdminStudentsPage() {
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => setResetFor(student)} icon={<RefreshCw className="h-4 w-4" aria-hidden />}>
                     إعادة تعيين الجهاز
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    loading={busyId === student.uid}
+                    onClick={() => void handlePhoneVerification(student, 'verified')}
+                    icon={<CheckCircle2 className="h-4 w-4" aria-hidden />}
+                  >
+                    تأكيد الرقم
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-amber-700 dark:text-amber-300"
+                    loading={busyId === student.uid}
+                    onClick={() => void handlePhoneVerification(student, 'rejected')}
+                    icon={<MessageCircle className="h-4 w-4" aria-hidden />}
+                  >
+                    رفض الرقم
                   </Button>
                   <Button
                     variant="ghost"

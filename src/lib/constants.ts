@@ -10,6 +10,9 @@ import type {
 
 export const PLATFORM_NAME = 'الشامي';
 
+/** رقم المنصة اللي الطالب بيبعت عليه رسالة تأكيد الرقم على واتساب */
+export const VERIFY_WHATSAPP_NUMBER = '201012019938';
+
 export const GRADES: Array<{ value: Grade; label: string; short: string }> = [
   { value: 'p1', label: 'الصف الأول الابتدائي', short: 'أولى ابتدائي' },
   { value: 'p2', label: 'الصف الثاني الابتدائي', short: 'تانية ابتدائي' },
