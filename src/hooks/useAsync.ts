@@ -11,7 +11,11 @@ export interface AsyncState<T> {
 }
 
 /** جلب بيانات غير لحظي مع حالات التحميل والخطأ وإعادة المحاولة */
-export function useAsync<T>(factory: () => Promise<T>, deps: DependencyList): AsyncState<T> {
+/**
+ * enabled=false بيأجّل أول جلب لحد ما نبقى عارفين مين المستخدم — بيوفّر قراءات على الفاضي.
+ * الافتراضي true، فكل الاستخدامات القديمة بتشتغل زي ما هي بالظبط.
+ */
+export function useAsync<T>(factory: () => Promise<T>, deps: DependencyList, enabled = true): AsyncState<T> {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -23,6 +27,11 @@ export function useAsync<T>(factory: () => Promise<T>, deps: DependencyList): As
     let active = true;
     setLoading(true);
     setError(null);
+    if (!enabled) {
+      return () => {
+        active = false;
+      };
+    }
     factoryRef
       .current()
       .then((result) => {
@@ -40,7 +49,7 @@ export function useAsync<T>(factory: () => Promise<T>, deps: DependencyList): As
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, tick]);
+  }, [...deps, tick, enabled]);
 
   const reload = useCallback(() => setTick((value) => value + 1), []);
   return { data, loading, error, reload, setData };

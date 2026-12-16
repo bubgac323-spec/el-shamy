@@ -54,6 +54,8 @@ interface PlayerData {
 export default function LecturePlayerPage() {
   const { courseId = '', lectureId = '' } = useParams();
   const { user, profile, loading: authLoading, profileError } = useAuth();
+  // نفس القاعدة: منجيبش المحاضرة قبل ما نعرف مين الطالب
+  const profilePending = Boolean(user) && !profile && !profileError;
   const toast = useToast();
   const [livePercent, setLivePercent] = useState<number | null>(null);
   /** أول حفظ للمحاضرة الحالية لم ينجح بعد (قاعدته في Firestore لا تتجاوز 10 دقائق) */
@@ -106,7 +108,7 @@ export default function LecturePlayerPage() {
       enrolled,
       canWatch,
     };
-  }, [courseId, lectureId, profile?.uid, profile?.role]);
+  }, [courseId, lectureId, profile?.uid, profile?.role], !authLoading && !profilePending);
 
   useDocumentMeta({
     title: data ? `${data.lecture.title} — ${data.course.title}` : 'المحاضرة',
@@ -206,7 +208,6 @@ export default function LecturePlayerPage() {
 
   // نفس الحكاية: ما نعلنش «للمشتركين» قبل ما نعرف حالة الاشتراك
   // الحساب مسجّل بس ملفه لسه بيوصل؟ نستنى. ممنوع نعرض «اشترك الآن» أو «للمشتركين» قبل ما نعرف الاشتراك
-  const profilePending = Boolean(user) && !profile && !profileError;
   // نفس القاعدة: مفيش «للمشتركين» قبل ما يخلص التحميل
   if (authLoading || profilePending || loading) return <PageLoader label="جاري تحميل المحاضرة..." />;
   if (error) {

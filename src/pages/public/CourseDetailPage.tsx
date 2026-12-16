@@ -49,6 +49,8 @@ interface CourseData {
 export default function CourseDetailPage() {
   const { courseId = '' } = useParams();
   const { user, profile, loading: authLoading, profileError } = useAuth();
+  // الحساب مسجّل وملفه لسه بيوصل؟ نستنى قبل ما نجيب حاجة — الجلب من غير طالب بيضيّع قراءات
+  const profilePending = Boolean(user) && !profile && !profileError;
   const navigate = useNavigate();
 
   const { data, loading, error, reload } = useAsync<CourseData | null>(async () => {
@@ -100,7 +102,7 @@ export default function CourseDetailPage() {
       availableVideoIds,
       progress,
     };
-  }, [courseId, profile?.uid, profile?.role]);
+  }, [courseId, profile?.uid, profile?.role], !authLoading && !profilePending);
 
   useDocumentMeta({
     title: data ? data.course.title : 'تفاصيل الكورس',
@@ -116,7 +118,6 @@ export default function CourseDetailPage() {
 
   // ممنوع نعرض «اشترك الآن» لطالب مشترك: لحد ما نعرف مين الطالب ونجيب اشتراكه، نعرض تحميل بس
   // الحساب مسجّل بس ملفه لسه بيوصل؟ نستنى. ممنوع نعرض «اشترك الآن» أو «للمشتركين» قبل ما نعرف الاشتراك
-  const profilePending = Boolean(user) && !profile && !profileError;
   // أي تحميل جاري (حتى لو فيه بيانات قديمة) = شاشة تحميل. القرار «مشترك / اشترك» مايظهرش غير بعد وصول الرد الحقيقي
   if (authLoading || profilePending || loading) return <PageLoader label="جاري تحميل تفاصيل الكورس..." />;
   if (error) {
