@@ -286,6 +286,22 @@ export default function LecturePlayerPage() {
             >
               كورس تاني
             </Link>
+            {/* الامتحان كان مدفون تحت الفيديو — بقى دوسة واحدة من فوق */}
+            {exam &&
+              (examUnlocked ? (
+                <Link
+                  to={`/exams/${exam.id}`}
+                  className="inline-flex items-center gap-1 rounded-xl bg-gold-500/15 px-3 py-1.5 text-xs font-bold text-gold-800 transition-colors hover:bg-gold-500/25 dark:text-gold-200"
+                >
+                  <Award className="h-3.5 w-3.5" aria-hidden />
+                  الامتحان
+                </Link>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold text-muted">
+                  <Lock className="h-3.5 w-3.5" aria-hidden />
+                  الامتحان بعد {formatNumber(exam.minWatchPercent)}%
+                </span>
+              ))}
             {enrolled ? (
               <Badge variant="success">مشترك</Badge>
             ) : lecture.isPreview ? (
