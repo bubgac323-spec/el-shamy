@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchCourseBundle, getCourseBundle, getLectureSecret, getLectureSecrets } from '@/services/courses';
-import { getMySubscriptions, isSubscriptionActive, subscriptionDurationLabel } from '@/services/subscriptions';
+import { getMySubscriptionsFromServer, isSubscriptionActive, subscriptionDurationLabel } from '@/services/subscriptions';
 import { getPublishedExamsByCourse } from '@/services/exams';
 import { getMyCourseProgress } from '@/services/progress';
 import { CourseCompletionBar } from '@/components/student/CourseCompletionBar';
@@ -60,7 +60,8 @@ export default function CourseDetailPage() {
         throw err;
       }),
       profile ? getPublishedExamsByCourse(courseId).catch(() => [] as Exam[]) : Promise.resolve<Exam[]>([]),
-      profile ? getMySubscriptions(profile.uid) : Promise.resolve<Subscription[]>([]),
+      // من السيرفر مباشرة: قرار «مشترك / اشترك» مايتبنيش على كاش فاضي
+      profile ? getMySubscriptionsFromServer(profile.uid) : Promise.resolve<Subscription[]>([]),
     ]);
     if (!bundle) return null;
 

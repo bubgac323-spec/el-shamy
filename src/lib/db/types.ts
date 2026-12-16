@@ -120,6 +120,8 @@ export interface Db {
 
   getDoc<T = DocData>(ref: DocRef): Promise<DocSnapshot<T>>;
   getDocs<T = DocData>(query: QueryRef): Promise<QuerySnapshot<T>>;
+  /** قراءة من السيرفر مباشرة، بتتخطى الكاش المحلي — للقرارات اللي مينفعش تتبني على نتيجة كاش فاضية */
+  getDocsFromServer<T = DocData>(query: QueryRef): Promise<QuerySnapshot<T>>;
   setDoc(ref: DocRef, data: object, options?: SetOptions): Promise<void>;
   updateDoc(ref: DocRef, data: object): Promise<void>;
   addDoc(collection: CollectionRef, data: object): Promise<DocRef>;

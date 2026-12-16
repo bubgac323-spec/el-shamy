@@ -42,6 +42,17 @@ export async function getMySubscriptions(uid: string): Promise<Subscription[]> {
 }
 
 /**
+ * نفس الاستعلام بس من السيرفر مباشرة.
+ * صفحة الكورس وصفحة المحاضرة بتقرر «مشترك / اشترك» من النتيجة دي، فمينفعش تتبني على كاش فاضي.
+ */
+export async function getMySubscriptionsFromServer(uid: string): Promise<Subscription[]> {
+  const snap = await db.getDocsFromServer<Subscription>(
+    db.query(db.collection('subscriptions'), where('uid', '==', uid)),
+  );
+  return snap.docs.map((doc) => doc.data() as Subscription);
+}
+
+/**
  * اشتراكات الطالب — مستمع لحظي (نفس أسلوب subscribeMyPaymentRequests).
  * يُستخدم في لوحة الطالب حتى يظهر الكورس بعد التفعيل (كود أو دفع) بلا ريفريش.
  */

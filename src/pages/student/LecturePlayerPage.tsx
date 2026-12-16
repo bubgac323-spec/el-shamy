@@ -26,7 +26,7 @@ import {
   writeLocalWatch,
 } from '@/services/progress';
 import { getExamByLecture, getExamProgress } from '@/services/exams';
-import { getMySubscriptions, isSubscriptionActive } from '@/services/subscriptions';
+import { getMySubscriptionsFromServer, isSubscriptionActive } from '@/services/subscriptions';
 import { FIRST_SAVE_MAX_SECONDS, LECTURE_COMPLETE_PERCENT } from '@/lib/constants';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
@@ -77,7 +77,7 @@ export default function LecturePlayerPage() {
         if (isUnavailableError(err)) return null;
         throw err;
       }),
-      getMySubscriptions(profile.uid),
+      getMySubscriptionsFromServer(profile.uid),
     ]);
     if (!bundle) return null;
     const lecture = bundle.lectures.find((item) => item.id === lectureId);

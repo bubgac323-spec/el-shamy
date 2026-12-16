@@ -50,6 +50,10 @@ export const db: Db = {
     return { docs, size: docs.length, empty: docs.length === 0 };
   },
 
+  async getDocsFromServer<T = DocData>(q: QueryRef): Promise<QuerySnapshot<T>> {
+    return this.getDocs<T>(q);
+  },
+
   async setDoc(ref, data, options) {
     await Promise.resolve();
     store.set(ref.path, data, options?.merge ?? false);

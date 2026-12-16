@@ -11,6 +11,7 @@ import {
   getCountFromServer,
   getDoc,
   getDocs,
+  getDocsFromServer as fsGetDocsFromServer,
   getFirestore,
   increment,
   initializeFirestore,
@@ -169,6 +170,14 @@ export const db: Db = {
   async getDocs<T = DocData>(q: QueryRef): Promise<QuerySnapshot<T>> {
     const built = query(collection(firestore, q.path), ...toConstraints(q.constraints));
     const snap = await getDocs(built);
+    countReads('query', q.path, snap.docs.length);
+    const docs = snap.docs.map((d) => docSnapshot<T>(d.ref.path, d));
+    return { docs, size: docs.length, empty: docs.length === 0 };
+  },
+
+  async getDocsFromServer<T = DocData>(q: QueryRef): Promise<QuerySnapshot<T>> {
+    const built = query(collection(firestore, q.path), ...toConstraints(q.constraints));
+    const snap = await fsGetDocsFromServer(built);
     countReads('query', q.path, snap.docs.length);
     const docs = snap.docs.map((d) => docSnapshot<T>(d.ref.path, d));
     return { docs, size: docs.length, empty: docs.length === 0 };
