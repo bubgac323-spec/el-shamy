@@ -212,6 +212,57 @@ export default function DashboardPage() {
         </Alert>
       )}
 
+      {/* أول حاجة الطالب يشوفها: كورسه وزر واحد كبير يدخّله */}
+      {data.cards.length > 0 && (() => {
+        const hero = data.cards[0];
+        const nextLecture =
+          hero.bundle.lectures.find((item) => item.id === hero.progress?.lastLectureId) ?? hero.bundle.lectures[0];
+        const target = nextLecture
+          ? `/courses/${hero.bundle.course.id}/lectures/${nextLecture.id}`
+          : `/courses/${hero.bundle.course.id}`;
+        return (
+          <Card className="overflow-hidden p-0">
+            <div className="aspect-[16/9] w-full bg-black sm:aspect-[21/9]">
+              <img
+                src={courseImageUrl(hero.bundle.course.imageUrl)}
+                alt={hero.bundle.course.title}
+                className="h-full w-full object-cover"
+                loading="eager"
+                decoding="async"
+              />
+            </div>
+            <div className="p-5">
+              <p className="text-xs font-bold text-gold-700 dark:text-gold-300">كورسك الحالي</p>
+              <h2 className="mt-1 text-lg font-extrabold sm:text-xl">{hero.bundle.course.title}</h2>
+              <CourseCompletionBar
+                completed={hero.progress?.completedLectures ?? 0}
+                total={hero.bundle.lectures.length}
+                className="mt-3"
+                compact
+              />
+              <ButtonLink
+                to={target}
+                variant="gold"
+                size="lg"
+                fullWidth
+                className="mt-4"
+                icon={<PlayCircle className="h-5 w-5" aria-hidden />}
+              >
+                ادخل الكورس
+              </ButtonLink>
+              {data.cards.length > 1 && (
+                <Link
+                  to="/courses?tab=mine"
+                  className="mt-3 block text-center text-sm font-bold text-gold-700 hover:underline dark:text-gold-300"
+                >
+                  عرض كل كورساتي ({formatNumber(data.cards.length)})
+                </Link>
+              )}
+            </div>
+          </Card>
+        );
+      })()}
+
       {/* الإحصائيات */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard icon={<Sparkles className="h-5 w-5" aria-hidden />} label="رصيد النقاط" value={formatNumber(data.points)} hint="من الامتحانات والحضور" />
