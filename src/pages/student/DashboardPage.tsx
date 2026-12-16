@@ -283,17 +283,22 @@ export default function DashboardPage() {
         );
       })()}
 
+      {/* كود التفعيل — أول حاجة تحت الترحيب: ده اللي الطالب الجديد بيدوّر عليه */}
+      <RedeemCodeCard onRedeemed={reload} />
+
       {/* الإحصائيات */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3">
         <StatCard
+          className="p-3"
           icon={<Sparkles className="h-5 w-5" aria-hidden />}
           label="نقاطك"
           value={formatNumber(data.points)}
           hint={data.points > 0 ? 'من الامتحانات والحضور' : 'لسه مفيش نقاط — بتكسبها من الامتحانات والحضور'}
         />
-        <StatCard icon={<BookOpen className="h-5 w-5" aria-hidden />} label="الكورسات المشترك بها" value={formatNumber(data.cards.length)} />
-        <StatCard icon={<CheckCircle2 className="h-5 w-5" aria-hidden />} label="محاضرات مكتملة" value={formatNumber(data.completedLectures)} />
+        <StatCard className="p-3" icon={<BookOpen className="h-5 w-5" aria-hidden />} label="الكورسات المشترك بها" value={formatNumber(data.cards.length)} />
+        <StatCard className="p-3" icon={<CheckCircle2 className="h-5 w-5" aria-hidden />} label="محاضرات مكتملة" value={formatNumber(data.completedLectures)} />
         <StatCard
+          className="p-3"
           icon={<Trophy className="h-5 w-5" aria-hidden />}
           label="أفضل ترتيب"
           value={data.bestRank ? `#${formatNumber(data.bestRank)}` : 'لسه'}
@@ -302,7 +307,6 @@ export default function DashboardPage() {
       </div>
 
       {/* كود التفعيل — المكان الوحيد لتفعيل الكود عند الطالب */}
-      <RedeemCodeCard onRedeemed={reload} />
 
       {/* امتحانات بانتظار التصحيح */}
       {data.pendingAttempts.length > 0 && (
