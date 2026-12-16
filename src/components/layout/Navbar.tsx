@@ -112,10 +112,12 @@ export function Navbar() {
   const location = useLocation();
 
   // رابط "آراء الطلاب" يظهر فقط إذا كانت هناك آراء مضبوطة من الإعدادات
-  const navLinks = useMemo(
-    () => NAV_LINKS.filter((link) => link.to !== '/#testimonials' || (settings?.testimonials.length ?? 0) > 0),
-    [settings?.testimonials.length],
-  );
+  const navLinks = useMemo(() => {
+    const base = NAV_LINKS.filter((link) => link.to !== '/#testimonials' || (settings?.testimonials.length ?? 0) > 0);
+    // «كورساتي» للطالب المسجّل فقط — أقصر طريق لكورساته
+    if (profile?.role === 'student') return [{ to: '/courses?tab=mine', label: 'كورساتي' }, ...base];
+    return base;
+  }, [settings?.testimonials.length, profile?.role]);
 
   useEffect(() => {
     setMobileOpen(false);
