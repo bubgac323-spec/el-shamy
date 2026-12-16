@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import {
   AlertTriangle,
+  Check,
   Loader2,
   Maximize,
   Minimize,
@@ -868,8 +869,8 @@ export function YouTubePlayer({
       onContextMenu={(event) => event.preventDefault()}
       onDragStart={(event) => event.preventDefault()}
       className={cn(
-        'player-dark relative aspect-video w-full select-none overflow-hidden rounded-2xl bg-navy-950 text-white outline-none focus-visible:ring-2 focus-visible:ring-gold-400',
-        isFullscreen && 'aspect-auto h-full w-full rounded-none bg-black',
+        'player-dark relative aspect-video w-full select-none overflow-hidden rounded-2xl bg-black text-white outline-none focus-visible:ring-2 focus-visible:ring-gold-400',
+        isFullscreen && 'aspect-auto h-full w-full rounded-none',
         expanded && 'fixed inset-0 z-[90]',
         hideControls && 'cursor-none',
         className,
@@ -1156,11 +1157,9 @@ export function YouTubePlayer({
               onClick={toggleHighQuality}
               onActivate={focusPlayer}
               pressed={highQuality}
-              className={cn(
-                'w-auto whitespace-nowrap px-1.5 text-[11px] font-bold',
-                highQuality && 'bg-gold-500/20 text-gold-300',
-              )}
+              className="w-auto gap-1 whitespace-nowrap px-1.5 text-[11px] font-bold"
             >
+              {highQuality && <Check className="h-3 w-3 shrink-0" aria-hidden />}
               {highQuality ? 'عالي الجودة' : 'افتراضي'}
             </ControlButton>
 
