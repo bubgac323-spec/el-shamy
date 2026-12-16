@@ -117,7 +117,8 @@ export default function CourseDetailPage() {
   // ممنوع نعرض «اشترك الآن» لطالب مشترك: لحد ما نعرف مين الطالب ونجيب اشتراكه، نعرض تحميل بس
   // الحساب مسجّل بس ملفه لسه بيوصل؟ نستنى. ممنوع نعرض «اشترك الآن» أو «للمشتركين» قبل ما نعرف الاشتراك
   const profilePending = Boolean(user) && !profile && !profileError;
-  if (authLoading || profilePending || (loading && (!data || !profile))) return <PageLoader label="جاري تحميل تفاصيل الكورس..." />;
+  // أي تحميل جاري (حتى لو فيه بيانات قديمة) = شاشة تحميل. القرار «مشترك / اشترك» مايظهرش غير بعد وصول الرد الحقيقي
+  if (authLoading || profilePending || loading) return <PageLoader label="جاري تحميل تفاصيل الكورس..." />;
   if (error) {
     return (
       <div className="container-app py-12">

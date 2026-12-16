@@ -207,7 +207,8 @@ export default function LecturePlayerPage() {
   // نفس الحكاية: ما نعلنش «للمشتركين» قبل ما نعرف حالة الاشتراك
   // الحساب مسجّل بس ملفه لسه بيوصل؟ نستنى. ممنوع نعرض «اشترك الآن» أو «للمشتركين» قبل ما نعرف الاشتراك
   const profilePending = Boolean(user) && !profile && !profileError;
-  if (authLoading || profilePending || (loading && (!data || !profile))) return <PageLoader label="جاري تحميل المحاضرة..." />;
+  // نفس القاعدة: مفيش «للمشتركين» قبل ما يخلص التحميل
+  if (authLoading || profilePending || loading) return <PageLoader label="جاري تحميل المحاضرة..." />;
   if (error) {
     return (
       <div className="container-app py-12">
