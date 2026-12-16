@@ -2,6 +2,7 @@ import { backend } from '@/lib/backend';
 import { createUserProfile, type ProfileInput } from './users';
 import type { AuthUser, GoogleSignInResult } from '@/lib/auth/types';
 import { detectInAppBrowser } from '@/lib/webview';
+import { beginRegistration, endRegistration } from '@/lib/auth/registrationState';
 
 /**
  * طبقة المصادقة: تجمع بين Firebase Auth وملف المستخدم في Firestore.
@@ -63,6 +64,7 @@ export async function login(email: string, password: string): Promise<AuthUser> 
 export async function register(input: RegisterInput): Promise<AuthUser> {
   markPendingClaim();
   let user: AuthUser | null = null;
+  beginRegistration();
   try {
     user = await backend.auth.register(input.email, input.password, input.name.trim());
     await createUserProfile(user.uid, user.email ?? input.email, input);
@@ -73,6 +75,8 @@ export async function register(input: RegisterInput): Promise<AuthUser> {
     // عشان ما يفضلش حساب ناقص بيقفل البريد، والطالب يشوف الرسالة ويجرّب تاني.
     if (user) await backend.auth.deleteCurrentUser().catch(() => undefined);
     throw error;
+  } finally {
+    endRegistration();
   }
 }
 
