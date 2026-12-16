@@ -222,7 +222,7 @@ export default function DashboardPage() {
           : `/courses/${hero.bundle.course.id}`;
         return (
           <Card className="overflow-hidden p-0">
-            <div className="aspect-[16/9] w-full bg-black sm:aspect-[21/9]">
+            <div className="aspect-[16/9] max-h-56 w-full overflow-hidden bg-black sm:aspect-[21/9] sm:max-h-64">
               <img
                 src={courseImageUrl(hero.bundle.course.imageUrl)}
                 alt={hero.bundle.course.title}
