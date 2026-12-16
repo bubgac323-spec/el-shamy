@@ -98,11 +98,11 @@ export function formatDuration(seconds: number): string {
  */
 export function formatCount(count: number, forms: { one: string; two: string; few: string; many: string }): string {
   const value = Number.isFinite(count) ? Math.max(0, Math.round(count)) : 0;
-  if (value === 0) return `0 ${forms.many}`;
+  if (value === 0) return `${formatNumber(0)} ${forms.many}`;
   if (value === 1) return forms.one;
   if (value === 2) return forms.two;
-  if (value >= 3 && value <= 10) return `${value} ${forms.few}`;
-  return `${value} ${forms.many}`;
+  if (value >= 3 && value <= 10) return `${formatNumber(value)} ${forms.few}`;
+  return `${formatNumber(value)} ${forms.many}`;
 }
 
 export const AR = {
@@ -130,26 +130,26 @@ export function formatSections(count: number): string {
 export function formatVideoDuration(minutes: number | null | undefined): string | null {
   if (minutes === null || minutes === undefined) return null;
   if (!Number.isFinite(minutes) || minutes <= 0) return null;
-  if (minutes < 60) return `${Math.round(minutes)} ${minutes === 1 ? 'دقيقة' : minutes === 2 ? 'دقيقتين' : 'دقيقة'}`;
+  if (minutes < 60) return `${formatNumber(Math.round(minutes))} ${minutes === 1 ? 'دقيقة' : minutes === 2 ? 'دقيقتين' : 'دقيقة'}`;
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes % 60);
-  const hoursLabel = h === 1 ? 'ساعة' : h === 2 ? 'ساعتين' : `${h} ساعات`;
-  return m > 0 ? `${hoursLabel} و ${m} دقيقة` : hoursLabel;
+  const hoursLabel = h === 1 ? 'ساعة' : h === 2 ? 'ساعتين' : `${formatNumber(h)} ساعات`;
+  return m > 0 ? `${hoursLabel} و ${formatNumber(m)} دقيقة` : hoursLabel;
 }
 
 export function formatMinutes(minutes: number): string {
   if (!Number.isFinite(minutes) || minutes <= 0) return '—';
-  if (minutes < 60) return `${Math.round(minutes)} دقيقة`;
+  if (minutes < 60) return `${formatNumber(Math.round(minutes))} دقيقة`;
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes % 60);
-  return m > 0 ? `${h} س و ${m} د` : `${h} ساعة`;
+  return m > 0 ? `${formatNumber(h)} س و ${formatNumber(m)} د` : `${formatNumber(h)} ساعة`;
 }
 
 export function formatFileSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '—';
-  if (bytes < 1024) return `${bytes} بايت`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} ك.ب`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} م.ب`;
+  if (bytes < 1024) return `${formatNumber(bytes)} بايت`;
+  if (bytes < 1024 * 1024) return `${formatNumber(Number((bytes / 1024).toFixed(1)))} ك.ب`;
+  return `${formatNumber(Number((bytes / (1024 * 1024)).toFixed(1)))} م.ب`;
 }
 
 export function formatPhone(phone: string): string {
