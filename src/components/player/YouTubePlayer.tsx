@@ -976,6 +976,21 @@ export function YouTubePlayer({
         </>
       )}
 
+      {/* زر الإيقاف المؤقت في المنتصف أثناء التشغيل — التشغيل والإيقاف من الزر الأوسط وحده */}
+      {ready && !error && started && playing && !buffering && (
+        <button
+          type="button"
+          onClick={() => {
+            togglePlay();
+            focusPlayer();
+          }}
+          aria-label="إيقاف مؤقت"
+          className="absolute left-1/2 top-1/2 z-20 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-navy-950/50 text-white backdrop-blur-sm transition hover:bg-navy-950/80 focus-visible:ring-2 focus-visible:ring-gold-400 sm:h-20 sm:w-20"
+        >
+          <Pause className="h-7 w-7 fill-current sm:h-8 sm:w-8" />
+        </button>
+      )}
+
       {/* مؤشر التحميل المؤقت */}
       {ready && !error && buffering && (
         <div className="pointer-events-none absolute left-1/2 top-1/2 z-20 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-navy-950/70 backdrop-blur-sm">
