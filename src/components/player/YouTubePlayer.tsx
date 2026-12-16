@@ -1153,14 +1153,14 @@ export function YouTubePlayer({
 
             {/* الجودة العالية — اختيارية، مطفأة افتراضياً حتى لا يستهلك نت أكتر */}
             <ControlButton
-              label={highQuality ? 'الجودة العالية مفعّلة — اضغط للرجوع للافتراضي' : 'الجودة الافتراضية — اضغط لتشغيل الجودة العالية'}
+              label={highQuality ? 'جودة أعلى شغّالة — دوس ترجع للعادية' : 'جودة عادية — دوس لجودة أعلى'}
               onClick={toggleHighQuality}
               onActivate={focusPlayer}
               pressed={highQuality}
               className="w-auto gap-1 whitespace-nowrap px-1.5 text-[11px] font-bold"
             >
               {highQuality && <Check className="h-3 w-3 shrink-0" aria-hidden />}
-              {highQuality ? 'عالي الجودة' : 'افتراضي'}
+              {highQuality ? 'أعلى' : 'عادية'}
             </ControlButton>
 
             {/* السرعة */}

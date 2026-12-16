@@ -251,7 +251,7 @@ export default function CourseDetailPage() {
           {/* الأقسام والمحاضرات */}
           <section>
             <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="text-lg font-extrabold sm:text-xl">محتوى الكورس</h2>
+              <h2 className="text-lg font-extrabold sm:text-xl">الكورس فيه إيه</h2>
               <span className="text-xs font-semibold text-muted sm:text-sm">
                 {formatSections(sections.length)} • {formatLectures(lectures.length)}
               </span>

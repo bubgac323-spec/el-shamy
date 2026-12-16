@@ -307,7 +307,7 @@ export default function LecturePlayerPage() {
             ) : lecture.isPreview ? (
               <Badge variant="warning">معاينة مجانية</Badge>
             ) : (
-              <Badge variant="navy">محتاج اشتراك</Badge>
+              <Badge variant="navy">محتاج تشترك</Badge>
             )}
           </div>
         </div>
@@ -361,7 +361,7 @@ export default function LecturePlayerPage() {
                 </p>
               </div>
               <div className="w-full sm:w-52">
-                <ProgressBar value={watchedPercent} showLabel label="نسبة المشاهدة" />
+                <ProgressBar value={watchedPercent} showLabel label="شفت كام من المحاضرة" />
               </div>
             </div>
             {lecture.description && (
