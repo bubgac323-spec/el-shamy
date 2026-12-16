@@ -1,18 +1,52 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { BookOpen, Search } from 'lucide-react';
 import { getPublishedCourses } from '@/services/courses';
+import { isSubscriptionActive, subscribeMySubscriptions } from '@/services/subscriptions';
+import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { CourseCard } from '@/components/course/CourseCard';
 import { EmptyState, ErrorState, Input, Skeleton, Tabs } from '@/components/ui';
 import { GRADES, GRADE_SHORT_LABEL } from '@/lib/constants';
-import { normalizeArabic } from '@/lib/utils';
+import { cn, normalizeArabic } from '@/lib/utils';
 import type { CourseGrade } from '@/types/models';
 
 export default function CoursesPage() {
   const { data: courses, loading, error, reload } = useAsync(getPublishedCourses, []);
   const [grade, setGrade] = useState<'all' | CourseGrade>('all');
   const [search, setSearch] = useState('');
+  const { profile } = useAuth();
+  const isStudent = profile?.role === 'student';
+  const [params, setParams] = useSearchParams();
+  // الطالب المسجّل يبدأ من كورساته؛ ?tab=all يعرض كل الكورسات. الزائر يشوف نفس الصفحة القديمة بالظبط
+  const scope: 'mine' | 'all' = !isStudent || params.get('tab') === 'all' ? 'all' : 'mine';
+  const [myCourseIds, setMyCourseIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!isStudent || !profile) {
+      setMyCourseIds(new Set());
+      return;
+    }
+    let active = true;
+    const unsubscribe = subscribeMySubscriptions(
+      profile.uid,
+      (subscriptions) => {
+        if (!active) return;
+        setMyCourseIds(new Set(subscriptions.filter((item) => isSubscriptionActive(item)).map((item) => item.courseId)));
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [isStudent, profile]);
+
+  const myCourses = useMemo(
+    () => (courses ?? []).filter((course) => myCourseIds.has(course.id)),
+    [courses, myCourseIds],
+  );
 
   useDocumentMeta({
     title: 'الكورسات المتاحة',
@@ -67,7 +101,19 @@ export default function CoursesPage() {
       </section>
 
       <div className="container-app mt-8">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        {isStudent && (
+          <Tabs
+            items={[
+              { value: 'mine', label: 'كورساتي', count: myCourses.length },
+              { value: 'all', label: 'كل الكورسات', count: courses?.length },
+            ]}
+            value={scope}
+            onChange={(value) => setParams(value === 'all' ? { tab: 'all' } : {}, { replace: true })}
+            ariaLabel="كورساتي أو كل الكورسات"
+          />
+        )}
+
+        <div className={cn('flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between', isStudent && 'mt-4', (!isStudent || scope === 'all') ? '' : 'hidden')}>
           <Tabs items={tabs} value={grade} onChange={(value) => setGrade(value as 'all' | CourseGrade)} ariaLabel="تصفية حسب الصف الدراسي" />
           <div className="relative w-full lg:w-80">
             <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
@@ -83,7 +129,30 @@ export default function CoursesPage() {
         </div>
 
         <div className="mt-8">
-          {error ? (
+          {isStudent && scope === 'mine' ? (
+            myCourses.length === 0 ? (
+              <EmptyState
+                icon={<BookOpen className="h-7 w-7" aria-hidden />}
+                title="لسه مشترك في كورس"
+                description="كل كورساتك هتظهر هنا بعد ما تشترك أو تكتب كود التفعيل. تقدر تتفرج على الكورسات المتاحة دلوقتي."
+                action={
+                  <button
+                    type="button"
+                    onClick={() => setParams({ tab: 'all' }, { replace: true })}
+                    className="text-sm font-bold text-gold-700 hover:underline dark:text-gold-300"
+                  >
+                    شوف كل الكورسات
+                  </button>
+                }
+              />
+            ) : (
+              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {myCourses.map((course) => (
+                  <CourseCard key={course.id} course={course} />
+                ))}
+              </div>
+            )
+          ) : error ? (
             <ErrorState message={error} onRetry={reload} />
           ) : loading && !courses ? (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
