@@ -300,12 +300,12 @@ export default function ExamPage() {
                 {question.imageUrl && (
                   <ZoomableImage
                     src={question.imageUrl}
-                    alt={question.text || `صورة السؤال ${current + 1}`}
+                    alt={question.text || `صورة السؤال ${formatNumber(current + 1)}`}
                     className="mt-4 max-h-[45vh] overflow-y-auto"
                   />
                 )}
 
-                <div className="mt-5 space-y-3" role="radiogroup" aria-label={question.text || `السؤال ${current + 1}`}>
+                <div className="mt-5 space-y-3" role="radiogroup" aria-label={question.text || `السؤال ${formatNumber(current + 1)}`}>
                   {question.options.map((option, index) => {
                     const selected = answers[question.id] === index;
                     return (
@@ -382,7 +382,7 @@ export default function ExamPage() {
                             ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200'
                             : 'border-line bg-surface text-muted hover:border-accent/50',
                       )}
-                      aria-label={`السؤال ${index + 1}${done ? ' (تمت الإجابة)' : ''}`}
+                      aria-label={`السؤال ${formatNumber(index + 1)}${done ? ' (تمت الإجابة)' : ''}`}
                     >
                       {index + 1}
                     </button>
@@ -393,7 +393,7 @@ export default function ExamPage() {
                 تسليم الامتحان
               </Button>
               <p className="mt-3 text-center text-xs text-muted">
-                {answeredCount === questions.length ? 'أجبت على جميع الأسئلة.' : `باقي ${questions.length - answeredCount} سؤال بدون إجابة.`}
+                {answeredCount === questions.length ? 'أجبت على جميع الأسئلة.' : `باقي ${formatNumber(questions.length - answeredCount)} سؤال بدون إجابة.`}
               </p>
             </Card>
           </aside>
@@ -407,7 +407,7 @@ export default function ExamPage() {
           description={
             answeredCount === questions.length
               ? 'بعد التسليم لن تتمكن من تعديل إجاباتك. التصحيح تلقائي، والنتيجة بتظهر لك بعد التسليم أول ما المحاولة تتصحّح.'
-              : `لديك ${questions.length - answeredCount} سؤال بدون إجابة. هل تريد التسليم الآن؟`
+              : `لديك ${formatNumber(questions.length - answeredCount)} سؤال بدون إجابة. هل تريد التسليم الآن؟`
           }
           confirmLabel="تسليم الآن"
           variant="gold"
@@ -438,11 +438,11 @@ export default function ExamPage() {
 
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-2xl bg-surface-2 p-3 text-center">
-            <p className="text-lg font-black tabular text-fg">{exam.questionCount}</p>
+            <p className="text-lg font-black tabular text-fg">{formatNumber(exam.questionCount)}</p>
             <p className="text-xs text-muted">سؤال</p>
           </div>
           <div className="rounded-2xl bg-surface-2 p-3 text-center">
-            <p className="text-lg font-black tabular text-fg">{exam.durationMinutes} د</p>
+            <p className="text-lg font-black tabular text-fg">{formatNumber(exam.durationMinutes)} د</p>
             <p className="text-xs text-muted">زمن الامتحان</p>
           </div>
           <div className="rounded-2xl bg-surface-2 p-3 text-center">
