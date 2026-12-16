@@ -11,7 +11,7 @@ import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { emitStatsRefresh } from '@/lib/events';
 import { Badge, Button, ButtonLink, Card, ConfirmDialog, EmptyState, ErrorState, Field, Input, LoadingBlock, Modal, Select, Switch, Textarea } from '@/components/ui';
-import { formatDateTime } from '@/lib/utils';
+import { formatDateTime, formatNumber } from '@/lib/utils';
 import { getErrorMessage } from '@/lib/errors';
 import type { Course, Exam, Lecture } from '@/types/models';
 
@@ -328,24 +328,24 @@ export default function AdminExamsPage() {
                   <dl className="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
                     <div className="rounded-xl bg-surface-2 p-2.5">
                       <dt className="text-muted">الأسئلة</dt>
-                      <dd className="mt-0.5 text-sm font-black tabular">{exam.questionCount}</dd>
+                      <dd className="mt-0.5 text-sm font-black tabular">{formatNumber(exam.questionCount)}</dd>
                     </div>
                     <div className="rounded-xl bg-surface-2 p-2.5">
                       <dt className="text-muted">المدة</dt>
-                      <dd className="mt-0.5 text-sm font-black tabular">{exam.durationMinutes} د</dd>
+                      <dd className="mt-0.5 text-sm font-black tabular">{formatNumber(exam.durationMinutes)} د</dd>
                     </div>
                     <div className="rounded-xl bg-surface-2 p-2.5">
                       <dt className="text-muted">المحاولات</dt>
-                      <dd className="mt-0.5 text-sm font-black tabular">{exam.attemptsAllowed}</dd>
+                      <dd className="mt-0.5 text-sm font-black tabular">{formatNumber(exam.attemptsAllowed)}</dd>
                     </div>
                     <div className="rounded-xl bg-surface-2 p-2.5">
                       <dt className="text-muted">متوسط الدرجات</dt>
-                      <dd className="mt-0.5 text-sm font-black tabular">{exam.stats.submissions > 0 ? `${exam.stats.avgScore}%` : '—'}</dd>
+                      <dd className="mt-0.5 text-sm font-black tabular">{exam.stats.submissions > 0 ? `${formatNumber(exam.stats.avgScore)}%` : '—'}</dd>
                     </div>
                   </dl>
 
                   <p className="mt-3 text-xs text-muted">
-                    يُفتح بعد مشاهدة {exam.minWatchPercent}% من المحاضرة • النجاح من {exam.passPercent}% • آخر تحديث {formatDateTime(exam.updatedAt)}
+                    يُفتح بعد مشاهدة {formatNumber(exam.minWatchPercent)}% من المحاضرة • النجاح من {formatNumber(exam.passPercent)}% • آخر تحديث {formatDateTime(exam.updatedAt)}
                   </p>
 
                   <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
