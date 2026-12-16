@@ -47,6 +47,7 @@ const AUTH_MESSAGES: Record<string, string> = {
   'auth/wrong-password': 'كلمة المرور غير صحيحة.',
   'auth/invalid-email': 'صيغة البريد الإلكتروني غير صحيحة.',
   'auth/email-already-in-use': 'هذا البريد الإلكتروني مسجّل بالفعل. جرّب تسجيل الدخول.',
+  'auth/phone-taken': 'الرقم ده مستخدم بالفعل في حساب تاني على المنصة. جرّب تسجيل الدخول بحسابك.',
   'auth/weak-password': 'كلمة المرور ضعيفة. استخدم 8 أحرف على الأقل.',
   'auth/too-many-requests': 'تم تجاوز عدد المحاولات المسموح. انتظر قليلاً ثم حاول مرة أخرى.',
   'auth/network-request-failed': 'تعذّر الاتصال بالإنترنت. تحقّق من الشبكة وحاول مرة أخرى.',

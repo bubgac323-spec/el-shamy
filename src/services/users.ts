@@ -176,6 +176,9 @@ export function subscribeUser(
 
 /** الرقم محجوز لحساب تاني */
 export class PhoneTakenError extends Error {
+  /** كود بأسلوب Firebase Auth عشان رسايل الواجهة تعرف تترجمه زي أي خطأ تسجيل */
+  readonly code = 'auth/phone-taken';
+
   constructor() {
     super('الرقم ده مستخدم بالفعل في حساب تاني على المنصة.');
     this.name = 'PhoneTakenError';
@@ -222,7 +225,13 @@ export async function claimPhone(uid: string, phone: string): Promise<void> {
   const owner = snap?.data()?.uid;
   if (owner && owner !== uid) throw new PhoneTakenError();
   // المستند مالوش صاحب (حالة نادرة: اتمسح في نفس اللحظة) — بنحاول تاني مرة واحدة.
-  await db.setDoc(ref, { uid, phone: normalized, createdAt: db.serverTimestamp() });
+  try {
+    await db.setDoc(ref, { uid, phone: normalized, createdAt: db.serverTimestamp() });
+  } catch (error) {
+    // لسه مرفوض: يبقى محجوز لحساب تاني، وإحنا مش قادرين نقرا صاحبه.
+    if (isPermissionDenied(error)) throw new PhoneTakenError();
+    throw error;
+  }
 }
 
 /** تحرير الرقم القديم لما الطالب يغيّر رقمه */
