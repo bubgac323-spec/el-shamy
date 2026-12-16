@@ -301,18 +301,29 @@ export default function AdminExamsPage() {
                       <p className="text-xs font-semibold text-muted">{courseTitle.get(exam.courseId) ?? 'كورس غير معروف'}</p>
                       <h2 className="mt-1 truncate text-base font-extrabold">{exam.title}</h2>
                     </div>
-                    <Badge variant={exam.published ? 'success' : 'neutral'}>
-                      {exam.published ? (
-                        <>
-                          <Eye className="h-3 w-3" aria-hidden /> منشور
-                        </>
-                      ) : (
-                        <>
-                          <EyeOff className="h-3 w-3" aria-hidden /> مسودة
-                        </>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={exam.published ? 'success' : 'neutral'}>
+                        {exam.published ? (
+                          <>
+                            <Eye className="h-3 w-3" aria-hidden /> منشور
+                          </>
+                        ) : (
+                          <>
+                            <EyeOff className="h-3 w-3" aria-hidden /> مسودة
+                          </>
+                        )}
+                      </Badge>
+                      {exam.published && exam.questionCount === 0 && (
+                        <Badge variant="danger">منشور بدون أسئلة</Badge>
                       )}
-                    </Badge>
+                    </div>
                   </div>
+
+                  {exam.published && exam.questionCount === 0 && (
+                    <p className="mt-3 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300">
+                      هذا الامتحان منشور بدون أي سؤال، فلن يستطيع الطالب أن يحلّه. أضف سؤالاً واحداً على الأقل من «الأسئلة والنتائج»، أو حوّله إلى مسودة.
+                    </p>
+                  )}
 
                   <dl className="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
                     <div className="rounded-xl bg-surface-2 p-2.5">
