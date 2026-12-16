@@ -18,7 +18,7 @@ import { useAsync, useCursorPagination, useDebouncedValue } from '@/hooks/useAsy
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { emitStatsRefresh } from '@/lib/events';
 import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Field, Input, LoadingBlock, Modal, Pagination, Select } from '@/components/ui';
-import { formatCurrency, formatDate, formatDateTime, formatPhone } from '@/lib/utils';
+import { formatCurrency, formatDate, formatDateTime, formatNumber, formatPhone } from '@/lib/utils';
 import { getErrorMessage } from '@/lib/errors';
 
 import { useAuth } from '@/contexts/AuthContext';
@@ -151,7 +151,7 @@ export default function AdminStudentsPage() {
                     </div>
                     <div>
                       <dt className="inline">النقاط: </dt>
-                      <dd className="inline font-bold tabular text-fg">{student.points}</dd>
+                      <dd className="inline font-bold tabular text-fg">{formatNumber(student.points)}</dd>
                     </div>
                     <div className="sm:col-span-2">
                       <dt className="inline">الجهاز: </dt>
