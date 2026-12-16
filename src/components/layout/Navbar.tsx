@@ -190,19 +190,37 @@ export function Navbar() {
       </nav>
 
       {mobileOpen && (
-        <div className="border-t border-line bg-surface px-4 pb-5 pt-3 shadow-card animate-slide-down lg:hidden">
-          <div className="flex flex-col gap-1">
-            {navLinks.map((link) => (
-              <Link
-                key={link.to}
-                to={link.to}
-                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-fg transition-colors hover:bg-surface-2"
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="قائمة التنقل">
+          <div
+            className="absolute inset-0 animate-fade-in bg-navy-950/60 backdrop-blur-sm"
+            onClick={() => setMobileOpen(false)}
+            aria-hidden
+          />
+          <div className="absolute inset-y-0 left-0 flex w-[82%] max-w-[320px] animate-slide-in-left flex-col overflow-y-auto bg-surface p-4 shadow-card">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-sm font-bold text-fg">القائمة</span>
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                className="grid h-9 w-9 place-items-center rounded-xl text-fg transition-colors hover:bg-surface-2"
+                aria-label="إغلاق القائمة"
               >
-                {link.label}
-              </Link>
-            ))}
-          </div>
-          <div className="mt-4 flex flex-col gap-2">
+                <X className="h-5 w-5" aria-hidden />
+              </button>
+            </div>
+            <div className="flex flex-col gap-1">
+              {navLinks.map((link) => (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-xl px-3 py-2.5 text-sm font-semibold text-fg transition-colors hover:bg-surface-2"
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+            <div className="mt-4 flex flex-col gap-2">
             {user && profile ? (
               <>
                 <ButtonLink to={dashboardLink} variant="gold" fullWidth>
@@ -222,6 +240,7 @@ export function Navbar() {
                 </ButtonLink>
               </>
             )}
+            </div>
           </div>
         </div>
       )}
