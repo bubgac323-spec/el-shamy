@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Award, Bell, CheckCheck, CreditCard, Info, UserCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { markAllNotificationsRead, markNotificationRead, subscribeNotifications } from '@/services/notifications';
-import { formatRelativeTime, cn } from '@/lib/utils';
+import { formatRelativeTime, cn, formatNumber } from '@/lib/utils';
 import { useClickOutside } from '@/hooks/useClickOutside';
 import { Button } from '@/components/ui';
 import type { AppNotification, NotificationType } from '@/types/models';
@@ -56,13 +56,13 @@ export function NotificationsMenu() {
         type="button"
         onClick={() => setOpen((value) => !value)}
         className="relative grid h-10 w-10 place-items-center rounded-xl text-fg transition-colors hover:bg-surface-2"
-        aria-label={items.length > 0 ? `الإشعارات (${items.length} غير مقروءة)` : 'الإشعارات'}
+        aria-label={items.length > 0 ? `الإشعارات (${formatNumber(items.length)} غير مقروءة)` : 'الإشعارات'}
         aria-expanded={open}
       >
         <Bell className="h-5 w-5" aria-hidden />
         {items.length > 0 && (
           <span className="absolute -top-0.5 -end-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white">
-            {items.length > 9 ? '9+' : items.length}
+            {items.length > 9 ? '+٩' : formatNumber(items.length)}
           </span>
         )}
       </button>
