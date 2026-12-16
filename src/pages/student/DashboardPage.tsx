@@ -25,7 +25,7 @@ import { Alert, Avatar, Badge, ButtonLink, Card, EmptyState, ErrorState, PageLoa
 import { RedeemCodeCard } from '@/components/student/RedeemCodeCard';
 import { CourseCompletionBar } from '@/components/student/CourseCompletionBar';
 import { GRADE_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '@/lib/constants';
-import { courseImageUrl, daysRemaining, formatDate, formatDuration, formatNumber, formatRelativeTime } from '@/lib/utils';
+import { courseImageUrl, daysRemaining, formatCount, formatDate, formatDuration, formatNumber, formatRelativeTime, AR } from '@/lib/utils';
 import type { CourseBundle, CourseProgress, ExamAttempt, PaymentRequest, Subscription } from '@/types/models';
 import type { LastWatchPosition } from '@/services/progress';
 
@@ -292,11 +292,11 @@ export default function DashboardPage() {
           className="p-3"
           icon={<Sparkles className="h-5 w-5" aria-hidden />}
           label="نقاطك"
-          value={formatNumber(data.points)}
+          value={formatCount(data.points, { one: 'نقطة واحدة', two: 'نقطتان', few: 'نقاط', many: 'نقطة' })}
           hint={data.points > 0 ? 'من الامتحانات والحضور' : 'لسه مفيش نقاط — بتكسبها من الامتحانات والحضور'}
         />
-        <StatCard className="p-3" icon={<BookOpen className="h-5 w-5" aria-hidden />} label="الكورسات المشترك بها" value={formatNumber(data.cards.length)} />
-        <StatCard className="p-3" icon={<CheckCircle2 className="h-5 w-5" aria-hidden />} label="محاضرات مكتملة" value={formatNumber(data.completedLectures)} />
+        <StatCard className="p-3" icon={<BookOpen className="h-5 w-5" aria-hidden />} label="الكورسات المشترك بها" value={formatCount(data.cards.length, { one: 'كورس واحد', two: 'كورسان', few: 'كورسات', many: 'كورس' })} />
+        <StatCard className="p-3" icon={<CheckCircle2 className="h-5 w-5" aria-hidden />} label="محاضرات مكتملة" value={formatCount(data.completedLectures, AR.lecture)} />
         <StatCard
           className="p-3"
           icon={<Trophy className="h-5 w-5" aria-hidden />}
