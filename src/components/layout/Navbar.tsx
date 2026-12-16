@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown, LayoutDashboard, LogOut, Menu, Moon, ShieldCheck, Sun, User, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -189,8 +190,10 @@ export function Navbar() {
         </div>
       </nav>
 
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="قائمة التنقل">
+      {/* الدرج بره الهيدر عبر portal: الهيدر عنده backdrop-blur، وأي عنصر جواه position:fixed بيتحسب بالنسبة للهيدر مش للشاشة */}
+      {mobileOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="قائمة التنقل">
           <div
             className="absolute inset-0 animate-fade-in bg-navy-950/60 backdrop-blur-sm"
             onClick={() => setMobileOpen(false)}
@@ -242,7 +245,8 @@ export function Navbar() {
             )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </header>
   );
