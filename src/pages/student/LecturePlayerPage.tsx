@@ -255,7 +255,7 @@ export default function LecturePlayerPage() {
 
   return (
     <div className="pb-16">
-      <div className="border-b border-line bg-surface">
+      <div className="sticky top-16 z-30 border-b border-line bg-surface/95 backdrop-blur sm:top-20">
         <div className="container-app flex flex-wrap items-center justify-between gap-3 py-3">
           <div className="flex min-w-0 items-center gap-2 text-sm">
             <Link to={`/courses/${course.id}`} className="inline-flex items-center gap-1 font-semibold text-muted transition-colors hover:text-fg">
@@ -267,13 +267,28 @@ export default function LecturePlayerPage() {
             </span>
             <span className="truncate font-bold text-fg">{lecture.title}</span>
           </div>
-          {enrolled ? (
-            <Badge variant="success">مشترك</Badge>
-          ) : lecture.isPreview ? (
-            <Badge variant="warning">معاينة مجانية</Badge>
-          ) : (
-            <Badge variant="navy">محتاج اشتراك</Badge>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* من جوه الدرس: دوسة واحدة ترجّعك لكورساتك أو توديك لكورس تاني */}
+            <Link
+              to="/courses?tab=mine"
+              className="rounded-xl bg-surface-2 px-3 py-1.5 text-xs font-bold text-fg transition-colors hover:bg-line"
+            >
+              كورساتي
+            </Link>
+            <Link
+              to="/courses?tab=all"
+              className="rounded-xl px-3 py-1.5 text-xs font-bold text-muted transition-colors hover:bg-surface-2 hover:text-fg"
+            >
+              كورس تاني
+            </Link>
+            {enrolled ? (
+              <Badge variant="success">مشترك</Badge>
+            ) : lecture.isPreview ? (
+              <Badge variant="warning">معاينة مجانية</Badge>
+            ) : (
+              <Badge variant="navy">محتاج اشتراك</Badge>
+            )}
+          </div>
         </div>
       </div>
 
