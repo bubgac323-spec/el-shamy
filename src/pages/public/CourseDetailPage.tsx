@@ -48,7 +48,7 @@ interface CourseData {
 
 export default function CourseDetailPage() {
   const { courseId = '' } = useParams();
-  const { profile, loading: authLoading } = useAuth();
+  const { user, profile, loading: authLoading, profileError } = useAuth();
   const navigate = useNavigate();
 
   const { data, loading, error, reload } = useAsync<CourseData | null>(async () => {
@@ -114,7 +114,9 @@ export default function CourseDetailPage() {
   }, [data?.exams]);
 
   // ممنوع نعرض «اشترك الآن» لطالب مشترك: لحد ما نعرف مين الطالب ونجيب اشتراكه، نعرض تحميل بس
-  if (authLoading || (loading && (!data || !profile))) return <PageLoader label="جاري تحميل تفاصيل الكورس..." />;
+  // الحساب مسجّل بس ملفه لسه بيوصل؟ نستنى. ممنوع نعرض «اشترك الآن» أو «للمشتركين» قبل ما نعرف الاشتراك
+  const profilePending = Boolean(user) && !profile && !profileError;
+  if (authLoading || profilePending || (loading && (!data || !profile))) return <PageLoader label="جاري تحميل تفاصيل الكورس..." />;
   if (error) {
     return (
       <div className="container-app py-12">

@@ -53,7 +53,7 @@ interface PlayerData {
 
 export default function LecturePlayerPage() {
   const { courseId = '', lectureId = '' } = useParams();
-  const { profile, loading: authLoading } = useAuth();
+  const { user, profile, loading: authLoading, profileError } = useAuth();
   const toast = useToast();
   const [livePercent, setLivePercent] = useState<number | null>(null);
   /** أول حفظ للمحاضرة الحالية لم ينجح بعد (قاعدته في Firestore لا تتجاوز 10 دقائق) */
@@ -205,7 +205,9 @@ export default function LecturePlayerPage() {
   const currentIndex = useMemo(() => data?.lectures.findIndex((item) => item.id === lectureId) ?? -1, [data, lectureId]);
 
   // نفس الحكاية: ما نعلنش «للمشتركين» قبل ما نعرف حالة الاشتراك
-  if (authLoading || (loading && (!data || !profile))) return <PageLoader label="جاري تحميل المحاضرة..." />;
+  // الحساب مسجّل بس ملفه لسه بيوصل؟ نستنى. ممنوع نعرض «اشترك الآن» أو «للمشتركين» قبل ما نعرف الاشتراك
+  const profilePending = Boolean(user) && !profile && !profileError;
+  if (authLoading || profilePending || (loading && (!data || !profile))) return <PageLoader label="جاري تحميل المحاضرة..." />;
   if (error) {
     return (
       <div className="container-app py-12">
