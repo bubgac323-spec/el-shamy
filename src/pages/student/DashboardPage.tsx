@@ -215,12 +215,12 @@ export default function DashboardPage() {
       {/* الإحصائيات */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard icon={<Sparkles className="h-5 w-5" aria-hidden />} label="رصيد النقاط" value={formatNumber(data.points)} hint="من الامتحانات والحضور" />
-        <StatCard icon={<BookOpen className="h-5 w-5" aria-hidden />} label="الكورسات المشترك بها" value={data.cards.length} />
-        <StatCard icon={<CheckCircle2 className="h-5 w-5" aria-hidden />} label="محاضرات مكتملة" value={data.completedLectures} />
+        <StatCard icon={<BookOpen className="h-5 w-5" aria-hidden />} label="الكورسات المشترك بها" value={formatNumber(data.cards.length)} />
+        <StatCard icon={<CheckCircle2 className="h-5 w-5" aria-hidden />} label="محاضرات مكتملة" value={formatNumber(data.completedLectures)} />
         <StatCard
           icon={<Trophy className="h-5 w-5" aria-hidden />}
           label="أفضل ترتيب"
-          value={data.bestRank ? `#${data.bestRank}` : '—'}
+          value={data.bestRank ? `#${formatNumber(data.bestRank)}` : '—'}
           hint={data.bestRank ? 'على مستوى الكورس' : 'شارك في الامتحانات لتدخل الترتيب'}
         />
       </div>
