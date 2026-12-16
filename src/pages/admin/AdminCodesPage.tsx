@@ -9,7 +9,7 @@ import { useAsync, useCursorPagination, useDebouncedValue } from '@/hooks/useAsy
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Field, Input, LoadingBlock, Pagination, Select, Tabs } from '@/components/ui';
-import { formatDate, formatDateTime } from '@/lib/utils';
+import { formatDate, formatDateTime, formatNumber } from '@/lib/utils';
 import { getErrorMessage } from '@/lib/errors';
 import type { ActivationCode, Course } from '@/types/models';
 
@@ -213,9 +213,9 @@ export default function AdminCodesPage() {
           <p className="mt-1 text-sm text-muted">ولّد أكواد كورس، اطبعها كوبونات، وتابع مين استخدمها.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <Badge variant="navy">غير مستخدمة: {counters.unused}</Badge>
-          <Badge variant="success">مستخدمة: {counters.used}</Badge>
-          <Badge variant="neutral">الإجمالي: {counters.total}</Badge>
+          <Badge variant="navy">غير مستخدمة: {formatNumber(counters.unused)}</Badge>
+          <Badge variant="success">مستخدمة: {formatNumber(counters.used)}</Badge>
+          <Badge variant="neutral">الإجمالي: {formatNumber(counters.total)}</Badge>
         </div>
       </div>
 
