@@ -24,6 +24,8 @@ export interface AuthAdapter {
   completeGoogleRedirect(): Promise<AuthUser | null>;
   register(email: string, password: string, displayName: string): Promise<AuthUser>;
   signOut(): Promise<void>;
+  /** حذف حساب الـ Auth الحالي — يُستخدم للتراجع لو فشل إنشاء ملف الطالب بعد التسجيل */
+  deleteCurrentUser(): Promise<void>;
   sendPasswordReset(email: string): Promise<void>;
   updateDisplayName(name: string): Promise<void>;
 }

@@ -45,7 +45,7 @@ export default function RegisterPage() {
       email: '',
       phone: '',
       parentPhone: '',
-      grade: 'third',
+      grade: '' as RegisterValues['grade'],
       governorate: '',
       password: '',
       confirmPassword: '',

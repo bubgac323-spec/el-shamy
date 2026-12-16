@@ -1,5 +1,6 @@
 import {
   createUserWithEmailAndPassword,
+  deleteUser,
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
@@ -72,6 +73,11 @@ export const auth: AuthAdapter = {
 
   async signOut() {
     await firebaseSignOut(firebaseAuth);
+  },
+
+  async deleteCurrentUser() {
+    const user = firebaseAuth.currentUser;
+    if (user) await deleteUser(user);
   },
 
   async sendPasswordReset(email) {

@@ -129,6 +129,15 @@ export const auth: AuthAdapter = {
     notify();
   },
 
+  async deleteCurrentUser() {
+    await Promise.resolve();
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    writeUsers(readUsers().filter((user) => user.uid !== uid));
+    storage()?.removeItem(CURRENT_KEY);
+    notify();
+  },
+
   async sendPasswordReset() {
     await Promise.resolve();
     throw new AuthError('auth/demo-unsupported');

@@ -62,12 +62,16 @@ export async function login(email: string, password: string): Promise<AuthUser> 
 
 export async function register(input: RegisterInput): Promise<AuthUser> {
   markPendingClaim();
+  let user: AuthUser | null = null;
   try {
-    const user = await backend.auth.register(input.email, input.password, input.name.trim());
+    user = await backend.auth.register(input.email, input.password, input.name.trim());
     await createUserProfile(user.uid, user.email ?? input.email, input);
     return user;
   } catch (error) {
     consumePendingClaim();
+    // ملف الطالب ما اتعملش (رقم محجوز مثلاً): بنمسح حساب الـ Auth اللي اتخلق قبل الحجز،
+    // عشان ما يفضلش حساب ناقص بيقفل البريد، والطالب يشوف الرسالة ويجرّب تاني.
+    if (user) await backend.auth.deleteCurrentUser().catch(() => undefined);
     throw error;
   }
 }
