@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { backend, isDemoMode } from '@/lib/backend';
 import { completeGoogleSignIn, consumePendingClaim, isClaimPending, logout } from '@/services/auth';
+import { ensureAdminClaim } from '@/services/adminSetup';
+import { startAutoGrader } from '@/services/grading';
 import { claimDevice, ensureUserProfile, needsDeviceClaim, subscribeUser } from '@/services/users';
 import { getDeviceId } from '@/lib/device';
 import { getErrorCode, getErrorMessage } from '@/lib/errors';
@@ -235,26 +237,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isGrader = isDemoMode || profile?.role === 'admin';
   useEffect(() => {
     if (!isGrader) return;
-    // بنحمّل التصحيح التلقائي عند الحاجة بس — مش جزء من تحميل أول صفحة
-    let stop: (() => void) | undefined;
-    let active = true;
-    void import('@/services/grading').then(({ startAutoGrader }) => {
-      if (!active) return;
-      stop = startAutoGrader();
-    });
-    return () => {
-      active = false;
-      stop?.();
-    };
+    return startAutoGrader();
   }, [isGrader]);
 
   // حساب مشرف موجود مسبقاً (ترقية يدوية): نثبّت حجز المشرف الأول حتى لا يفعّله حساب آخر من /setup
   const adminUid = profile?.role === 'admin' ? profile.uid : null;
   useEffect(() => {
     if (!adminUid) return;
-    void import('@/services/adminSetup')
-      .then(({ ensureAdminClaim }) => ensureAdminClaim(adminUid))
-      .catch(() => undefined);
+    void ensureAdminClaim(adminUid).catch(() => undefined);
   }, [adminUid]);
 
   const clearNotice = useCallback(() => setNotice(null), []);

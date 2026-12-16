@@ -101,18 +101,10 @@ export default defineConfig({
     chunkSizeWarningLimit: 900,
     rollupOptions: {
       output: {
-        // عدد أقل من الملفات = تحميل أول أسرع على النت الضعيف:
-        // كل خدمات التطبيق في ملف واحد، وفايربيز في ملف لوحده، والمكتبات الكبيرة مفصولة.
-        manualChunks(id: string) {
-          if (id.includes('node_modules')) {
-            if (id.includes('react-router') || id.includes('/react/') || id.includes('react-dom') || id.includes('scheduler')) return 'react';
-            if (id.includes('react-hook-form') || id.includes('zod') || id.includes('@hookform')) return 'forms';
-            if (id.includes('lucide-react')) return 'icons';
-            if (id.includes('firebase') || id.includes('@firebase')) return 'firebase';
-            return 'vendor';
-          }
-          if (id.includes('/src/services/') || id.includes('/src/lib/')) return 'app-core';
-          return undefined;
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          forms: ['react-hook-form', 'zod', '@hookform/resolvers'],
+          icons: ['lucide-react'],
         },
       },
     },
