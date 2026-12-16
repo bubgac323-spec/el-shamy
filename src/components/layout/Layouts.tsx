@@ -18,7 +18,6 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { getDashboardStats } from '@/services/admin';
-import { gradePendingAttempts, onGraded } from '@/services/grading';
 import { isDemoMode } from '@/lib/backend';
 import { useAsync } from '@/hooks/useAsync';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
@@ -131,14 +130,18 @@ export function AdminLayout() {
   // فتح أي صفحة من لوحة المستر = تصحيح كل المحاولات المعلّقة تلقائياً.
   // (لا يوجد Cloud Functions في خطة Spark؛ التصحيح لا يحدث إلا ما دام متصفح المستر مفتوحاً.)
   useEffect(() => {
-    void gradePendingAttempts().catch((error: unknown) => {
-      console.warn('[admin] تعذّر تصحيح المحاولات المعلّقة عند فتح اللوحة.', error);
-    });
+    // خدمة التصحيح للوحة المستر بس — بنحمّلها هنا مش مع أول تحميل للتطبيق
+    void import('@/services/grading')
+      .then(({ gradePendingAttempts }) => gradePendingAttempts())
+      .catch((error: unknown) => {
+        console.warn('[admin] تعذّر تصحيح المحاولات المعلّقة عند فتح اللوحة.', error);
+      });
   }, []);
 
   const handleGradePending = async () => {
     setGradingPending(true);
     try {
+      const { gradePendingAttempts } = await import('@/services/grading');
       const graded = await gradePendingAttempts();
       if (graded.length === 0) toast.info('لا توجد محاولات معلّقة — كل المحاولات مصحّحة.');
       else toast.success(`تم تصحيح ${graded.length} محاولة.`);
@@ -151,9 +154,12 @@ export function AdminLayout() {
   };
 
   // إشعار المستر بكل تصحيح أو إضافة نقاط تحدث من جهازه
-  useEffect(
-    () =>
-      onGraded((event) => {
+  useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+    let active = true;
+    void import('@/services/grading').then(({ onGraded }) => {
+      if (!active) return;
+      unsubscribe = onGraded((event) => {
         if (event.kind === 'exam') {
           toast.success(`تم تصحيح «${event.examTitle}» — ${event.scorePercent}%`);
         } else {
@@ -161,9 +167,13 @@ export function AdminLayout() {
         }
         // بعد أي تصحيح: حدِّث العدادات حتى تختفي شارة «في انتظار التصحيح» فوراً
         reload();
-      }),
-    [toast, reload],
-  );
+      });
+    });
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [toast, reload]);
 
   const handleSignOut = async () => {
     try {
