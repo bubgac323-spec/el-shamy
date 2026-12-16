@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatNumber } from '@/lib/utils';
 import { Button } from './Button';
 
 export interface TabItem {
@@ -50,7 +50,7 @@ export function Tabs({
                   active ? 'bg-white/20 text-white' : 'bg-surface-2 text-muted',
                 )}
               >
-                {item.count}
+                {formatNumber(item.count)}
               </span>
             )}
           </button>
