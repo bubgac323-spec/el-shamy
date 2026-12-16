@@ -38,13 +38,9 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
 
-    <!-- خط القاهرة -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap"
-      rel="stylesheet"
-    />
+    <!-- خط القاهرة مستضاف معانا (public/fonts) — مفيش طلب لـ fonts.googleapis.com -->
+    <link rel="preload" href="/fonts/cairo-400-arabic.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/cairo-700-arabic.woff2" as="font" type="font/woff2" crossorigin />
 
     <!-- حالة تحميل ثابتة: بتظهر لحظة فتح الصفحة وقبل ما React يشتغل، وبتتشال أول ما يتركب -->
     <style>
