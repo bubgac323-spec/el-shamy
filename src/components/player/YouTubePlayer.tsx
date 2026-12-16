@@ -869,7 +869,7 @@ export function YouTubePlayer({
       onDragStart={(event) => event.preventDefault()}
       className={cn(
         'player-dark relative aspect-video w-full select-none overflow-hidden rounded-2xl bg-navy-950 text-white outline-none focus-visible:ring-2 focus-visible:ring-gold-400',
-        isFullscreen && 'aspect-auto h-full w-full rounded-none',
+        isFullscreen && 'aspect-auto h-full w-full rounded-none bg-black',
         expanded && 'fixed inset-0 z-[90]',
         hideControls && 'cursor-none',
         className,
@@ -997,9 +997,9 @@ export function YouTubePlayer({
             focusPlayer();
           }}
           aria-label="إيقاف مؤقت"
-          className="pointer-events-auto absolute left-1/2 top-1/2 z-20 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-white/10 text-white/90 backdrop-blur-sm transition hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-gold-400 sm:h-20 sm:w-20"
+          className="pointer-events-auto absolute left-1/2 top-1/2 z-20 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-white transition hover:scale-105 focus-visible:ring-2 focus-visible:ring-gold-400 sm:h-20 sm:w-20"
         >
-          <Pause className="h-7 w-7 fill-current sm:h-8 sm:w-8" />
+          <Pause className="h-9 w-9 fill-current drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] sm:h-11 sm:w-11" />
         </button>
       )}
 
