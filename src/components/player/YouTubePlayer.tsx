@@ -905,7 +905,8 @@ export function YouTubePlayer({
           data-testid="player-shield"
           className="absolute inset-0 z-10"
           onClick={() => {
-            togglePlay();
+            // النقرة على الفيديو تُظهر الأزرار فقط — التشغيل والإيقاف من الزر الأوسط وشريط التحكم
+            showControls();
             focusPlayer();
           }}
           onDoubleClick={toggleFullscreen}
