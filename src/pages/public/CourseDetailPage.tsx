@@ -48,7 +48,7 @@ interface CourseData {
 
 export default function CourseDetailPage() {
   const { courseId = '' } = useParams();
-  const { profile } = useAuth();
+  const { profile, loading: authLoading } = useAuth();
   const navigate = useNavigate();
 
   const { data, loading, error, reload } = useAsync<CourseData | null>(async () => {
@@ -113,7 +113,8 @@ export default function CourseDetailPage() {
     return map;
   }, [data?.exams]);
 
-  if (loading && !data) return <PageLoader label="جاري تحميل تفاصيل الكورس..." />;
+  // ممنوع نعرض «اشترك الآن» لطالب مشترك: لحد ما نعرف مين الطالب ونجيب اشتراكه، نعرض تحميل بس
+  if (authLoading || (loading && (!data || !profile))) return <PageLoader label="جاري تحميل تفاصيل الكورس..." />;
   if (error) {
     return (
       <div className="container-app py-12">

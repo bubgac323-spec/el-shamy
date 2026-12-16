@@ -53,7 +53,7 @@ interface PlayerData {
 
 export default function LecturePlayerPage() {
   const { courseId = '', lectureId = '' } = useParams();
-  const { profile } = useAuth();
+  const { profile, loading: authLoading } = useAuth();
   const toast = useToast();
   const [livePercent, setLivePercent] = useState<number | null>(null);
   /** أول حفظ للمحاضرة الحالية لم ينجح بعد (قاعدته في Firestore لا تتجاوز 10 دقائق) */
@@ -204,7 +204,8 @@ export default function LecturePlayerPage() {
 
   const currentIndex = useMemo(() => data?.lectures.findIndex((item) => item.id === lectureId) ?? -1, [data, lectureId]);
 
-  if (loading && !data) return <PageLoader label="جاري تحميل المحاضرة..." />;
+  // نفس الحكاية: ما نعلنش «للمشتركين» قبل ما نعرف حالة الاشتراك
+  if (authLoading || (loading && (!data || !profile))) return <PageLoader label="جاري تحميل المحاضرة..." />;
   if (error) {
     return (
       <div className="container-app py-12">
