@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { backend, isDemoMode } from '@/lib/backend';
 import { completeGoogleSignIn, consumePendingClaim, isClaimPending, logout } from '@/services/auth';
 import { claimDevice, ensureUserProfile, needsDeviceClaim, subscribeUser } from '@/services/users';
+import { isRegistering } from '@/lib/auth/registrationState';
 import { getDeviceId } from '@/lib/device';
 import { getErrorCode, getErrorMessage } from '@/lib/errors';
 import { useToast } from './ToastContext';
@@ -122,6 +123,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
      */
     const ensureProfile = async (authUser: AuthUser) => {
       if (disposed || ensuring) return;
+      // تسجيل جديد جارٍ: الملف بيتكتب في services/auth.register بعد حجز الرقم.
+      // لو عملناه هنا الأول، الكتابة الحقيقية بتبقى تعديل على مستند موجود والقواعد بترفضه،
+      // وفشل التسجيل بيسيب ملف يتيم في قائمة الطلاب.
+      if (isRegistering()) return;
       ensuring = true;
       try {
         await ensureUserProfile(authUser);
