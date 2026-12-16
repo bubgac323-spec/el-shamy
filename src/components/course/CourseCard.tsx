@@ -6,7 +6,7 @@ import { courseImageUrl, formatCurrency, formatLectures, formatSections, isFreeC
 import { subscriptionDurationLabel } from '@/services/subscriptions';
 import type { Course } from '@/types/models';
 
-export function CourseCard({ course }: { course: Course }) {
+export function CourseCard({ course, subscribed = false }: { course: Course; subscribed?: boolean }) {
   return (
     <Link
       to={`/courses/${course.id}`}
@@ -24,6 +24,12 @@ export function CourseCard({ course }: { course: Course }) {
         <Badge variant="gold" className="absolute start-3 top-3">
           {GRADE_SHORT_LABEL[course.grade]}
         </Badge>
+        {/* نفس الكورس اللي في «كورساتي» — علامة واضحة بدل ما يتحسب كورس تاني */}
+        {subscribed && (
+          <Badge variant="success" className="absolute end-3 top-3">
+            مشترك
+          </Badge>
+        )}
       </div>
 
       <div className="flex flex-1 flex-col p-4 sm:p-5">

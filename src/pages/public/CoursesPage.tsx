@@ -148,7 +148,7 @@ export default function CoursesPage() {
             ) : (
               <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 {myCourses.map((course) => (
-                  <CourseCard key={course.id} course={course} />
+                  <CourseCard key={course.id} course={course} subscribed={myCourseIds.has(course.id)} />
                 ))}
               </div>
             )
@@ -177,7 +177,7 @@ export default function CoursesPage() {
           ) : (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((course) => (
-                <CourseCard key={course.id} course={course} />
+                <CourseCard key={course.id} course={course} subscribed={myCourseIds.has(course.id)} />
               ))}
             </div>
           )}

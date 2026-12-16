@@ -215,6 +215,7 @@ export default function DashboardPage() {
       {/* أول حاجة الطالب يشوفها: كورسه وزر واحد كبير يدخّله */}
       {data.cards.length > 0 && (() => {
         const hero = data.cards[0];
+        const examLecture = hero.bundle.lectures.find((item) => item.hasExam) ?? null;
         const nextLecture =
           hero.bundle.lectures.find((item) => item.id === hero.progress?.lastLectureId) ?? hero.bundle.lectures[0];
         const target = nextLecture
@@ -251,12 +252,31 @@ export default function DashboardPage() {
             >
               ادخل الكورس
             </ButtonLink>
-            {data.cards.length > 1 && (
+            {/* الامتحان كان مدفون: من الداشبورد للامتحان في دوسة (يفتح على المحاضرة اللي فيها الامتحان) */}
+            {examLecture && (
+              <ButtonLink
+                to={`/courses/${hero.bundle.course.id}/lectures/${examLecture.id}`}
+                variant="outline"
+                fullWidth
+                className="mt-2"
+                icon={<Award className="h-5 w-5" aria-hidden />}
+              >
+                الامتحان
+              </ButtonLink>
+            )}
+            {data.cards.length > 1 ? (
               <Link
                 to="/courses?tab=mine"
                 className="mt-3 block text-center text-sm font-bold text-gold-700 hover:underline dark:text-gold-300"
               >
                 عرض كل كورساتي ({formatNumber(data.cards.length)})
+              </Link>
+            ) : (
+              <Link
+                to="/courses"
+                className="mt-3 block text-center text-sm font-bold text-gold-700 hover:underline dark:text-gold-300"
+              >
+                + كورس جديد
               </Link>
             )}
           </Card>
@@ -303,8 +323,8 @@ export default function DashboardPage() {
         </Alert>
       )}
 
-      {/* كمّل المشاهدة */}
-      {continueLecture && (
+      {/* كمّل المشاهدة — بس لو مش نفس الكورس اللي فوق */}
+      {continueLecture && continueLecture.course.id !== data.cards[0]?.bundle.course.id && (
         <Card className="overflow-hidden">
           <div className="grid items-center gap-6 p-5 sm:grid-cols-12 sm:p-6">
             <div className="sm:col-span-4">
@@ -330,7 +350,8 @@ export default function DashboardPage() {
         </Card>
       )}
 
-      {/* الكورسات */}
+      {/* الكورسات — بتختفي لو كارت الكورس فوق بيغطيها */}
+      {data.cards.length !== 1 && (
       <section>
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-lg font-extrabold sm:text-xl">كورساتي</h2>
@@ -419,6 +440,7 @@ export default function DashboardPage() {
           </div>
         )}
       </section>
+      )}
 
       {/* طلبات الدفع + الحضور */}
       <div className="grid gap-6 lg:grid-cols-2">
