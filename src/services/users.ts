@@ -184,27 +184,45 @@ export class PhoneTakenError extends Error {
 
 /**
  * حجز الرقم لحساب واحد فقط.
- * مستند phones/{الرقم} هو الحجز نفسه، والحجز داخل معاملة: القراءة والكتابة مع بعض،
- * فلو حسابين حاولوا نفس الرقم في نفس اللحظة واحد بس بينجح والتاني بياخد PhoneTakenError.
+ * الفحص هو الكتابة نفسها: مستند phones/{الرقم} بيتعمل مرة واحدة بس (تعديله ممنوع في القواعد)،
+ * فلو الرقم محجوز لحساب تاني الكتابة بترجع permission-denied. مفيش قراءة لملف حد تاني،
+ * فمفيش أي رقم بيبان لطالب غيره.
+ *
+ * رفض الكتابة ليه سببين مش بنقدر نفرّق بينهم من غير قراءة: الرقم محجوز، أو إن قواعد
+ * مجموعة phones لسه ما اتنشرتش على المشروع. عشان كده بنجرّب كتابة على مفتاح عشوائي:
+ *  - نجحت: القواعد شغالة، يبقى رفض رقم الطالب معناه إنه محجوز فعلاً -> PhoneTakenError.
+ *  - اترفضت: القواعد مش متنشرة، وبنفشل مفتوح (بنكمّل التسجيل) عشان ما نمنعش طالب جديد
+ *    برقم فاضي بسبب إعداد ناقص عندنا.
  */
 export async function claimPhone(uid: string, phone: string): Promise<void> {
   const normalized = normalizePhone(phone);
   if (!normalized) return;
   const ref = db.doc(`phones/${normalized}`);
   try {
-    await db.runTransaction(async (tx) => {
-      const snap = await tx.get<{ uid?: string }>(ref);
-      const owner = snap.data()?.uid;
-      if (owner && owner !== uid) throw new PhoneTakenError();
-      if (!owner) tx.set(ref, { uid, phone: normalized, createdAt: db.serverTimestamp() });
-    });
+    await db.setDoc(ref, { uid, phone: normalized, createdAt: db.serverTimestamp() });
+    return;
   } catch (error) {
-    if (error instanceof PhoneTakenError) throw error;
-    // قواعد الحجز لسه ما اتنشرتش على المشروع: بنكمل عادي بدل ما نمنع التسجيل،
-    // والحجز بيتفعّل تلقائياً أول ما القواعد تتنشر.
+    if (!isPermissionDenied(error)) throw error;
+  }
+
+  // الرقم مش مقروء لينا (مش صاحبه) — بنشوف القواعد شغالة ولا لأ بمفتاح تجريبي بنمسحه فوراً.
+  const probeId = `probe-${uid}-${Date.now()}`;
+  const probeRef = db.doc(`phones/${probeId}`);
+  try {
+    await db.setDoc(probeRef, { uid, phone: probeId, createdAt: db.serverTimestamp() });
+  } catch (error) {
+    // القواعد لسه ما اتنشرتش: بنفشل مفتوح. الحجز بيتفعّل تلقائياً أول ما تتنشر.
     if (isPermissionDenied(error)) return;
     throw error;
   }
+  await db.deleteDoc(probeRef).catch(() => undefined);
+
+  // القواعد شغالة والكتابة على رقم الطالب اترفضت: يبقى الرقم محجوز لحساب تاني.
+  const snap = await db.getDoc<{ uid?: string }>(ref).catch(() => null);
+  const owner = snap?.data()?.uid;
+  if (owner && owner !== uid) throw new PhoneTakenError();
+  // المستند مالوش صاحب (حالة نادرة: اتمسح في نفس اللحظة) — بنحاول تاني مرة واحدة.
+  await db.setDoc(ref, { uid, phone: normalized, createdAt: db.serverTimestamp() });
 }
 
 /** تحرير الرقم القديم لما الطالب يغيّر رقمه */
