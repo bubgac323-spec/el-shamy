@@ -44,7 +44,8 @@ export default function ProfilePage() {
         name: profile.name,
         phone: profile.phone,
         parentPhone: profile.parentPhone,
-        grade: profile.grade ?? 'third',
+        // مفيش صف مخزّن؟ يفضل فاضي لحد ما الطالب يختار — ما نكتبش صف قديم بالغلط
+        grade: (profile.grade ?? '') as ProfileValues['grade'],
         governorate: profile.governorate,
       });
     }
@@ -111,6 +112,7 @@ export default function ProfilePage() {
 
           <Field label="الصف الدراسي" error={errors.grade?.message} required htmlFor="profile-grade">
             <Select id="profile-grade" invalid={Boolean(errors.grade)} {...register('grade')}>
+              <option value="">اختر الصف الدراسي</option>
               {GRADES.map((item) => (
                 <option key={item.value} value={item.value}>
                   {item.label}
