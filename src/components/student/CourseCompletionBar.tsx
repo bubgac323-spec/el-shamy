@@ -1,6 +1,6 @@
 import { Award, CheckCircle2, Sparkles } from 'lucide-react';
 import { ProgressBar } from '@/components/ui';
-import { cn, formatLectures } from '@/lib/utils';
+import { cn, formatLectures, formatNumber } from '@/lib/utils';
 
 /**
  * شريط «أنجزت X% من الكورس» + عدّاد المحاضرات المكتملة + رسالة تشجيع.
@@ -49,7 +49,7 @@ export function CourseCompletionBar({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-sm font-extrabold text-fg">
           <Icon className={cn('h-4 w-4 shrink-0', done ? 'text-emerald-600 dark:text-emerald-400' : 'text-gold-600 dark:text-gold-300')} aria-hidden />
-          أنجزت {percent}% من الكورس
+          أنجزت {formatNumber(percent)}% من الكورس
         </p>
         <p className="text-xs font-bold text-muted">
           {safeCompleted} من {formatLectures(safeTotal)} مكتملة

@@ -344,8 +344,8 @@ export default function LecturePlayerPage() {
                   <div>
                     <h2 className="text-base font-extrabold">{exam.title}</h2>
                     <p className="mt-1 text-xs leading-relaxed text-muted">
-                      {exam.questionCount} سؤال • {exam.durationMinutes} دقيقة • {exam.totalMarks} درجة
-                      {examProgress && examProgress.attemptsUsed > 0 && ` • أفضل نتيجة ${Math.round(examProgress.bestScore)}%`}
+                      {formatNumber(exam.questionCount)} سؤال • {formatNumber(exam.durationMinutes)} دقيقة • {formatNumber(exam.totalMarks)} درجة
+                      {examProgress && examProgress.attemptsUsed > 0 && ` • أفضل نتيجة ${formatNumber(Math.round(examProgress.bestScore))}%`}
                     </p>
                   </div>
                 </div>
@@ -358,7 +358,7 @@ export default function LecturePlayerPage() {
                   ) : (
                     <span className="inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-4 py-2.5 text-xs font-bold text-muted">
                       <Lock className="h-4 w-4" aria-hidden />
-                      يُفتح بعد مشاهدة {exam.minWatchPercent}%
+                      يُفتح بعد مشاهدة {formatNumber(exam.minWatchPercent)}%
                     </span>
                   )
                 ) : (
@@ -368,7 +368,7 @@ export default function LecturePlayerPage() {
 
               {enrolled && !examUnlocked && (
                 <div className="mt-4 border-t border-line pt-4">
-                  <ProgressBar value={watchedPercent} showLabel label={`شاهد ${exam.minWatchPercent}% من المحاضرة لفتح الامتحان`} tone="navy" />
+                  <ProgressBar value={watchedPercent} showLabel label={`شاهد ${formatNumber(exam.minWatchPercent)}% من المحاضرة لفتح الامتحان`} tone="navy" />
                 </div>
               )}
             </Card>

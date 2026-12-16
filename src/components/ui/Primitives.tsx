@@ -1,6 +1,6 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
-import { clamp, cn, initials } from '@/lib/utils';
+import { clamp, cn, formatNumber, initials } from '@/lib/utils';
 
 export function Card({ className, children, ...rest }: HTMLAttributes<HTMLDivElement>) {
   return (
@@ -77,7 +77,7 @@ export function ProgressBar({
       {showLabel && (
         <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-muted">
           <span>{label}</span>
-          <span className="tabular text-fg">{safe}%</span>
+          <span className="tabular text-fg">{formatNumber(safe)}%</span>
         </div>
       )}
       <div

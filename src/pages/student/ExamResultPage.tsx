@@ -6,7 +6,7 @@ import { getAttempt, getExam, getExamProgress, subscribeAttempt } from '@/servic
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentMeta } from '@/hooks/useDocumentMeta';
 import { Alert, Badge, Button, ButtonLink, Card, EmptyState, ErrorState, PageLoader, ZoomableImage } from '@/components/ui';
-import { cn, formatDateTime } from '@/lib/utils';
+import { cn, formatDateTime, formatNumber } from '@/lib/utils';
 import { isUnavailableError } from '@/lib/errors';
 import type { Exam, ExamAttempt, ExamProgress } from '@/types/models';
 
@@ -172,7 +172,7 @@ export default function ExamResultPage() {
           <h1 className="mt-4 text-2xl font-black text-fg sm:text-3xl">{passed ? 'أحسنت! اجتزت الامتحان' : 'لم تجتز الامتحان هذه المرة'}</h1>
           <p className="mt-1 text-sm text-muted">{exam.title}</p>
           <p className="mt-5 text-5xl font-black tabular text-gold-700 dark:text-gold-300 sm:text-6xl" dir="ltr">
-            {percent}%
+            {formatNumber(percent)}%
           </p>
           <p className="mt-2 text-sm text-muted">
             {attempt.correctCount} إجابة صحيحة من {attempt.totalQuestions} • {attempt.earnedMarks} من {attempt.totalMarks} درجة
