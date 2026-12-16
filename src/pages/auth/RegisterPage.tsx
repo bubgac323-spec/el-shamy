@@ -22,6 +22,8 @@ export default function RegisterPage() {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  // الرقم محجوز لحساب تاني: بنوريه إن حسابه موجود ويقدر يدخل عليه
+  const [phoneTaken, setPhoneTaken] = useState(false);
   const [deviceConsent, setDeviceConsent] = useState(hasDeviceConsent());
   const [deviceConsentError, setDeviceConsentError] = useState<string | null>(null);
 
@@ -80,6 +82,7 @@ export default function RegisterPage() {
       // الرقم محجوز لحساب تاني: رسالة واضحة بدل خطأ عام
       if (error instanceof PhoneTakenError) {
         setServerError(error.message);
+        setPhoneTaken(true);
         return;
       }
       // getAuthErrorMessage بيقرأ الكود من الخطأ نفسه؛ تمرير الكود كسلسلة بيرجّع الرسالة العامة
@@ -129,7 +132,14 @@ export default function RegisterPage() {
 
           {serverError && (
             <Alert variant="error" className="mt-5">
-              {serverError}
+              <p>{serverError}</p>
+              {phoneTaken && (
+                <p className="mt-2">
+                  <Link to="/login" className="font-bold underline">
+                    سجّل دخول بحسابك
+                  </Link>
+                </p>
+              )}
             </Alert>
           )}
 
