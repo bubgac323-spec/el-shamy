@@ -195,6 +195,15 @@ export function YouTubePlayer({
   const [nativeFullscreen, setNativeFullscreen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
+  // يوتيوب يعرض عنوان الفيديو واسم القناة عند أول التشغيل وعند الإيقاف المؤقت — نغطي هذا الشريط
+  const [titleGuard, setTitleGuard] = useState(true);
+
+  useEffect(() => {
+    setTitleGuard(true);
+    if (!playing) return;
+    const timer = setTimeout(() => setTitleGuard(false), 8000);
+    return () => clearTimeout(timer);
+  }, [playing]);
   const [hintVisible, setHintVisible] = useState(false);
   const [rotateTip, setRotateTip] = useState(false);
   const [resumeAt, setResumeAt] = useState<number | null>(null);
@@ -914,6 +923,15 @@ export function YouTubePlayer({
             event.preventDefault();
             event.stopPropagation();
           }}
+        />
+      )}
+
+      {/* شريط يغطي عنوان يوتيوب واسم القناة (يظهر عند بدء التشغيل وعند الإيقاف المؤقت) */}
+      {ready && !error && titleGuard && (
+        <div
+          data-testid="player-title-guard"
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16 bg-gradient-to-b from-navy-950 via-navy-950/90 to-transparent"
+          aria-hidden
         />
       )}
 
