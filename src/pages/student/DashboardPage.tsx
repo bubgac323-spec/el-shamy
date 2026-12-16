@@ -265,14 +265,19 @@ export default function DashboardPage() {
 
       {/* الإحصائيات */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard icon={<Sparkles className="h-5 w-5" aria-hidden />} label="رصيد النقاط" value={formatNumber(data.points)} hint="من الامتحانات والحضور" />
+        <StatCard
+          icon={<Sparkles className="h-5 w-5" aria-hidden />}
+          label="نقاطك"
+          value={formatNumber(data.points)}
+          hint={data.points > 0 ? 'من الامتحانات والحضور' : 'لسه مفيش نقاط — بتكسبها من الامتحانات والحضور'}
+        />
         <StatCard icon={<BookOpen className="h-5 w-5" aria-hidden />} label="الكورسات المشترك بها" value={formatNumber(data.cards.length)} />
         <StatCard icon={<CheckCircle2 className="h-5 w-5" aria-hidden />} label="محاضرات مكتملة" value={formatNumber(data.completedLectures)} />
         <StatCard
           icon={<Trophy className="h-5 w-5" aria-hidden />}
           label="أفضل ترتيب"
-          value={data.bestRank ? `#${formatNumber(data.bestRank)}` : '—'}
-          hint={data.bestRank ? 'على مستوى الكورس' : 'شارك في الامتحانات لتدخل الترتيب'}
+          value={data.bestRank ? `#${formatNumber(data.bestRank)}` : 'لسه'}
+          hint={data.bestRank ? 'على مستوى الكورس' : 'بيتحسب أول ما تخلّص امتحان'}
         />
       </div>
 

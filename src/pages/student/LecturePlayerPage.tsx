@@ -284,7 +284,7 @@ export default function LecturePlayerPage() {
               to="/courses?tab=all"
               className="rounded-xl px-3 py-1.5 text-xs font-bold text-muted transition-colors hover:bg-surface-2 hover:text-fg"
             >
-              كورس تاني
+              كل الكورسات
             </Link>
             {/* الامتحان كان مدفون تحت الفيديو — بقى دوسة واحدة من فوق */}
             {exam &&
@@ -299,7 +299,7 @@ export default function LecturePlayerPage() {
               ) : (
                 <span className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold text-muted">
                   <Lock className="h-3.5 w-3.5" aria-hidden />
-                  الامتحان بعد {formatNumber(exam.minWatchPercent)}%
+                  الامتحان يفتح بعد {formatNumber(exam.minWatchPercent)}%
                 </span>
               ))}
             {enrolled ? (
@@ -394,7 +394,7 @@ export default function LecturePlayerPage() {
                   ) : (
                     <span className="inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-4 py-2.5 text-xs font-bold text-muted">
                       <Lock className="h-4 w-4" aria-hidden />
-                      يُفتح بعد مشاهدة {formatNumber(exam.minWatchPercent)}%
+                      الامتحان يفتح لما تشوف {formatNumber(exam.minWatchPercent)}% من المحاضرة
                     </span>
                   )
                 ) : (
@@ -403,9 +403,9 @@ export default function LecturePlayerPage() {
               </div>
 
               {enrolled && !examUnlocked && (
-                <div className="mt-4 border-t border-line pt-4">
-                  <ProgressBar value={watchedPercent} showLabel label={`شاهد ${formatNumber(exam.minWatchPercent)}% من المحاضرة لفتح الامتحان`} tone="navy" />
-                </div>
+                <p className="mt-4 border-t border-line pt-4 text-xs font-semibold text-muted">
+                  شفت {formatNumber(Math.round(watchedPercent))}% من المحاضرة — فاضل {formatNumber(Math.max(0, Math.round(exam.minWatchPercent - watchedPercent)))}% والامتحان يفتح.
+                </p>
               )}
             </Card>
           )}

@@ -10,7 +10,6 @@ import {
   FileText,
   Lock,
   PlayCircle,
-  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -198,10 +197,6 @@ export default function CourseDetailPage() {
                   >
                     ابدأ المشاهدة
                   </ButtonLink>
-                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-200">
-                    <ShieldCheck className="h-4 w-4" aria-hidden />
-                    مشترك في هذا الكورس
-                  </span>
                 </>
               ) : (
                 <Button variant="gold" size="lg" onClick={handleSubscribe} icon={<Sparkles className="h-5 w-5" aria-hidden />}>
