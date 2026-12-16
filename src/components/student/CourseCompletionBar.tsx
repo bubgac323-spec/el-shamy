@@ -52,7 +52,7 @@ export function CourseCompletionBar({
           أنجزت {formatNumber(percent)}% من الكورس
         </p>
         <p className="text-xs font-bold text-muted">
-          {safeCompleted} من {formatLectures(safeTotal)} مكتملة
+          {formatNumber(safeCompleted)} من {formatLectures(safeTotal)} مكتملة
         </p>
       </div>
       <ProgressBar
