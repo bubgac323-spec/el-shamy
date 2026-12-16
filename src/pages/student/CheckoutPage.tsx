@@ -6,7 +6,7 @@ import { ArrowRight, CheckCircle2, Copy, CreditCard, ImagePlus, Info, ShieldChec
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { usePaymentSettings } from '@/hooks/usePaymentSettings';
-import { getCourseBundle } from '@/services/courses';
+import { getCourseBundle, invalidateCourseBundle } from '@/services/courses';
 import { getMySubscriptions, isSubscriptionActive, subscriptionDurationLabel } from '@/services/subscriptions';
 import { countPendingRequests, hasPendingRequest, paymentService, submitPayment } from '@/services/payments';
 import { prepareReceipt } from '@/services/files';
@@ -37,6 +37,27 @@ async function copyText(value: string): Promise<boolean> {
   }
 }
 
+const CHECKOUT_LOAD_TIMEOUT_MS = 25_000;
+
+/** يرفض بعد المهلة بدل ما الصفحة تفضل معلّقة على «جاري التجهيز» للأبد */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error('تعذّر تحميل بيانات الكورس. تحقّق من الاتصال ثم أعد المحاولة.'));
+    }, ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
 export default function CheckoutPage() {
   const { courseId = '' } = useParams();
   const { profile } = useAuth();
@@ -51,7 +72,8 @@ export default function CheckoutPage() {
   const [uploading, setUploading] = useState(false);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
 
-  const { data, loading, error, reload } = useAsync<CheckoutData | null>(async () => {
+  // قراءة عالقة (شبكة أو كاش) ما تسيبش الصفحة على «جاري التجهيز» للأبد: مهلة، ثم رسالة وزر إعادة محاولة
+  const loadCheckout = async (): Promise<CheckoutData | null> => {
     if (!profile) throw new Error('سجّل الدخول أولاً.');
     const [bundle, subscriptions, pending, pendingCount] = await Promise.all([
       // كورس غير منشور أو غير موجود → حالة فارغة ودّية بدل رسالة خطأ
@@ -67,6 +89,14 @@ export default function CheckoutPage() {
     const subscription = subscriptions.find((item) => item.courseId === courseId) ?? null;
     // العدّاد نتيجة مباشرة من الخدمة — لا نمرّره بـ ?? 0 حتى لا يختفي تحذير الحد عند أي فشل
     return { course: bundle.course, alreadyEnrolled: isSubscriptionActive(subscription), pending, pendingCount };
+  };
+
+  const { data, loading, error, reload } = useAsync<CheckoutData | null>(() => {
+    return withTimeout(loadCheckout(), CHECKOUT_LOAD_TIMEOUT_MS).catch((err: unknown) => {
+      // مهلة معناها أن الكاش قد يحمل وعداً لم ينتهِ — نبطله حتى تعمل إعادة المحاولة فعلاً
+      invalidateCourseBundle(courseId);
+      throw err;
+    });
   }, [courseId, profile?.uid]);
 
   useDocumentMeta({ title: data ? `الاشتراك في ${data.course.title}` : 'الاشتراك', description: 'إتمام الاشتراك في الكورس.', noIndex: true });
