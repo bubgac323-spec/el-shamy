@@ -219,7 +219,8 @@ export default function CourseDetailPage() {
             )}
           </div>
 
-          <div className="lg:col-span-5">
+          {/* على الموبايل الغلاف بوستر كبير بيزق قايمة المحاضرات لتحت — بنخفيه ونسيبه على الديسكتوب */}
+          <div className="hidden lg:col-span-5 lg:block">
             <div className="overflow-hidden rounded-3xl border-2 border-gold-400/40 bg-navy-900 shadow-2xl">
               <img src={courseImageUrl(course.imageUrl)} alt={course.title} className="aspect-[16/9] w-full object-cover" fetchPriority="high" decoding="async" />
             </div>
