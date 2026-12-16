@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckCircle2, Eye, EyeOff, Lock, Mail, Phone, ShieldCheck, User, UserPlus } from 'lucide-react';
@@ -20,8 +20,12 @@ import { PLATFORM_NAME } from '@/lib/constants';
 export default function RegisterPage() {
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+  // رسالة فشل التسجيل بتتحفظ في حالة المسار: إنشاء حساب الـ Auth بيدفع صفحة الضيف
+  // للوحة الطالب، ولما بنتراجع بيمسح الحساب فيروح على /login — فبنرجّع الرسالة مع الرجوع.
+  const routedError = (location.state as { registerError?: string } | null)?.registerError ?? null;
   const [showPassword, setShowPassword] = useState(false);
-  const [serverError, setServerError] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(routedError);
   // الرقم محجوز لحساب تاني: بنوريه إن حسابه موجود ويقدر يدخل عليه
   const [phoneTaken, setPhoneTaken] = useState(false);
   const [deviceConsent, setDeviceConsent] = useState(hasDeviceConsent());
