@@ -242,6 +242,17 @@ export function YouTubePlayer({
     }, PLAYER_CONTROLS_HIDE_MS);
   }, []);
 
+  /** نقرة على الفيديو: تُظهر الأزرار لو مخفية، وتخفيها لو ظاهرة — ولا تلمس التشغيل إطلاقاً */
+  const toggleControls = useCallback(() => {
+    if (controlsVisible) {
+      if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
+      setControlsVisible(false);
+      setSpeedOpen(false);
+      return;
+    }
+    showControls();
+  }, [controlsVisible, showControls]);
+
   const focusPlayer = useCallback(() => {
     wrapperRef.current?.focus({ preventScroll: true });
   }, []);
@@ -822,7 +833,7 @@ export function YouTubePlayer({
   const displayedTime = seekPreview ?? current;
   const progressPercent = duration > 0 ? clampNumber((displayedTime / duration) * 100, 0, 100) : 0;
   const showBigPlay = ready && !error && !playing && !buffering;
-  const hideControls = !controlsVisible && playing && !speedOpen && seekPreview === null;
+  const hideControls = !controlsVisible && !speedOpen && seekPreview === null;
 
   const volumeIcon = useMemo(() => {
     if (muted || volume === 0) return <VolumeX className="h-5 w-5" />;
@@ -841,7 +852,6 @@ export function YouTubePlayer({
       onMouseLeave={() => {
         if (stateRef.current.playing && !dragRef.current.active) setControlsVisible(false);
       }}
-      onTouchStart={showControls}
       onFocus={showControls}
       onContextMenu={(event) => event.preventDefault()}
       onDragStart={(event) => event.preventDefault()}
@@ -905,8 +915,8 @@ export function YouTubePlayer({
           data-testid="player-shield"
           className="absolute inset-0 z-10"
           onClick={() => {
-            // النقرة على الفيديو تُظهر الأزرار فقط — التشغيل والإيقاف من الزر الأوسط وشريط التحكم
-            showControls();
+            // النقرة على الفيديو تُظهر الأزرار أو تخفيها فقط — التشغيل والإيقاف من الزر الأوسط وشريط التحكم
+            toggleControls();
             focusPlayer();
           }}
           onDoubleClick={toggleFullscreen}
