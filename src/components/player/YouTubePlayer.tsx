@@ -327,12 +327,24 @@ export function YouTubePlayer({
     const player = playerRef.current;
     if (!player) return;
     setSpeedOpen(false);
-    if (stateRef.current.playing) {
+    // حالة يوتيوب نفسه هي المرجع: لو الحالة المحلية تأخرت لحظة، الزر كان يعمل play بدل pause
+    let ytState: number | null = null;
+    try {
+      const read = (player as unknown as { getPlayerState?: () => number }).getPlayerState;
+      if (typeof read === 'function') ytState = read.call(player);
+    } catch {
+      ytState = null;
+    }
+    const actuallyPlaying = ytState === 1 || (ytState === null && stateRef.current.playing);
+    if (actuallyPlaying) {
       try {
         player.pauseVideo();
       } catch {
         /* نتجاهل */
       }
+      // نعكس الحالة فوراً في الواجهة، ولا ننتظر حدث المشغل
+      stateRef.current.playing = false;
+      setPlaying(false);
       showControls();
     } else {
       play();
@@ -930,7 +942,7 @@ export function YouTubePlayer({
       <Watermark text={watermarkText} />
 
       {/* زر التشغيل الكبير + خيار «ابدأ من الأول» */}
-      {showBigPlay && (
+      {showBigPlay && !hideControls && (
         <>
           <button
             type="button"
@@ -977,7 +989,7 @@ export function YouTubePlayer({
       )}
 
       {/* زر الإيقاف المؤقت في المنتصف أثناء التشغيل — التشغيل والإيقاف من الزر الأوسط وحده */}
-      {ready && !error && started && playing && !buffering && (
+      {ready && !error && started && playing && !hideControls && (
         <button
           type="button"
           onClick={() => {
@@ -985,7 +997,7 @@ export function YouTubePlayer({
             focusPlayer();
           }}
           aria-label="إيقاف مؤقت"
-          className="absolute left-1/2 top-1/2 z-20 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-navy-950/50 text-white backdrop-blur-sm transition hover:bg-navy-950/80 focus-visible:ring-2 focus-visible:ring-gold-400 sm:h-20 sm:w-20"
+          className="pointer-events-auto absolute left-1/2 top-1/2 z-20 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-white/10 text-white/90 backdrop-blur-sm transition hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-gold-400 sm:h-20 sm:w-20"
         >
           <Pause className="h-7 w-7 fill-current sm:h-8 sm:w-8" />
         </button>
